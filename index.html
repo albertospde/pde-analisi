@@ -165,6 +165,12 @@ html[data-theme="light"]{ --serie-1:#2a78d6; --serie-2:#eb6834; --griglia:rgba(2
 .f-scelte label:has(input:checked){border-color:var(--blu);}
 .f-rapidi{display:flex;flex-wrap:wrap;gap:4px;}
 .f-rapidi .btn.attivo{border-color:var(--blu);color:var(--blu);}
+/* Scelte della classifica Titoli: per cosa ordinare e quale tipo */
+.tit-scelte{display:flex;flex-wrap:wrap;gap:8px 18px;margin:2px 0 8px;}
+.tit-scelte:empty{display:none;}
+.ts-gruppo{display:flex;flex-wrap:wrap;align-items:center;gap:4px;}
+.ts-eti{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-right:4px;}
+.tit-scelte .btn.attivo{background:var(--blu);border-color:var(--blu);color:#fff;}
 .f-dalal{display:flex;flex-wrap:wrap;gap:6px 10px;}
 .f-dalal label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);}
 .f-dalal input[type=date]{background:var(--input);border:1px solid var(--border);border-radius:7px;padding:5px 8px;}
@@ -505,6 +511,8 @@ td.muto{color:var(--muted);}
       <div class="card">
         <div class="viz-testa"><h2 id="a-titolo-titoli">Titoli</h2>
           <input type="search" class="cerca-mini" id="a-cerca" placeholder="Cerca titolo o EAN…" aria-label="Cerca titolo o EAN"></div>
+        <!-- Scelte solo per questa classifica: per cosa ordinare (con fornito e reso nei filtri) e quale tipo di uscita -->
+        <div class="tit-scelte" id="a-tit-scelte"></div>
         <p class="sub" id="a-sub-titoli">I primi 300. Clic su un titolo per vederne l'andamento.</p>
         <div id="a-titoli"></div>
       </div>
@@ -570,7 +578,7 @@ const SUPABASE_URL = 'https://tdflwenlylhctxssatax.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRkZmx3ZW5seWxoY3R4c3NhdGF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYzMzgyNzYsImV4cCI6MjA5MTkxNDI3Nn0.l35qEL7LOvyYuI1McQlVqj4vbyTqmlevcmqWbTGYi2Q';
 const HUB_URL = 'https://albertospde.github.io/pde-hub/';
 // Per ora l'app è visibile solo a questi utenti (come la card nel Hub: data-solo-per)
-const UTENTI_AMMESSI = ['alberto.simola@pde.it', 'elisa.ferrario@pde.it'];
+const UTENTI_AMMESSI = ['alberto.simola@pde.it', 'elisa.ferrario@pde.it', 'emidio.portelli@pde.it'];
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
@@ -1597,16 +1605,40 @@ function notaGfk(){
     + `CW${due2(g.cwDa)}–${due2(g.cwA)} = ${fmtGiorno(lunediCW(g.anno, g.cwDa))} – ${fmtGiorno(finWeek)}. Solo i titoli nei primi 10.000 del mercato.`;
 }
 
+/* Scelte della sola classifica Titoli (non toccano il resto della pagina):
+   an.titTop = 'F' | 'R' | null: con fornito e reso nei filtri, i primi 300 per fornito o per reso invece che per venduto;
+   an.titTipo = 'lancio' | 'novita' | 'classico' | null: solo un tipo di uscita, tra quelli scelti nei filtri. */
+const movTitoli = () => { const m = movScelto(); return m === 'FR' && an.titTop ? an.titTop : m; };
+const tipiTitoli = () => an.titTipo && (!an.f.tipi || an.f.tipi.has(an.titTipo)) ? [an.titTipo] : filtroTipi();
+const etiTitoli = () => etiImporto(importiScelti()[0], { F: 'Fornito', R: 'Reso', FR: 'Venduto' }[movTitoli()]);
+const valoreTitoli = x => { const t = importiScelti()[0], m = movTitoli();
+  return m === 'F' ? Number(x[t + '_f']) : m === 'R' ? Number(x[t + '_r']) : Number(x[t + '_f']) - Number(x[t + '_r']); };
+function disegnaScelteTitoli(){
+  const box = $('a-tit-scelte');
+  if (an.senzaYba3) { box.innerHTML = ''; return; }
+  const b = (gruppo, v, testo, att) => `<button type="button" class="btn btn-sec btn-sm${att ? ' attivo' : ''}" data-${gruppo}="${v}" aria-pressed="${att}">${esc(testo)}</button>`;
+  const tipi = TIPI.filter(([k]) => !an.f.tipi || an.f.tipi.has(k));
+  let h = '';
+  if (movScelto() === 'FR') h += `<span class="ts-gruppo"><span class="ts-eti">Classifica per</span>${b('top', '', 'Venduto', !an.titTop)}${b('top', 'F', 'Fornito', an.titTop === 'F')}${b('top', 'R', 'Reso', an.titTop === 'R')}</span>`;
+  if (tipi.length > 1) h += `<span class="ts-gruppo"><span class="ts-eti">Tipo</span>${b('tipo', '', 'Tutti', !tipiTitoli() || tipiTitoli().length > 1)}${tipi.map(([k, nome]) => b('tipo', k, nome, an.titTipo === k)).join('')}</span>`;
+  box.innerHTML = h;
+  box.querySelectorAll('[data-top]').forEach(x => x.onclick = () => { an.titTop = x.dataset.top || null; delete an.ordine['a-titoli']; caricaTitoli(); });
+  box.querySelectorAll('[data-tipo]').forEach(x => x.onclick = () => { an.titTipo = x.dataset.tipo || null; caricaTitoli(); });
+}
+
 async function caricaTitoli(){
   const n = an.richiesta;
   let titoli;
+  disegnaScelteTitoli();
   if (an.senzaYba3) return mostraSenzaYba3();
   const nomeEd = descrizioneEditori(), quando = descrizioneSelezione();
   $('a-titolo-titoli').textContent = 'Titoli' + (nomeEd ? ' · ' + nomeEd : '') + (quando ? ' · ' + quando : '');
   // Con un titolo filtrato si vede solo quello
   const cerca = an.ean || $('a-cerca').value.trim() || null;
   const date = dateDettaglio(), prima = [...datePrima(date).keys()];
-  const args = { p_editori: filtroEditori(), p_cerca: cerca, p_ordine: chiaveOrdine(), p_clienti: filtroClienti(), p_tipi: filtroTipi() };
+  const soloTipo = an.titTipo && tipiTitoli()?.length === 1 ? TIPI.find(([k]) => k === an.titTipo)?.[1] : null;
+  const args = { p_editori: filtroEditori(), p_cerca: cerca, p_ordine: importiScelti()[0] + ({ F: '_f', R: '_r', FR: '' })[movTitoli()],
+    p_clienti: filtroClienti(), p_tipi: tipiTitoli() };
   let titoliPrima = null;
   try { [titoli, titoliPrima] = await Promise.all([
     rpc('msg_analisi_titoli', { p_date: date, ...args, p_limite: 300 }),
@@ -1619,12 +1651,13 @@ async function caricaTitoli(){
   if (n !== an.richiesta) return;
   const cf = confrontoAnnoPrima({ righe: titoliPrima, date, prima }, t => t.ean);
   an.titoliConfronto = { ...cf, parziale: titoliPrima?.length >= 2000 };
-  $('a-sub-titoli').textContent = (an.ean ? 'Solo il titolo filtrato (✕ sull\'etichetta in alto per toglierlo).' : `I primi 300 per ${etiPrincipale().toLowerCase()}. Clic su un titolo per vederne l'andamento.`)
+  $('a-sub-titoli').textContent = (an.ean ? 'Solo il titolo filtrato (✕ sull\'etichetta in alto per toglierlo).' : `I primi 300 per ${etiTitoli().toLowerCase()}${soloTipo ? ', solo ' + soloTipo.toLowerCase() + ' (quota sul totale di questi 300)' : ''}. Clic su un titolo per vederne l'andamento.`)
     + (cf.nota ? ' ' + cf.nota : '') + notaGfk();
-  disegnaTitoli(titoli, an.tot ? valoreOrdine(an.tot) : 0, '<p class="nota">Nessun titolo nel periodo con questi filtri.</p>', an.titoliConfronto);
+  // Con un solo tipo il totale del periodo non è quello giusto per la quota: si usa la somma dei titoli in elenco
+  disegnaTitoli(titoli, an.tot && !soloTipo ? valoreTitoli(an.tot) : 0, '<p class="nota">Nessun titolo nel periodo con questi filtri.</p>', an.titoliConfronto, valoreTitoli);
 }
-function disegnaTitoli(righe, totale, vuoto, cf = {}){
-  disegnaClassifica('a-titoli', righe, {
+function disegnaTitoli(righe, totale, vuoto, cf = {}, valore){
+  disegnaClassifica('a-titoli', righe, { valore,
     confronto: cf.confronto, annoPrec: cf.annoPrec, chiaveConfronto: t => t.ean, confrontoParziale: cf.parziale,
     titolo: 'Titolo', nome: t => t.titolo, sotto: t => [t.ean, t.editore, t.collana, fmtEuro(t.prezzo)].filter(Boolean).join(' · '),
     attr: t => `data-ean="${esc(t.ean)}" data-titolo="${esc(t.titolo)}"`, totale, vuoto, immagine: t => htmlCopertina(t.ean),
@@ -1686,8 +1719,10 @@ function disegnaClassifica(id, righe, op){
   // Colonne in più dopo i valori: { col, titolo, val(r) per ordinare, html(r), cls, th (title dell'intestazione) }
   const extra = op.extra || [];
   if (![...colonne, ...(conVar ? colonne.map(l => l + '|var') : []), ...extra.map(c => c.col), 'nome', 'quota'].includes(ordineDi(id).col)) delete an.ordine[id];
-  const den = op.totale > 0 ? op.totale : righe.reduce((a, r) => a + Math.max(0, valoreOrdine(r)), 0);
-  const max = Math.max(1e-9, ...righe.map(r => valoreOrdine(r)));
+  // Valore della quota e dell'ordine di base: quello dei filtri, o op.valore (es. Titoli in classifica per fornito)
+  const vo = op.valore || valoreOrdine;
+  const den = op.totale > 0 ? op.totale : righe.reduce((a, r) => a + Math.max(0, vo(r)), 0);
+  const max = Math.max(1e-9, ...righe.map(r => vo(r)));
   const cella = v => v ? (v.e != null ? fmtEuro(v.e) : v.n) : '';
   const num = (r, l) => (x => x ? (x.e ?? x.x ?? 0) : 0)(r && valori(r).find(v => v.l === l));
   // Valore dell'anno prima e variazione di una colonna (null = nessun confronto possibile)
@@ -1706,7 +1741,7 @@ function disegnaClassifica(id, righe, op){
   };
   const o = ordineDi(id);
   const ex = extra.find(c => c.col === o.col);
-  const chiave = r => o.col === 'nome' ? (op.nome(r) || '') : o.col === 'quota' ? valoreOrdine(r) : ex ? (ex.val(r) ?? -Infinity)
+  const chiave = r => o.col === 'nome' ? (op.nome(r) || '') : o.col === 'quota' ? vo(r) : ex ? (ex.val(r) ?? -Infinity)
     : o.col.endsWith('|var') ? (varia(r, o.col.slice(0, -4)) ?? -Infinity) : num(r, o.col);
   const ordinate = righe.map(r => [chiave(r), r]).sort((a, b) => confronta(a[0], b[0], o.dir)).map(x => x[1]);
   const th = (col, testo, num = true, cls = '', tit = '', senzaVar = false) => `<th class="ord${num ? ' num' : ''}${cls ? ' ' + cls : ''}" data-col="${esc(col)}"${num ? '' : ' data-alfa="1"'}${tit ? ` title="${esc(tit)}"` : ''}>${esc(testo)}${frecciaOrd(id, col)}`
@@ -1714,7 +1749,7 @@ function disegnaClassifica(id, righe, op){
   box.innerHTML = `<div class="tbl-wrap" style="max-height:520px;"><table class="classifica">
     <tr><th></th>${th('nome', op.titolo, false)}${anniTab ? '<th></th>' : ''}${colonne.map(l => th(l, l, true, vend.has(l) ? 'vend' : '')).join('')}${extra.map(c => th(c.col, c.titolo, true, c.cls || '', c.th || '', true)).join('')}${th('quota', 'Quota')}</tr>
     ${ordinate.map((r, i) => {
-      const n = op.nome(r) || '—', st = op.sotto(r) || '', vs = valori(r), x = valoreOrdine(r);
+      const n = op.nome(r) || '—', st = op.sotto(r) || '', vs = valori(r), x = vo(r);
       const q = den ? Math.max(0, x) / den * 100 : 0;
       return `<tr class="cliccabile" ${op.attr(r)} data-cerca="${esc((n + ' ' + st).toLowerCase())}">
         <td class="rk">${i + 1}</td>
