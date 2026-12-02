@@ -134,8 +134,8 @@ td.ko{color:var(--ko);}
 .gira{display:inline-block;animation:gira 1s linear infinite;}
 
 /* ── Analisi ── */
-:root{ --serie-1:#3987e5; --serie-2:#d95926; --griglia:rgba(255,255,255,.08); }
-html[data-theme="light"]{ --serie-1:#2a78d6; --serie-2:#eb6834; --griglia:rgba(26,45,107,.10); }
+:root{ --serie-1:#3987e5; --serie-2:#d95926; --serie-3:#2fbf8a; --griglia:rgba(255,255,255,.08); }
+html[data-theme="light"]{ --serie-1:#2a78d6; --serie-2:#eb6834; --serie-3:#14946a; --griglia:rgba(26,45,107,.10); }
 .filtri{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:flex-end;margin-bottom:8px;}
 .filtri .field{min-width:150px;flex:0 1 auto;}
 .filtri input[type=date]{background:var(--input);border:1px solid var(--border);border-radius:7px;padding:7px 10px;}
@@ -257,6 +257,9 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .grafico rect[data-i]{cursor:pointer;}
 .grafico .linea-prec{fill:none;stroke-width:1.5;stroke-dasharray:4 3;stroke-linejoin:round;opacity:.75;pointer-events:none;}
 .grafico .punto-prec{fill:var(--card);stroke-width:1.5;pointer-events:none;}
+/* Sell-out Arianna + Amazon del titolo filtrato: linea verde sopra le barre */
+.grafico .linea-so{fill:none;stroke:var(--serie-3);stroke-width:2.25;stroke-linejoin:round;pointer-events:none;}
+.grafico .punto-so{fill:var(--serie-3);stroke:var(--card);stroke-width:1.5;pointer-events:none;}
 .legenda i.leg-prec{background:none;border:1.5px dashed var(--muted);}
 .tooltip .tt-prec{margin-top:6px;padding-top:6px;border-top:1px solid var(--border);}
 .grafico [data-barre]{transition:opacity .15s;}
@@ -1113,11 +1116,19 @@ async function aggiornaAnalisi(){
   const scelte = new Set(dateScelte());
   const iv = intervalloDi(an.f);
   const periodoPrima = new Map([...datePrima(scelte, true)].map(([p, g]) => [p, an.f.grana === 'giorno' && !scelte.has(g) && !iv ? null : periodoDi(g)]));
-  const [anda, giorniPrima] = await Promise.all([
+  const [anda, giorniPrima, soGiorni] = await Promise.all([
     rpc('msg_analisi_andamento', { p_date: dateScelte(), ...filtri, p_grana: an.f.grana }),
     rpc('msg_analisi_andamento', { p_date: [...periodoPrima.keys()], ...filtri, p_grana: 'giorno' }).catch(e => { console.warn(e); return []; }),
+    // Con un titolo filtrato: il suo sell-out Arianna + Amazon giorno per giorno (linea verde nel grafico)
+    an.ean ? rpcDb('msg_sellout_titolo', { p_ean: an.ean, p_date: dateScelte() }).catch(e => { console.warn('Sell-out:', e); return null; }) : null,
   ]);
   if (n !== an.richiesta) return;   // nel frattempo è cambiato un filtro
+  an.serieSo = null;
+  if (soGiorni && soGiorni.length) {
+    an.serieSo = new Map();
+    soGiorni.forEach(x => { const p = periodoDi(x.data), t = an.serieSo.get(p) || { copie: 0, valore: 0 };
+      t.copie += Number(x.copie); t.valore += Number(x.copie) * Number(x.prezzo || 0); an.serieSo.set(p, t); });
+  }
   an.serie = anda;
   an.seriePrima = new Map();
   giorniPrima.forEach(x => {
@@ -1137,6 +1148,7 @@ async function aggiornaAnalisi(){
   $('a-titolo-grafico').textContent = `${mov === 'F' ? 'Fornito' : mov === 'R' ? 'Reso' : 'Fornito e reso'}${impG} in valore${an.ean ? ' · ' + (an.titoloEan || an.ean) : nomeEd ? ' · ' + nomeEd : ''}`;
   $('a-legenda').innerHTML = (mov !== 'R' ? '<span><i style="background:var(--serie-1)"></i>Fornito</span>' : '')
     + (mov !== 'F' ? '<span><i style="background:var(--serie-2)"></i>Reso</span>' : '')
+    + (an.serieSo ? '<span><i style="background:var(--serie-3)"></i>Sell-out Arianna + Amazon</span>' : '')
     + (an.seriePrima.size ? '<span><i class="leg-prec"></i>Anno precedente</span>' : '');
   disegnaGrafico(anda);
   await aggiornaDettaglio(n);
@@ -1605,6 +1617,29 @@ function notaGfk(){
     + `CW${due2(g.cwDa)}–${due2(g.cwA)} = ${fmtGiorno(lunediCW(g.anno, g.cwDa))} – ${fmtGiorno(finWeek)}. Solo i titoli nei primi 10.000 del mercato.`;
 }
 
+/* Sell-out Arianna + Amazon (docs/sql/2026-12-03-sellout-app.sql): copie vendute in cassa, sommate, da Tableau
+   Messaggerie (robot "Tableau e mensili"). Segue il periodo scelto; il valore è a prezzo di copertina. */
+async function caricaSellout(eans, date){
+  if (!an.soCopertura) an.soCopertura = rpcDb('msg_sellout_copertura', {}).catch(e => { console.warn('Sell-out:', e); return null; });
+  const [righe, cop] = await Promise.all([
+    eans.length && date.length ? rpcDb('msg_sellout_titoli', { p_eans: eans, p_date: date }).catch(e => { console.warn('Sell-out:', e); return null; }) : [],
+    an.soCopertura]);
+  an.sellout = righe ? new Map(righe.map(r => [r.ean, Number(r.copie)])) : null;
+  an.soCop = cop && cop.dal ? cop : null;
+}
+function colonneSellout(){
+  if (!an.soCop) return [];
+  const copie = t => an.sellout?.get(t.ean) ?? null;
+  return [{ col: 'so', titolo: 'Arianna + Amazon', cls: 'gfk',
+    th: 'Sell-out in cassa di Arianna e Amazon (sommati) nel periodo scelto, da Tableau Messaggerie. A prezzo di copertina',
+    val: t => { const c = copie(t); return c == null ? null : c * (Number(t.prezzo) || 0); },
+    html: t => { const c = copie(t); return c == null ? '<span class="muto">—</span>' : `${fmtEuro0(c * (Number(t.prezzo) || 0))}<div class="st">${fmtN(c)} copie</div>`; } }];
+}
+function notaSellout(){
+  const c = an.soCop; if (!c) return '';
+  return ` Arianna + Amazon: sell-out in cassa nel periodo (dati dal ${fmtGiorno(c.dal)} al ${fmtGiorno(c.al)}, "—" = nessuna copia).`;
+}
+
 /* Scelte della sola classifica Titoli (non toccano il resto della pagina):
    an.titTop = 'F' | 'R' | null: con fornito e reso nei filtri, i primi 300 per fornito o per reso invece che per venduto;
    an.titTipo = 'lancio' | 'novita' | 'classico' | null: solo un tipo di uscita, tra quelli scelti nei filtri. */
@@ -1646,13 +1681,14 @@ async function caricaTitoli(){
     prima.length ? rpc('msg_analisi_titoli', { p_date: prima, ...args, p_limite: 2000 }).catch(e => { console.warn(e); return null; }) : null,
     caricaGfk()]);
     if (an.ean) titoli = titoli.filter(t => t.ean === an.ean);
+    await caricaSellout(titoli.map(t => t.ean), date);
   }
   catch (e) { if (n === an.richiesta) $('a-titoli').innerHTML = TROPPO; return; }
   if (n !== an.richiesta) return;
   const cf = confrontoAnnoPrima({ righe: titoliPrima, date, prima }, t => t.ean);
   an.titoliConfronto = { ...cf, parziale: titoliPrima?.length >= 2000 };
   $('a-sub-titoli').textContent = (an.ean ? 'Solo il titolo filtrato (✕ sull\'etichetta in alto per toglierlo).' : `I primi 300 per ${etiTitoli().toLowerCase()}${soloTipo ? ', solo ' + soloTipo.toLowerCase() + ' (quota sul totale di questi 300)' : ''}. Clic su un titolo per vederne l'andamento.`)
-    + (cf.nota ? ' ' + cf.nota : '') + notaGfk();
+    + (cf.nota ? ' ' + cf.nota : '') + notaSellout() + notaGfk();
   // Con un solo tipo il totale del periodo non è quello giusto per la quota: si usa la somma dei titoli in elenco
   disegnaTitoli(titoli, an.tot && !soloTipo ? valoreTitoli(an.tot) : 0, '<p class="nota">Nessun titolo nel periodo con questi filtri.</p>', an.titoliConfronto, valoreTitoli);
 }
@@ -1661,7 +1697,7 @@ function disegnaTitoli(righe, totale, vuoto, cf = {}, valore){
     confronto: cf.confronto, annoPrec: cf.annoPrec, chiaveConfronto: t => t.ean, confrontoParziale: cf.parziale,
     titolo: 'Titolo', nome: t => t.titolo, sotto: t => [t.ean, t.editore, t.collana, fmtEuro(t.prezzo)].filter(Boolean).join(' · '),
     attr: t => `data-ean="${esc(t.ean)}" data-titolo="${esc(t.titolo)}"`, totale, vuoto, immagine: t => htmlCopertina(t.ean),
-    extra: colonneGfk(t => an.gfk?.perEan.get(t.ean)),
+    extra: [...colonneSellout(), ...colonneGfk(t => an.gfk?.perEan.get(t.ean))],
     clic: tr => { an.ean = tr.dataset.ean; an.titoloEan = tr.dataset.titolo; aggiornaAnalisi(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
   });
 }
@@ -1797,7 +1833,8 @@ function disegnaGrafico(dati){
   // Barre in valore (il primo importo scelto: lordo o netto); le copie nel riquadro al passaggio del mouse
   const imp = importiScelti()[0], kF = imp + '_f', kR = imp + '_r';
   const alto = x => Math.max(conF ? Number(x[kF]) : 0, conR ? Number(x[kR]) : 0);
-  const max = Math.max(1, ...dati.map(x => Math.max(alto(x), pr(x) ? alto(pr(x)) : 0)));
+  const so = an.serieSo, sod = d => so?.get(d.periodo);
+  const max = Math.max(1, ...dati.map(x => Math.max(alto(x), pr(x) ? alto(pr(x)) : 0, sod(x)?.valore || 0)));
   const passo = Math.pow(10, Math.floor(Math.log10(max)));
   const tacca = [1, 2, 2.5, 5, 10].map(k => k * passo).find(t => max / t <= 5) || passo * 10;
   const top = Math.ceil(max / tacca) * tacca;
@@ -1841,6 +1878,12 @@ function disegnaGrafico(dati){
     html += `<polyline class="linea-prec" points="${linee[j].join(' ')}" stroke="${c}" />`
       + linee[j].map(pt => { const [px, py] = pt.split(','); return `<circle class="punto-prec" cx="${px}" cy="${py}" r="2.5" stroke="${c}" />`; }).join('');
   });
+  // Sell-out Arianna + Amazon del titolo (valore a prezzo di copertina): linea con un punto per periodo, 0 dove non ce n'è
+  if (so) {
+    const pts = dati.map((d, i) => `${m.s + banda * i + banda / 2},${y(sod(d)?.valore || 0)}`);
+    if (pts.length > 1) html += `<polyline class="linea-so" points="${pts.join(' ')}" />`;
+    html += pts.map(pt => { const [px, py] = pt.split(','); return `<circle class="punto-so" cx="${px}" cy="${py}" r="3" />`; }).join('');
+  }
   dati.forEach((d, i) => html += `<rect data-i="${i}" x="${m.s + banda * i}" y="${m.a}" width="${banda}" height="${h}" fill="transparent" />`);
   svg.innerHTML = html;
   box.appendChild(svg);
@@ -1866,6 +1909,11 @@ function disegnaGrafico(dati){
       const cp = document.createElement('div'); cp.className = 'muto'; cp.style.marginTop = '4px';
       cp.textContent = [conF && `${fmtN(d.copie_f)} copie fornite`, conR && `${fmtN(d.copie_r)} copie rese`].filter(Boolean).join(' · ');
       tip.appendChild(cp);
+      if (so) {
+        const x = sod(d), rs = document.createElement('div'); rs.className = 'tt-riga'; rs.style.marginTop = '4px';
+        rs.innerHTML = `<i style="background:var(--serie-3)"></i><b>${x ? fmtEuro0(x.valore) : '—'}</b> sell-out Arianna + Amazon${x ? ` · ${fmtN(x.copie)} copie` : ''}`;
+        tip.appendChild(rs);
+      }
       const p = pr(d);
       if (p) {
         const ap = document.createElement('div'); ap.className = 'tt-prec';
