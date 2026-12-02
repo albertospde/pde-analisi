@@ -89,7 +89,8 @@ async function entra(page) {
     const email = page.locator('input[type="email"], input[name="email"], input[name="username"]').first();
     await email.waitFor({ timeout: 60000 });
     await email.click();
-    await email.pressSequentially(UTENZA.utente, { delay: 30 });
+    // La prima pagina vuole la mail (tableau_mail); il portale MeLi poi il suo nome utente (tableau_utente)
+    await email.pressSequentially(UTENZA.mail || UTENZA.utente, { delay: 30 });
     await email.press("Enter");
     await page.waitForURL((u) => !u.hostname.startsWith("sso."), { timeout: 30000 }).catch(async () => {
       await page.locator(ACCEDI.split(", ").map((s) => s + ":visible").join(", ")).first().click();
