@@ -108,8 +108,14 @@ async function entra(page) {
       const utente = page.locator('input[name="Username"], input[name="username"], input[type="email"]').first();
       await utente.waitFor({ timeout: 60000 });
       await utente.fill(UTENZA.utente);
-      await page.locator('input[type="password"]').first().fill(UTENZA.password);
-      await page.locator(ACCEDI).first().click();
+      // Il portale chiede prima il nome utente ("CONTINUA") e la password nella pagina dopo
+      const pwd = page.locator('input[type="password"]:visible').first();
+      if (!(await pwd.count())) {
+        await utente.press("Enter");
+        await pwd.waitFor({ timeout: 60000 });
+      }
+      await pwd.fill(UTENZA.password);
+      await pwd.press("Enter");
     });
   }
   await passo("ritorno a Tableau", () =>
