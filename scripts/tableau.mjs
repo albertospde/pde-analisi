@@ -69,17 +69,40 @@ function righeCsv(testo) {
 }
 const numero = (s) => Number(String(s || "").replace(/\./g, "").replace(",", ".")) || 0;
 
+// Accesso (visto il 2/12/2026): Tableau (sso.online.tableau.com, nome utente) → Keycloak di Messaggerie
+// (kc.messaggerie.it, scelta "Utenza del portale MeLi") → portale MeLi (auth.messaggerielibri.it, Username e
+// Password) → di nuovo Tableau. Se la pagina cambia, il messaggio d'errore dice solo su quale sito si è fermato.
+const ACCEDI = 'button[type="submit"], input[type="submit"], button:has-text("Accedi"), button:has-text("Sign In")';
 async function entra(page) {
+  const dove = () => { try { return new URL(page.url()).hostname; } catch { return "?"; } };
+  const passo = async (nome, fn) => {
+    try { await fn(); } catch (e) { throw new Error(`Accesso a Tableau fermo al passo "${nome}" su ${dove()}: ${String(e.message || e).split("\n")[0]}`); }
+  };
   await page.goto(SITO + VISTA, { waitUntil: "domcontentloaded", timeout: 120000 });
-  const email = page.locator('input[type="email"]');
-  await email.waitFor({ timeout: 60000 });
-  await email.fill(UTENZA.utente);
-  await page.locator('button[type="submit"], button:has-text("Accedi"), button:has-text("Sign In")').first().click();
-  const pwd = page.locator('input[type="password"]');
-  await pwd.waitFor({ timeout: 60000 });
-  await pwd.fill(UTENZA.password);
-  await page.locator('button[type="submit"], button:has-text("Accedi"), button:has-text("Sign In")').first().click();
-  await page.waitForURL((u) => u.hostname.endsWith("online.tableau.com") && !u.hostname.startsWith("sso."), { timeout: 120000 });
+  await passo("nome utente Tableau", async () => {
+    const email = page.locator('input[type="email"], input[name="email"], input[name="username"]').first();
+    await email.waitFor({ timeout: 60000 });
+    await email.fill(UTENZA.utente);
+    await page.locator(ACCEDI).first().click();
+    await page.waitForURL((u) => !u.hostname.startsWith("sso."), { timeout: 60000 });
+  });
+  if (dove().startsWith("kc.")) {
+    await passo("scelta Utenza del portale MeLi", async () => {
+      await page.locator('a[href*="/broker/PortaleMeLiPRD/"]').click({ timeout: 60000 });
+      await page.waitForURL((u) => !u.hostname.startsWith("kc."), { timeout: 60000 });
+    });
+  }
+  if (!dove().endsWith("online.tableau.com")) {
+    await passo("utente e password del portale", async () => {
+      const utente = page.locator('input[name="Username"], input[name="username"], input[type="email"]').first();
+      await utente.waitFor({ timeout: 60000 });
+      await utente.fill(UTENZA.utente);
+      await page.locator('input[type="password"]').first().fill(UTENZA.password);
+      await page.locator(ACCEDI).first().click();
+    });
+  }
+  await passo("ritorno a Tableau", () =>
+    page.waitForURL((u) => u.hostname.endsWith("online.tableau.com") && !u.hostname.startsWith("sso."), { timeout: 120000 }));
   // Prova che la sessione funziona: la testata del CSV
   const prova = await scaricaGiorno(page, iso(new Date(Date.now() - 2 * 86400000)));
   if (!prova.ok) throw new Error(`Accesso a Tableau non riuscito (CSV: ${prova.stato})`);

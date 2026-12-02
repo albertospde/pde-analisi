@@ -62,35 +62,41 @@ def main():
     fatti = {m["file"]: m["stato"] for m in importa_storico.job("mensili")["mensili"]}
     mese_corrente = int(datetime.date.today().strftime("%Y%m"))
     acc = importa_storico.job("sftp-accesso")
-    sock, sftp = collega(acc)
     errori = 0
-    try:
-        cartella = acc.get("cartella_remota") or "/"
-        nomi = sorted(a.filename for a in sftp.listdir_attr(cartella) if NOME.match(a.filename))
-        da_fare = []
-        for nome in nomi:
-            mese = mese_testata(sftp, f"{cartella.rstrip('/')}/{nome}")
-            stato = fatti.get(mese)
-            print(f"{nome}: mese {mese}, {'già importato (' + stato + ')' if stato in GIA_DENTRO else 'da importare' if mese and mese < mese_corrente else 'non ancora chiuso, lo salto'}", flush=True)
-            if mese and mese < mese_corrente and stato not in GIA_DENTRO:
-                da_fare.append((mese, nome))
-        for mese, nome in sorted(da_fare, reverse=True):   # dal più recente, come importa_storico
-            with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory() as tmp:
+        # Prima si scaricano tutti i mensili da fare e si chiude l'SFTP: il server chiude le connessioni
+        # ferme, e l'import di un mese dura minuti (il 2/12/2026 il secondo file non si è più scaricato).
+        sock, sftp = collega(acc)
+        scaricati = []
+        try:
+            cartella = acc.get("cartella_remota") or "/"
+            nomi = sorted(a.filename for a in sftp.listdir_attr(cartella) if NOME.match(a.filename))
+            da_fare = []
+            for nome in nomi:
+                mese = mese_testata(sftp, f"{cartella.rstrip('/')}/{nome}")
+                stato = fatti.get(mese)
+                print(f"{nome}: mese {mese}, {'già importato (' + stato + ')' if stato in GIA_DENTRO else 'da importare' if mese and mese < mese_corrente else 'non ancora chiuso, lo salto'}", flush=True)
+                if mese and mese < mese_corrente and stato not in GIA_DENTRO:
+                    da_fare.append((mese, nome))
+            for mese, nome in sorted(da_fare, reverse=True):   # dal più recente, come importa_storico
                 locale = os.path.join(tmp, nome)
                 sftp.get(f"{cartella.rstrip('/')}/{nome}", locale)
                 print(f"Scaricato {nome} ({os.path.getsize(locale) // 1048576} MB)", flush=True)
-                try:
-                    if not importa_storico.importa(locale):
-                        errori += 1
-                except Exception as e:
+                scaricati.append((nome, locale))
+        finally:
+            sftp.close()
+            sock.close()
+        for nome, locale in scaricati:
+            try:
+                if not importa_storico.importa(locale):
                     errori += 1
-                    print(f"ERRORE {nome}: {str(e)[:300]}", flush=True)
-                    importa_storico.job("registra", ok=False, messaggio=f"Mensile {nome} non importato: {str(e)[:500]}")
-        if not da_fare:
+            except Exception as e:
+                errori += 1
+                print(f"ERRORE {nome}: {str(e)[:300]}", flush=True)
+                importa_storico.job("registra", ok=False, messaggio=f"Mensile {nome} non importato: {str(e)[:500]}")
+            os.remove(locale)
+        if not scaricati:
             print("Nessun mensile nuovo", flush=True)
-    finally:
-        sftp.close()
-        sock.close()
     sys.exit(1 if errori else 0)
 
 
