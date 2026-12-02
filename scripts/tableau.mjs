@@ -76,15 +76,25 @@ const ACCEDI = 'button[type="submit"], input[type="submit"], button:has-text("Ac
 async function entra(page) {
   const dove = () => { try { return new URL(page.url()).hostname; } catch { return "?"; } };
   const passo = async (nome, fn) => {
-    try { await fn(); } catch (e) { throw new Error(`Accesso a Tableau fermo al passo "${nome}" su ${dove()}: ${String(e.message || e).split("\n")[0]}`); }
+    try { await fn(); } catch (e) {
+      // Il testo visibile della pagina (senza i campi compilati) dice cosa chiede: va solo nel registro del DB
+      const testo = await page.locator("body").innerText({ timeout: 5000 }).catch(() => "");
+      const err = new Error(`Accesso a Tableau fermo al passo "${nome}" su ${dove()}: ${String(e.message || e).split("\n")[0]}`);
+      err.pagina = testo.replace(/\s+/g, " ").slice(0, 400);
+      throw err;
+    }
   };
   await page.goto(SITO + VISTA, { waitUntil: "domcontentloaded", timeout: 120000 });
   await passo("nome utente Tableau", async () => {
     const email = page.locator('input[type="email"], input[name="email"], input[name="username"]').first();
     await email.waitFor({ timeout: 60000 });
-    await email.fill(UTENZA.utente);
-    await page.locator(ACCEDI).first().click();
-    await page.waitForURL((u) => !u.hostname.startsWith("sso."), { timeout: 60000 });
+    await email.click();
+    await email.pressSequentially(UTENZA.utente, { delay: 30 });
+    await email.press("Enter");
+    await page.waitForURL((u) => !u.hostname.startsWith("sso."), { timeout: 30000 }).catch(async () => {
+      await page.locator(ACCEDI.split(", ").map((s) => s + ":visible").join(", ")).first().click();
+      await page.waitForURL((u) => !u.hostname.startsWith("sso."), { timeout: 60000 });
+    });
   });
   if (dove().startsWith("kc.")) {
     await passo("scelta Utenza del portale MeLi", async () => {
@@ -180,6 +190,7 @@ async function main() {
 
 main().catch(async (e) => {
   console.error(String(e.message || e).slice(0, 500));
-  try { await job("registra", { ok: false, messaggio: `Sell-out Tableau non riuscito: ${String(e.message || e).slice(0, 300)}` }); } catch {}
+  const pagina = e.pagina ? ` · pagina: ${e.pagina}` : "";
+  try { await job("registra", { ok: false, messaggio: `Sell-out Tableau non riuscito: ${String(e.message || e).slice(0, 300)}${pagina}` }); } catch {}
   process.exit(1);
 });
