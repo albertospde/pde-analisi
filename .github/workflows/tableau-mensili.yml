@@ -1,0 +1,50 @@
+name: Tableau e mensili
+
+# Ogni sera, senza il PC (dal 3/12/2026):
+#  - mensili PPSVMAFR: se sull'SFTP c'è il mensile di un mese finito e non ancora importato, lo scarica e lo
+#    carica 'da chiudere' (scripts/mensile_sftp.py); di notte pg_cron msg-import-chiudi lo chiude togliendo i
+#    giornalieri dello stesso mese, il mattino dopo il workflow del mattino lo archivia in Parquet;
+#  - sell-out Arianna + Amazon da Tableau Cloud (scripts/tableau.mjs): ultimi 7 giorni e un pezzo di storico.
+# Alle 19:40 UTC (20:40 italiane, 21:40 con l'ora legale): dopo l'orario di lavoro, prima della chiusura
+# notturna (21-23 UTC). Secret: MSG_IMPORT_CRON_KEY (c'è già); l'utenza Tableau e l'accesso all'SFTP li
+# dà la edge function msg-import-automatico, dal Vault di Supabase.
+on:
+  schedule:
+    - cron: "40 19 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: tableau-mensili
+  cancel-in-progress: false
+
+jobs:
+  mensili:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Mensili PPSVMAFR dall'SFTP
+        run: |
+          pip install --quiet paramiko==3.5.1
+          python scripts/mensile_sftp.py
+        env:
+          MSG_IMPORT_CRON_KEY: ${{ secrets.MSG_IMPORT_CRON_KEY }}
+
+  sellout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Sell-out da Tableau
+        run: |
+          npm install --no-save --silent playwright@1.49.1
+          npx playwright install --with-deps chromium
+          node scripts/tableau.mjs
+        env:
+          MSG_IMPORT_CRON_KEY: ${{ secrets.MSG_IMPORT_CRON_KEY }}

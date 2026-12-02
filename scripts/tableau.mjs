@@ -1,0 +1,162 @@
+// Sell-out Arianna + Amazon da Tableau Cloud (Messaggerie) al database di PDE Analisi.
+//
+// Tableau non dà API all'utenza PDE: lo script entra come una persona (Playwright, Chromium senza finestra)
+// con l'utenza Messaggerie salvata nel Vault di Supabase (tableau_utente, tableau_password: GitHub il 2/12/2026
+// rifiutava i nuovi secrets), che dà la edge function con la chiave dell'import; poi scarica il CSV del foglio
+// "PDE ANALISI sellout" (cartella Alberto_daRPP) un giorno alla volta: aggiungendo ".csv" all'indirizzo di
+// una vista Tableau dà i dati del foglio, e il filtro "Data di riferimento" si sceglie dall'indirizzo.
+// Le righe (data, EAN, copie fatturate, copie vendute in cassa) vanno alla edge function msg-import-automatico
+// (azione "sellout", tabella msg_sellout_giorno, docs/sql/2026-12-03-sellout-tableau.sql).
+//
+// Ogni sera: gli ultimi GIORNI_RECENTI giorni (Tableau li aggiorna anche dopo) più, finché non è finito,
+// un pezzo dello storico dal 1/1/2025 (al massimo MAX_STORICO giorni per passaggio, dal più recente).
+// Nei messaggi solo date e conteggi.
+import { chromium } from "playwright";
+
+const FN_URL = "https://tdflwenlylhctxssatax.supabase.co/functions/v1/msg-import-automatico";
+const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRkZmx3ZW5seWxoY3R4c3NhdGF4Iiwi" +
+  "cm9sZSI6ImFub24iLCJpYXQiOjE3NzYzMzgyNzYsImV4cCI6MjA5MTkxNDI3Nn0.l35qEL7LOvyYuI1McQlVqj4vbyTqmlevcmqWbTGYi2Q";
+const SITO = "https://eu-west-1a.online.tableau.com";
+const VISTA = "/t/gruppoemmelibri/views/Alberto_daRPP/PDEANALISIsellout";
+const INIZIO_STORICO = "2025-01-01";
+const GIORNI_RECENTI = 7;
+const MAX_STORICO = Number(process.env.MAX_STORICO || 150);
+const PARALLELI = 2;
+const BLOCCO = 5000;
+
+if (!process.env.MSG_IMPORT_CRON_KEY) { console.error("Manca la variabile MSG_IMPORT_CRON_KEY"); process.exit(1); }
+let UTENZA = null;   // { utente, password }: dal Vault di Supabase (azione "tableau-accesso")
+
+async function job(azione, dati = {}) {
+  for (let t = 1; ; t++) {
+    const res = await fetch(FN_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${ANON_KEY}`, "x-cron-key": process.env.MSG_IMPORT_CRON_KEY },
+      body: JSON.stringify({ azione, ...dati }),
+    });
+    if (res.ok) return res.json();
+    const testo = (await res.text()).slice(0, 300);
+    if (t >= 3 || ![502, 503, 504, 546].includes(res.status)) throw new Error(`${azione}: ${res.status} ${testo}`);
+    await new Promise((r) => setTimeout(r, 5000 * t));
+  }
+}
+
+const iso = (d) => d.toISOString().slice(0, 10);
+function giorniTra(dal, al) {
+  const out = [];
+  for (let d = new Date(dal + "T00:00:00Z"); iso(d) <= al; d.setUTCDate(d.getUTCDate() + 1)) out.push(iso(d));
+  return out;
+}
+
+function righeCsv(testo) {
+  const righe = [];
+  let campo = "", riga = [], q = false;
+  for (let i = 0; i < testo.length; i++) {
+    const c = testo[i];
+    if (q) {
+      if (c === '"' && testo[i + 1] === '"') { campo += '"'; i++; } else if (c === '"') q = false; else campo += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { riga.push(campo); campo = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && testo[i + 1] === "\n") i++;
+      riga.push(campo); campo = "";
+      if (riga.some((x) => x !== "")) righe.push(riga);
+      riga = [];
+    } else campo += c;
+  }
+  if (campo !== "" || riga.length) { riga.push(campo); righe.push(riga); }
+  return righe;
+}
+const numero = (s) => Number(String(s || "").replace(/\./g, "").replace(",", ".")) || 0;
+
+async function entra(page) {
+  await page.goto(SITO + VISTA, { waitUntil: "domcontentloaded", timeout: 120000 });
+  const email = page.locator('input[type="email"]');
+  await email.waitFor({ timeout: 60000 });
+  await email.fill(UTENZA.utente);
+  await page.locator('button[type="submit"], button:has-text("Accedi"), button:has-text("Sign In")').first().click();
+  const pwd = page.locator('input[type="password"]');
+  await pwd.waitFor({ timeout: 60000 });
+  await pwd.fill(UTENZA.password);
+  await page.locator('button[type="submit"], button:has-text("Accedi"), button:has-text("Sign In")').first().click();
+  await page.waitForURL((u) => u.hostname.endsWith("online.tableau.com") && !u.hostname.startsWith("sso."), { timeout: 120000 });
+  // Prova che la sessione funziona: la testata del CSV
+  const prova = await scaricaGiorno(page, iso(new Date(Date.now() - 2 * 86400000)));
+  if (!prova.ok) throw new Error(`Accesso a Tableau non riuscito (CSV: ${prova.stato})`);
+}
+
+async function scaricaGiorno(page, giorno) {
+  const url = `${VISTA}.csv?` + new URLSearchParams({ "Data di riferimento": giorno });
+  return page.evaluate(async (u) => {
+    const r = await fetch(u, { credentials: "include" });
+    const t = await r.text();
+    return { ok: r.ok && t.startsWith("Anno di"), stato: r.status, testo: t };
+  }, url);
+}
+
+function convertiGiorno(giorno, testo) {
+  const [testa, ...dati] = righeCsv(testo);
+  const i = Object.fromEntries(testa.map((k, n) => [k.trim(), n]));
+  const cEan = i["EAN13 anagrafica"], cFt = i["a.Q.tà Fatturato Totale"], cSo = i["a.Q.tà Sellout Arianna+Amazon"];
+  if ([cEan, cFt, cSo].some((x) => x === undefined)) throw new Error(`Colonne del foglio cambiate: ${testa.join(" | ")}`);
+  const somma = new Map();
+  for (const r of dati) {
+    const ean = (r[cEan] || "").trim();
+    if (!/^\d{8,14}$/.test(ean)) continue;
+    const x = somma.get(ean) || { data: giorno, ean, so: 0, ft: 0 };
+    x.so += numero(r[cSo]); x.ft += numero(r[cFt]);
+    somma.set(ean, x);
+  }
+  return [...somma.values()];
+}
+
+async function main() {
+  UTENZA = await job("tableau-accesso");
+  if (!UTENZA?.utente || !UTENZA?.password) throw new Error("Utenza Tableau mancante nel Vault (tableau_utente, tableau_password)");
+  const ieri = iso(new Date(Date.now() - 86400000));
+  const giaFatti = new Set(((await job("sellout-giorni")).giorni || []).map((g) => g.data));
+  const recenti = giorniTra(iso(new Date(Date.now() - GIORNI_RECENTI * 86400000)), ieri);
+  const storico = giorniTra(INIZIO_STORICO, ieri).filter((g) => !giaFatti.has(g) && !recenti.includes(g)).reverse().slice(0, MAX_STORICO);
+  const coda = [...recenti.reverse(), ...storico];
+  console.log(`Sell-out: ${recenti.length} giorni recenti, ${storico.length} dello storico (già caricati ${giaFatti.size})`);
+
+  const browser = await chromium.launch();
+  const page = await (await browser.newContext({ locale: "it-IT" })).newPage();
+  let righeTot = 0, errori = 0;
+  try {
+    await entra(page);
+    console.log("Entrato in Tableau");
+    let k = 0;
+    const lavora = async () => {
+      while (k < coda.length) {
+        const giorno = coda[k++];
+        try {
+          const r = await scaricaGiorno(page, giorno);
+          if (!r.ok) throw new Error(`CSV ${r.stato}`);
+          const righe = convertiGiorno(giorno, r.testo);
+          for (let j = 0; j < Math.max(righe.length, 1); j += BLOCCO) {
+            await job("sellout", { righe: righe.slice(j, j + BLOCCO), giorni: j === 0 ? [giorno] : null });
+          }
+          righeTot += righe.length;
+          console.log(`${giorno}: ${righe.length} EAN, ${righe.reduce((s, x) => s + x.so, 0)} copie vendute`);
+        } catch (e) {
+          errori++;
+          console.log(`${giorno}: ERRORE ${String(e.message || e).slice(0, 200)}`);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: PARALLELI }, lavora));
+  } finally {
+    await browser.close();
+  }
+  const msg = `Sell-out Tableau: ${coda.length - errori} giorni caricati (${righeTot} righe), ${errori} con errori`;
+  console.log(msg);
+  await job("registra", { ok: errori === 0, messaggio: msg });
+  process.exit(errori ? 1 : 0);
+}
+
+main().catch(async (e) => {
+  console.error(String(e.message || e).slice(0, 500));
+  try { await job("registra", { ok: false, messaggio: `Sell-out Tableau non riuscito: ${String(e.message || e).slice(0, 300)}` }); } catch {}
+  process.exit(1);
+});
