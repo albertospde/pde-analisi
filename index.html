@@ -9,6 +9,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="https://albertospde.github.io/pde-hub/assets/pde-app-logo.css">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- Accesso condiviso del PDE Hub: già collegati al Hub → niente login; gruppo non abilitato → popup del kit -->
+<script src="https://albertospde.github.io/pde-hub/assets/pde-accesso.js" data-login="#login"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // Tema condiviso con il Hub e le altre app PDE (stessa origine → stessa chiave)
@@ -257,9 +259,26 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .grafico rect[data-i]{cursor:pointer;}
 .grafico .linea-prec{fill:none;stroke-width:1.5;stroke-dasharray:4 3;stroke-linejoin:round;opacity:.75;pointer-events:none;}
 .grafico .punto-prec{fill:var(--card);stroke-width:1.5;pointer-events:none;}
-/* Sell-out Arianna + Amazon del titolo filtrato: linea verde sopra le barre */
-.grafico .linea-so{fill:none;stroke:var(--serie-3);stroke-width:2.25;stroke-linejoin:round;pointer-events:none;}
+/* Sellout (dati Arianna + Amazon): linea verde sopra le barre, indicatore e colonne in verde */
+.grafico .linea-so{fill:none;stroke:var(--serie-3);stroke-width:2.5;stroke-linejoin:round;pointer-events:none;}
 .grafico .punto-so{fill:var(--serie-3);stroke:var(--card);stroke-width:1.5;pointer-events:none;}
+:root{ --so-bg:rgba(47,191,138,.10); --so-bordo:rgba(47,191,138,.55); }
+html[data-theme="light"]{ --so-bg:#e9f8f1; --so-bordo:#8fd8b8; }
+.kpi.so{background:var(--so-bg);border-color:var(--so-bordo);box-shadow:inset 4px 0 0 var(--serie-3);
+  grid-column:var(--col);grid-row:1 / span 2;display:flex;flex-direction:column;justify-content:center;}
+.kpi.so .kpi-s{margin-top:6px;font-size:12px;}
+@media (max-width:900px){ .kpi.so{grid-column:auto;grid-row:auto;} }
+.kpi.so .kpi-l{color:var(--serie-3);font-weight:700;}
+.classifica th.so,.classifica td.so{background:var(--so-bg);border-left:2px solid var(--so-bordo);white-space:nowrap;}
+.classifica th.so{color:var(--serie-3);}
+.classifica td.so{font-weight:700;}
+/* "Sellout" cliccabile: un riquadrino dice da dove vengono i dati */
+.so-info{cursor:pointer;border-bottom:1px dotted currentColor;}
+.so-info:focus-visible{outline:2px solid var(--serie-3);outline-offset:2px;border-radius:2px;}
+.so-i{display:inline-block;margin-left:4px;font-size:11px;cursor:pointer;opacity:.85;}
+.so-pop{position:fixed;z-index:60;max-width:280px;background:var(--card);border:1px solid var(--so-bordo);border-left:4px solid var(--serie-3);
+  border-radius:8px;padding:8px 12px;font-size:12.5px;line-height:1.45;color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.25);}
+.so-pop b{color:var(--serie-3);}
 .legenda i.leg-prec{background:none;border:1.5px dashed var(--muted);}
 .tooltip .tt-prec{margin-top:6px;padding-top:6px;border-top:1px solid var(--border);}
 .grafico [data-barre]{transition:opacity .15s;}
@@ -1119,15 +1138,17 @@ async function aggiornaAnalisi(){
   const [anda, giorniPrima, soGiorni] = await Promise.all([
     rpc('msg_analisi_andamento', { p_date: dateScelte(), ...filtri, p_grana: an.f.grana }),
     rpc('msg_analisi_andamento', { p_date: [...periodoPrima.keys()], ...filtri, p_grana: 'giorno' }).catch(e => { console.warn(e); return []; }),
-    // Con un titolo filtrato: il suo sell-out Arianna + Amazon giorno per giorno (linea verde nel grafico)
-    an.ean ? rpcDb('msg_sellout_titolo', { p_ean: an.ean, p_date: dateScelte() }).catch(e => { console.warn('Sell-out:', e); return null; }) : null,
+    // Sellout (dati Arianna + Amazon) giorno per giorno con i filtri editore o titolo: linea verde e indicatore
+    caricaSoSerie(dateScelte()),
+    caricaSoCopertura(),
   ]);
   if (n !== an.richiesta) return;   // nel frattempo è cambiato un filtro
+  an.soGiorni = soGiorni ? new Map(soGiorni.map(x => [x.data, { copie: Number(x.copie), valore: Number(x.valore) }])) : null;
   an.serieSo = null;
   if (soGiorni && soGiorni.length) {
     an.serieSo = new Map();
     soGiorni.forEach(x => { const p = periodoDi(x.data), t = an.serieSo.get(p) || { copie: 0, valore: 0 };
-      t.copie += Number(x.copie); t.valore += Number(x.copie) * Number(x.prezzo || 0); an.serieSo.set(p, t); });
+      t.copie += Number(x.copie); t.valore += Number(x.valore); an.serieSo.set(p, t); });
   }
   an.serie = anda;
   an.seriePrima = new Map();
@@ -1148,7 +1169,7 @@ async function aggiornaAnalisi(){
   $('a-titolo-grafico').textContent = `${mov === 'F' ? 'Fornito' : mov === 'R' ? 'Reso' : 'Fornito e reso'}${impG} in valore${an.ean ? ' · ' + (an.titoloEan || an.ean) : nomeEd ? ' · ' + nomeEd : ''}`;
   $('a-legenda').innerHTML = (mov !== 'R' ? '<span><i style="background:var(--serie-1)"></i>Fornito</span>' : '')
     + (mov !== 'F' ? '<span><i style="background:var(--serie-2)"></i>Reso</span>' : '')
-    + (an.serieSo ? '<span><i style="background:var(--serie-3)"></i>Sell-out Arianna + Amazon</span>' : '')
+    + (an.serieSo ? `<span><i style="background:var(--serie-3)"></i>${etiSo()}</span>` : '')
     + (an.seriePrima.size ? '<span><i class="leg-prec"></i>Anno precedente</span>' : '');
   disegnaGrafico(anda);
   await aggiornaDettaglio(n);
@@ -1198,7 +1219,7 @@ async function aggiornaDettaglio(n = ++an.richiesta){
   const filtri = { ...filtriT, p_tipi: filtroTipi() };
   // Una richiesta troppo pesante (oltre 8 secondi) non ferma le altre: il suo riquadro lo dice
   const prova = r => r.catch(e => { console.warn(e); return null; });
-  const [editori, andaPrima, tipi, tipiPrima, clienti, senza, senzaPrima, canali, clientiPrima, editoriPrima, , canaliPrima] = await Promise.all([
+  const [editori, andaPrima, tipi, tipiPrima, clienti, senza, senzaPrima, canali, clientiPrima, editoriPrima, , canaliPrima, soPrima] = await Promise.all([
     prova(rpc('msg_analisi_editori', { p_date: date, p_clienti: filtri.p_clienti, p_tipi: filtri.p_tipi })),
     prova(rpc('msg_analisi_andamento', { p_date: prima, ...filtri, p_grana: 'mese' })),
     prova(rpc('msg_analisi_tipi', { p_date: date, ...filtriT })),
@@ -1214,6 +1235,8 @@ async function aggiornaDettaglio(n = ++an.richiesta){
     caricaGfk(),
     // Canali dell'anno prima per la loro barra (al livello canale sono già i clienti dell'anno prima)
     an.livello === 'canale' ? null : prova(rpc('msg_analisi_clienti', { p_date: prima, p_livello: 'canale', ...filtri })),
+    // Sellout delle stesse date dell'anno prima (per l'indicatore)
+    caricaSoSerie(prima),
   ]);
   if (n !== an.richiesta) return;
   an.senzaRighe = senza;
@@ -1239,7 +1262,8 @@ async function aggiornaDettaglio(n = ++an.richiesta){
   const s = scontoMedio(tot), sp = conPrima ? scontoMedio(totPrima) : null;
   const sconto = kpi({ l: 'Sconto medio clienti', ora: fmtSconto(s), prima: fmtSconto(sp), varHtml: varPunti(s, sp),
     sotto: `${movScelto() === 'R' ? 'sul reso' : 'sul fornito'}: netto su prezzo di copertina` });
-  $('a-kpi').innerHTML = `<div class="kpi-principali" style="--col:${movScelto() === 'FR' ? 3 : 1}">${cardi.filter(([l]) => l !== 'Resa').map(c => c[1]).join('')}</div>
+  const kpiSo = kpiSellout(date, soPrima, tot, annoK, annoKp);
+  $('a-kpi').innerHTML = `<div class="kpi-principali" style="--col:${(movScelto() === 'FR' ? 3 : 1) + (kpiSo ? 1 : 0)}">${cardi.filter(([l]) => l !== 'Resa').map(c => c[1]).join('')}${kpiSo}</div>
     <div class="kpi-lato">${sconto}${cardi.filter(([l]) => l === 'Resa').map(c => c[1]).join('')}</div>`;
   if (tipi) disegnaTipi(tipi, tipiPrima, date, prima, senza, senzaPrima); else $('a-tipi').innerHTML = TROPPO;
   disegnaTortaCanali(an.livello === 'canale' ? clienti : canali, an.livello === 'canale' ? clientiPrima : canaliPrima, date, prima);
@@ -1617,27 +1641,74 @@ function notaGfk(){
     + `CW${due2(g.cwDa)}–${due2(g.cwA)} = ${fmtGiorno(lunediCW(g.anno, g.cwDa))} – ${fmtGiorno(finWeek)}. Solo i titoli nei primi 10.000 del mercato.`;
 }
 
-/* Sell-out Arianna + Amazon (docs/sql/2026-12-03-sellout-app.sql): copie vendute in cassa, sommate, da Tableau
-   Messaggerie (robot "Tableau e mensili"). Segue il periodo scelto; il valore è a prezzo di copertina. */
+/* Sellout = copie vendute in cassa da Arianna e Amazon, sommate, da Tableau Messaggerie (robot "Tableau e mensili").
+   Segue il periodo e i filtri editore/titolo (non clienti e tipi: è la cassa dei due negozi); valore a prezzo di copertina.
+   SQL: docs/sql/2026-12-03-sellout-app.sql, -sellout-titolo.sql, -sellout-riepilogo.sql (msg_sellout_serie).
+   Dappertutto si chiama solo "Sellout": un clic sull'etichetta dice che sono dati Arianna + Amazon. */
+const caricaSoCopertura = () => an.soCopertura || (an.soCopertura = rpcDb('msg_sellout_copertura', {})
+  .then(c => an.soCop = c && c.dal ? c : null).catch(e => { console.warn('Sellout:', e); an.soCopertura = null; return null; }));
+const caricaSoSerie = date => !date.length ? Promise.resolve([])
+  : rpcDb('msg_sellout_serie', { p_date: date, p_editori: filtroEditori(), p_ean: an.ean }).catch(e => { console.warn('Sellout:', e); return null; });
 async function caricaSellout(eans, date){
-  if (!an.soCopertura) an.soCopertura = rpcDb('msg_sellout_copertura', {}).catch(e => { console.warn('Sell-out:', e); return null; });
-  const [righe, cop] = await Promise.all([
-    eans.length && date.length ? rpcDb('msg_sellout_titoli', { p_eans: eans, p_date: date }).catch(e => { console.warn('Sell-out:', e); return null; }) : [],
-    an.soCopertura]);
+  const [righe] = await Promise.all([
+    eans.length && date.length ? rpcDb('msg_sellout_titoli', { p_eans: eans, p_date: date }).catch(e => { console.warn('Sellout:', e); return null; }) : [],
+    caricaSoCopertura()]);
   an.sellout = righe ? new Map(righe.map(r => [r.ean, Number(r.copie)])) : null;
-  an.soCop = cop && cop.dal ? cop : null;
+}
+// Etichetta "Sellout" cliccabile (testo già sicuro, va messo come HTML)
+const etiSo = (testo = 'Sellout') => `<span class="so-info" role="button" tabindex="0" title="Dati Arianna + Amazon">${testo}</span>`;
+function testoSoInfo(){
+  const c = an.soCop;
+  return '<b>Dati Arianna + Amazon</b><br>Copie vendute in cassa da Arianna e Amazon, sommate, da Tableau Messaggerie. '
+    + 'Il valore è a prezzo di copertina.' + (c ? `<br>Dati dal ${fmtGiorno(c.dal)} al ${fmtGiorno(c.al)}.` : '');
+}
+function mostraSoInfo(el){
+  document.querySelector('.so-pop')?.remove();
+  const p = document.createElement('div');
+  p.className = 'so-pop'; p.setAttribute('role', 'tooltip'); p.innerHTML = testoSoInfo();
+  document.body.appendChild(p);
+  const r = el.getBoundingClientRect();
+  p.style.left = Math.max(8, Math.min(r.left, innerWidth - p.offsetWidth - 8)) + 'px';
+  p.style.top = (r.bottom + 6 + p.offsetHeight > innerHeight ? r.top - p.offsetHeight - 6 : r.bottom + 6) + 'px';
+}
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('.so-info, .so-i');
+  if (el) { ev.stopPropagation(); mostraSoInfo(el); } else document.querySelector('.so-pop')?.remove();
+}, true);
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape') document.querySelector('.so-pop')?.remove();
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('.so-info, .so-i')) { ev.preventDefault(); mostraSoInfo(ev.target); }
+});
+addEventListener('scroll', () => document.querySelector('.so-pop')?.remove(), true);
+// Indicatore Sellout: valore nel periodo, sotto l'anno prima, a destra la variazione; sotto le copie e il peso sul venduto
+function kpiSellout(date, soPrima, tot, annoK, annoKp){
+  const c = an.soCop, g = an.soGiorni;
+  if (!c || !g) return '';
+  const somma = (righe) => righe.reduce((t, x) => (t.copie += Number(x.copie), t.valore += Number(x.valore), t), { copie: 0, valore: 0 });
+  const ora = somma(date.map(d => g.get(d)).filter(Boolean));
+  const coperto = date.some(d => d >= c.dal), copertoPrima = soPrima && [...datePrima(date).keys()].some(d => d >= c.dal);
+  const pr = copertoPrima && soPrima.length ? somma(soPrima) : null;
+  const vend = Number(tot.copie_f || 0) - Number(tot.copie_r || 0);
+  const filtriAltri = filtroClienti() || filtroTipi();
+  const sotto = coperto ? [`${fmtN(ora.copie)} copie`, vend > 0 ? `${(ora.copie / vend * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 })}% del venduto in copie` : '',
+    filtriAltri ? 'non segue i filtri su clienti e tipi' : ''].filter(Boolean).join(' · ') : `dati dal ${fmtGiorno(c.dal)}`;
+  return `<div class="kpi so"><div class="kpi-l">${etiSo()}</div>
+    <div class="kpi-cc"><div class="kpi-v">
+      <div class="kpi-r1"><span class="kpi-anno">${esc(annoK)}</span><span class="kpi-n">${coperto ? fmtEuro0(ora.valore) : '—'}</span></div>
+      <div class="kpi-r2"><span class="kpi-anno">${esc(annoKp)}</span><span>${pr ? fmtEuro0(pr.valore) : 'nessun dato'}</span></div>
+    </div><div class="kpi-var">${coperto && pr ? varFreccia(ora.valore, pr.valore) : ''}</div></div><div class="kpi-s">${sotto}</div></div>`;
 }
 function colonneSellout(){
   if (!an.soCop) return [];
   const copie = t => an.sellout?.get(t.ean) ?? null;
-  return [{ col: 'so', titolo: 'Arianna + Amazon', cls: 'gfk',
-    th: 'Sell-out in cassa di Arianna e Amazon (sommati) nel periodo scelto, da Tableau Messaggerie. A prezzo di copertina',
+  return [{ col: 'so', titolo: 'Sellout', cls: 'so', info: true,
+    th: 'Sellout nel periodo scelto: dati Arianna + Amazon (clic sulla ⓘ). A prezzo di copertina',
     val: t => { const c = copie(t); return c == null ? null : c * (Number(t.prezzo) || 0); },
     html: t => { const c = copie(t); return c == null ? '<span class="muto">—</span>' : `${fmtEuro0(c * (Number(t.prezzo) || 0))}<div class="st">${fmtN(c)} copie</div>`; } }];
 }
 function notaSellout(){
   const c = an.soCop; if (!c) return '';
-  return ` Arianna + Amazon: sell-out in cassa nel periodo (dati dal ${fmtGiorno(c.dal)} al ${fmtGiorno(c.al)}, "—" = nessuna copia).`;
+  return ` Sellout: dati Arianna + Amazon, copie vendute in cassa nel periodo (dal ${fmtGiorno(c.dal)} al ${fmtGiorno(c.al)}, "—" = nessuna copia).`;
 }
 
 /* Scelte della sola classifica Titoli (non toccano il resto della pagina):
@@ -1780,10 +1851,10 @@ function disegnaClassifica(id, righe, op){
   const chiave = r => o.col === 'nome' ? (op.nome(r) || '') : o.col === 'quota' ? vo(r) : ex ? (ex.val(r) ?? -Infinity)
     : o.col.endsWith('|var') ? (varia(r, o.col.slice(0, -4)) ?? -Infinity) : num(r, o.col);
   const ordinate = righe.map(r => [chiave(r), r]).sort((a, b) => confronta(a[0], b[0], o.dir)).map(x => x[1]);
-  const th = (col, testo, num = true, cls = '', tit = '', senzaVar = false) => `<th class="ord${num ? ' num' : ''}${cls ? ' ' + cls : ''}" data-col="${esc(col)}"${num ? '' : ' data-alfa="1"'}${tit ? ` title="${esc(tit)}"` : ''}>${esc(testo)}${frecciaOrd(id, col)}`
+  const th = (col, testo, num = true, cls = '', tit = '', senzaVar = false, info = false) => `<th class="ord${num ? ' num' : ''}${cls ? ' ' + cls : ''}" data-col="${esc(col)}"${num ? '' : ' data-alfa="1"'}${tit ? ` title="${esc(tit)}"` : ''}>${esc(testo)}${info ? '<span class="so-i" role="button" tabindex="0" aria-label="Da dove vengono i dati">ⓘ</span>' : ''}${frecciaOrd(id, col)}`
     + (num && conVar && !senzaVar && col !== 'quota' && col !== 'Resa' ? `<div class="th-var" data-col="${esc(col)}|var" title="Ordina per variazione sull'anno prima">var. %${frecciaOrd(id, col + '|var')}</div>` : '') + '</th>';
   box.innerHTML = `<div class="tbl-wrap" style="max-height:520px;"><table class="classifica">
-    <tr><th></th>${th('nome', op.titolo, false)}${anniTab ? '<th></th>' : ''}${colonne.map(l => th(l, l, true, vend.has(l) ? 'vend' : '')).join('')}${extra.map(c => th(c.col, c.titolo, true, c.cls || '', c.th || '', true)).join('')}${th('quota', 'Quota')}</tr>
+    <tr><th></th>${th('nome', op.titolo, false)}${anniTab ? '<th></th>' : ''}${colonne.map(l => th(l, l, true, vend.has(l) ? 'vend' : '')).join('')}${extra.map(c => th(c.col, c.titolo, true, c.cls || '', c.th || '', true, c.info)).join('')}${th('quota', 'Quota')}</tr>
     ${ordinate.map((r, i) => {
       const n = op.nome(r) || '—', st = op.sotto(r) || '', vs = valori(r), x = vo(r);
       const q = den ? Math.max(0, x) / den * 100 : 0;
@@ -1878,9 +1949,11 @@ function disegnaGrafico(dati){
     html += `<polyline class="linea-prec" points="${linee[j].join(' ')}" stroke="${c}" />`
       + linee[j].map(pt => { const [px, py] = pt.split(','); return `<circle class="punto-prec" cx="${px}" cy="${py}" r="2.5" stroke="${c}" />`; }).join('');
   });
-  // Sell-out Arianna + Amazon del titolo (valore a prezzo di copertina): linea con un punto per periodo, 0 dove non ce n'è
+  // Sellout (dati Arianna + Amazon, valore a prezzo di copertina) con i filtri editore/titolo: linea con un punto per periodo
   if (so) {
-    const pts = dati.map((d, i) => `${m.s + banda * i + banda / 2},${y(sod(d)?.valore || 0)}`);
+    // solo i periodi dentro i dati caricati (dopo l'ultimo giorno la linea si ferma invece di cadere a zero)
+    const cop = an.soCop, dentro = d => !cop || (d.periodo <= cop.al && periodoDi(cop.dal) <= d.periodo);
+    const pts = dati.map((d, i) => dentro(d) ? `${m.s + banda * i + banda / 2},${y(sod(d)?.valore || 0)}` : null).filter(Boolean);
     if (pts.length > 1) html += `<polyline class="linea-so" points="${pts.join(' ')}" />`;
     html += pts.map(pt => { const [px, py] = pt.split(','); return `<circle class="punto-so" cx="${px}" cy="${py}" r="3" />`; }).join('');
   }
@@ -1911,7 +1984,7 @@ function disegnaGrafico(dati){
       tip.appendChild(cp);
       if (so) {
         const x = sod(d), rs = document.createElement('div'); rs.className = 'tt-riga'; rs.style.marginTop = '4px';
-        rs.innerHTML = `<i style="background:var(--serie-3)"></i><b>${x ? fmtEuro0(x.valore) : '—'}</b> sell-out Arianna + Amazon${x ? ` · ${fmtN(x.copie)} copie` : ''}`;
+        rs.innerHTML = `<i style="background:var(--serie-3)"></i><b>${x ? fmtEuro0(x.valore) : '—'}</b> sellout${x ? ` · ${fmtN(x.copie)} copie` : ''}`;
         tip.appendChild(rs);
       }
       const p = pr(d);
