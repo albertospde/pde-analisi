@@ -270,6 +270,10 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .tab-stati tfoot td{font-weight:700;border-top:2px solid var(--border);}
 .tab-stati{table-layout:fixed;}
 .tab-stati td:nth-child(2){min-width:0;}
+.tab-pren tr.sel td{background:color-mix(in srgb, var(--serie-1) 14%, var(--card));}
+.tab-pren tr.pren-azione td:nth-child(2) .nm{color:var(--giu);}
+.tab-pren .st-num{min-width:38px;border-radius:11px;padding:0 6px;}
+.tab-pren tfoot td{font-weight:700;border-top:2px solid var(--border);}
 .tab-stati .st-nome{width:200px;}
 .tab-stati .st-q{width:150px;}
 .kpi{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;}
@@ -542,6 +546,7 @@ td.muto{color:var(--muted);}
         <p class="sub" id="a-sub-impegnato"></p>
         <div class="kpi-riga imp-riga" id="a-impegnato"></div>
         <div id="a-impegnato-stati"></div>
+        <div id="a-prenotato"></div>
       </div>
       <!-- Rese in lavorazione: rese Messaggerie "Rese Digital" (come BookUp → Autorizza rese), lette da rese-sync -->
       <div class="card hidden" id="a-card-rese">
@@ -1445,8 +1450,73 @@ function disegnaStatiImpegnato(stati){
     }).join('')
     + `</tbody><tfoot><tr><td class="st-nome">Totale impegnato</td>${cella(totN, 'n')}${cella(totR, 'r')}${cella(totT, 't')}<td class="num st-q">100%</td></tr></tfoot></table></div>`;
 }
+/* Prenotato: perché le copie aspettano. Per stato del titolo (stato vendita - risposta editore) quante copie e quanti
+   titoli; clic su una riga per l'elenco dei titoli (di base i titoli in vendita, 1-1: lì manca la giacenza e va chiesto
+   il rifornimento all'editore). Scaricabile in CSV. */
+// Cosa significa ogni combinazione stato vendita - risposta editore (le più frequenti nel portafoglio Messaggerie)
+const prenDaRifornire = (sv, re) => (sv === '1' || sv === '2') && re === '1';
+const motivoPrenotato = (sv, re) => sv === '0' ? 'In attesa dell\'uscita del titolo'
+  : prenDaRifornire(sv, re) ? 'Disponibile ma senza giacenza in magazzino: chiedere il rifornimento all\'editore'
+  : sv === '9' ? 'Fuori catalogo: difficilmente arriverà'
+  : re === '2' ? 'In ristampa presso l\'editore'
+  : re === '3' ? 'Temporaneamente non disponibile all\'editore'
+  : re === '4' ? 'Esaurito: difficilmente arriverà'
+  : re === '7' ? 'Prenotato su richiesta'
+  : re === '9' ? 'Rese non ammesse'
+  : 'Vedi la risposta dell\'editore';
+async function caricaPrenotato(codici){
+  const box = $('a-prenotato');
+  let stati;
+  try { stati = await rpc('msg_prenotato_stati', { p_codici: codici }); } catch (e) { console.warn(e); stati = null; }
+  if (an.impChiave !== JSON.stringify(codici)) return;
+  if (!stati || !stati.length) { box.innerHTML = ''; return; }
+  stati.sort((a, b) => Number(b.copie) - Number(a.copie));
+  const tot = stati.reduce((t, x) => ({ c: t.c + Number(x.copie), v: t.v + Number(x.valore), n: t.n + Number(x.titoli) }), { c: 0, v: 0, n: 0 });
+  if (!an.prenSel || !stati.some(x => x.stato_vendita_cod === an.prenSel[0] && x.risposta_editore_cod === an.prenSel[1]))
+    an.prenSel = stati.some(x => x.stato_vendita_cod === '1' && x.risposta_editore_cod === '1') ? ['1', '1'] : [stati[0].stato_vendita_cod, stati[0].risposta_editore_cod];
+  const nome = x => `${x.stato_vendita_cod}-${x.risposta_editore_cod}`;
+  box.innerHTML = `<h3 class="rese-h">Prenotato: perché le copie aspettano</h3>
+    <p class="sub">Copie prenotate non ancora evadibili, per stato del titolo (stato vendita - risposta editore). Clic su una riga per vedere i titoli.</p>
+    <div class="tbl-wrap"><table class="classifica tab-pren"><thead><tr><th>Stato titolo</th><th>Cosa significa</th><th class="num">Titoli</th><th class="num">Copie</th><th class="num">Valore</th><th class="num">Quota</th></tr></thead><tbody>`
+    + stati.map(x => { const sel = an.prenSel[0] === x.stato_vendita_cod && an.prenSel[1] === x.risposta_editore_cod, q = tot.v ? Number(x.valore) / tot.v * 100 : 0;
+      const da_fare = prenDaRifornire(x.stato_vendita_cod, x.risposta_editore_cod);
+      return `<tr class="cliccabile${sel ? ' sel' : ''}${da_fare ? ' pren-azione' : ''}" data-sv="${esc(x.stato_vendita_cod)}" data-re="${esc(x.risposta_editore_cod)}">
+        <td><span class="st-num">${esc(nome(x))}</span></td>
+        <td><div class="nm">${esc(motivoPrenotato(x.stato_vendita_cod, x.risposta_editore_cod))}</div><div class="kpi-s">Vendita: ${esc(x.stato_vendita_des || '—')} · Editore: ${esc(x.risposta_editore_des || '—')}</div></td>
+        <td class="num">${fmtN(Number(x.titoli))}</td><td class="num">${fmtN(Number(x.copie))}</td><td class="num">${fmtEuro0(x.valore)}</td>
+        <td class="num"><div class="imp-barra"><i style="width:${q.toFixed(1)}%"></i></div>${q.toLocaleString('it-IT', { maximumFractionDigits: 1 })}%</td></tr>`; }).join('')
+    + `</tbody><tfoot><tr><td colspan="2">Totale prenotato</td><td class="num">${fmtN(tot.n)}</td><td class="num">${fmtN(tot.c)}</td><td class="num">${fmtEuro0(tot.v)}</td><td class="num">100%</td></tr></tfoot></table></div>
+    <div id="a-prenotato-titoli"></div>`;
+  box.querySelectorAll('tr[data-sv]').forEach(tr => tr.onclick = () => { an.prenSel = [tr.dataset.sv, tr.dataset.re]; caricaPrenotato(codici); });
+  caricaTitoliPrenotati(codici, stati.find(x => x.stato_vendita_cod === an.prenSel[0] && x.risposta_editore_cod === an.prenSel[1]));
+}
+async function caricaTitoliPrenotati(codici, stato){
+  const box = $('a-prenotato-titoli');
+  box.innerHTML = '<p class="nota">Carico i titoli…</p>';
+  let el;
+  try { el = await rpc('msg_prenotato_titoli_elenco', { p_codici: codici, p_sv: stato.stato_vendita_cod, p_re: stato.risposta_editore_cod, p_limite: 1000 }); }
+  catch (e) { console.warn(e); box.innerHTML = TROPPO; return; }
+  const dt = d => d ? new Date(d + 'T12:00').toLocaleDateString('it-IT') : '';
+  box.innerHTML = `<div class="viz-testa" style="margin-top:14px"><h3 class="rese-h" style="margin:0">Titoli ${esc(stato.stato_vendita_cod + '-' + stato.risposta_editore_cod)} · ${esc(motivoPrenotato(stato.stato_vendita_cod, stato.risposta_editore_cod))}</h3>
+      <button type="button" class="btn btn-sec btn-sm" id="a-pren-csv">⬇ Scarica CSV</button></div>
+    <p class="sub">${el.length >= 1000 ? 'I primi 1000 titoli' : fmtN(el.length) + ' titoli'}, dal più prenotato.</p>
+    <div class="tbl-wrap" style="max-height:460px;"><table class="classifica"><thead><tr><th>EAN</th><th>Titolo</th><th>Editore</th><th>Pubblicazione</th><th class="num">Copie</th><th class="num">Valore</th><th class="num">Clienti</th><th>Primo ordine</th></tr></thead><tbody>`
+    + el.map(r => `<tr><td>${esc(r.ean)}</td><td><div class="nm">${esc(r.titolo || '')}</div><div class="kpi-s">${esc(r.autore || '')}</div></td><td>${esc(r.editore_des || '')}</td>
+      <td>${dt(r.data_pubblicazione)}</td><td class="num">${fmtN(Number(r.copie))}</td><td class="num">${fmtEuro0(r.valore)}</td><td class="num">${fmtN(r.clienti)}</td><td>${dt(r.primo_ordine)}</td></tr>`).join('')
+    + '</tbody></table></div>';
+  $('a-pren-csv').onclick = () => {
+    const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const righe = [['EAN', 'Titolo', 'Autore', 'Editore', 'Pubblicazione', 'Copie prenotate', 'Valore', 'Clienti', 'Primo ordine'].map(q).join(';')]
+      .concat(el.map(r => [r.ean, r.titolo, r.autore, r.editore_des, r.data_pubblicazione, r.copie, String(r.valore).replace('.', ','), r.clienti, r.primo_ordine].map(q).join(';')));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + righe.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    a.download = `prenotato_${stato.stato_vendita_cod}-${stato.risposta_editore_cod}_${new Date().toLocaleDateString('sv-SE')}.csv`;
+    a.click(); URL.revokeObjectURL(a.href);
+  };
+}
 function disegnaImpegnato(righe, stati){
   disegnaStatiImpegnato(righe && righe.length ? stati : null);
+  if (righe && righe.length) caricaPrenotato(JSON.parse(an.impChiave)); else $('a-prenotato').innerHTML = '';
   const card = $('a-card-impegnato');
   if (!righe) { card.classList.add('hidden'); return; }
   card.classList.remove('hidden');

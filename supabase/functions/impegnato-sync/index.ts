@@ -2,6 +2,8 @@
 // Messaggerie (poc.messaggerielibri.it, utenza condivisa) sugli ultimi N giorni
 // (default 100) e salva impegnato e prenotato (copie e valore a prezzo di copertina)
 // per tipo documento, editore e stato di avanzamento dell'ordine (STATUS_CONSEGNA) in msg_impegnato.
+// Il prenotato si salva anche titolo per titolo (msg_prenotato_titoli) con stato vendita e risposta editore,
+// per distinguere i titoli non ancora usciti (0-0) da quelli in vendita senza giacenza (da far rifornire all'editore).
 // Lavora a pezzi: ogni chiamata riprende da msg_impegnato_stato finché il giro del giorno è fatto.
 // Chiamata solo da pg_cron con header x-cron-key = app_secrets.impegnato_cron.
 // Login SAML e CookieJar ripresi da rpn-inevasi / rpn-sync (con il login a due passi).
@@ -114,6 +116,7 @@ const FASI: Record<string, { campo: string; next: string }> = {
   imp: { campo: "QTA_IMPEGNATO_CALC", next: "pren" },
   pren: { campo: "QTA_PRENOTATO_CALC", next: "fatto" },
 };
+type Tit = Record<string, { ti: string; au: string; ec: string; ed: string; svc: string; svd: string; rec: string; red: string; dp: string | null; c: number; v: number; r: number; cl: string[]; po: string | null }>;
 type Agg = Record<string, { td: string; ec: string; ed: string; sc: string; ci: number; vi: number; cp: number; vp: number; ri: number; rp: number }>;
 
 Deno.serve(async (req) => {
@@ -149,12 +152,13 @@ Deno.serve(async (req) => {
     let { data: st } = await sb.from("msg_impegnato_stato").select("*").eq("data", oggi).maybeSingle();
     if (st?.fase === "fatto" && !body.forza) return json({ ok: true, gia_fatto: true });
     if (!st || body.forza) {
-      st = { data: oggi, fase: "imp", next_row: 0, agg: {}, giorni, errore: null, iniziato: new Date().toISOString() };
+      st = { data: oggi, fase: "imp", next_row: 0, agg: {}, tit: {}, giorni, errore: null, iniziato: new Date().toISOString() };
       await sb.from("msg_impegnato_stato").upsert(st);
     }
     const post = await poster(cred.username, cred.password);
 
     const agg: Agg = st.agg || {};
+    const tit: Tit = st.tit || {};
     let fase: string = st.fase;
     let row: number = st.next_row || 0;
     let pagine = 0;
@@ -177,7 +181,23 @@ Deno.serve(async (req) => {
         const k = td + "|" + ec + "|" + sc;
         const a = agg[k] || (agg[k] = { td, ec, sc, ed: String(r.EDITORE_DES || "").trim(), ci: 0, vi: 0, cp: 0, vp: 0, ri: 0, rp: 0 });
         const v = q * (Number(r.PREZZO_ATTUALE) || 0);
-        if (fase === "imp") { a.ci += q; a.vi += v; a.ri++; } else { a.cp += q; a.vp += v; a.rp++; }
+        if (fase === "imp") { a.ci += q; a.vi += v; a.ri++; } else {
+          a.cp += q; a.vp += v; a.rp++;
+          // Prenotato titolo per titolo, con lo stato del titolo (vendita e risposta editore)
+          const ean = String(r.EAN13 || "");
+          if (ean) {
+            const t = tit[ean] || (tit[ean] = {
+              ti: String(r.TITOLO || ""), au: String(r.AUTORE || ""), ec, ed: String(r.EDITORE_DES || "").trim(),
+              svc: String(r.STATO_VENDITA_COD ?? ""), svd: String(r.STATO_VENDITA_DES || ""), rec: String(r.RISPOSTA_EDITORE_COD ?? ""), red: String(r.RISPOSTA_EDITORE_DES || ""),
+              dp: r.DATA_PUBBLICAZIONE ? String(r.DATA_PUBBLICAZIONE) : null, c: 0, v: 0, r: 0, cl: [], po: null,
+            });
+            t.c += q; t.v += v; t.r++;
+            const cli = String(r.DEST_MERCI_COD || "");
+            if (cli && !t.cl.includes(cli) && t.cl.length < 500) t.cl.push(cli);
+            const dc = r.DATA_CREAZIONE ? String(r.DATA_CREAZIONE) : null;
+            if (dc && (!t.po || dc < t.po)) t.po = dc;
+          }
+        }
       }
       row += righe.length;
       pagine++;
@@ -201,10 +221,20 @@ Deno.serve(async (req) => {
         const { error } = await sb.from("msg_impegnato").insert(righe.slice(i, i + 500));
         if (error) throw new Error("insert msg_impegnato: " + error.message);
       }
-      await sb.from("msg_impegnato_stato").upsert({ data: oggi, fase, next_row: 0, agg: {}, giorni, totali_portale: tot, errore: null, finito: new Date().toISOString() });
-      return json({ ok: true, fatto: true, gruppi: righe.length, pagine });
+      const tr = Object.entries(tit).map(([ean, t]) => ({
+        data: oggi, ean, titolo: t.ti, autore: t.au, editore_cod: t.ec, editore_des: t.ed,
+        stato_vendita_cod: t.svc, stato_vendita_des: t.svd, risposta_editore_cod: t.rec, risposta_editore_des: t.red,
+        data_pubblicazione: t.dp, copie_prenotato: t.c, valore_prenotato: Math.round(t.v * 100) / 100, righe: t.r, clienti: t.cl.length, primo_ordine: t.po,
+      }));
+      await sb.from("msg_prenotato_titoli").delete().eq("data", oggi);
+      for (let i = 0; i < tr.length; i += 500) {
+        const { error } = await sb.from("msg_prenotato_titoli").insert(tr.slice(i, i + 500));
+        if (error) throw new Error("insert msg_prenotato_titoli: " + error.message);
+      }
+      await sb.from("msg_impegnato_stato").upsert({ data: oggi, fase, next_row: 0, agg: {}, tit: {}, giorni, totali_portale: tot, errore: null, finito: new Date().toISOString() });
+      return json({ ok: true, fatto: true, gruppi: righe.length, titoli_prenotati: tr.length, pagine });
     }
-    await sb.from("msg_impegnato_stato").upsert({ data: oggi, fase, next_row: row, agg, giorni, errore: null });
+    await sb.from("msg_impegnato_stato").upsert({ data: oggi, fase, next_row: row, agg, tit, giorni, errore: null });
     return json({ ok: true, fase, next_row: row, pagine });
   } catch (e) {
     const msg = (e as Error).message;

@@ -86,3 +86,21 @@ end $$;
 
 -- 2026-12-08 (sera) Gli ordini 5-Spedito sono già evasi: msg_impegnato_riepilogo li esclude (and stato_consegna not like '5-%'),
 -- così i box e la tabella degli stati (0-4, 7, 9) danno lo stesso totale. Già applicato (migrazione msg_impegnato_senza_spedito).
+
+-- 2026-12-08 (sera) Prenotato titolo per titolo: perché le copie aspettano (stato vendita - risposta editore).
+-- 0-x = titolo non ancora uscito; 1-1 = in vendita ma senza giacenza: va chiesto il rifornimento all'editore.
+-- Già applicato da Claude (migrazione msg_prenotato_titoli); impegnato-sync v7 riempie la tabella.
+-- Si tengono 7 giorni di titoli (job impegnato-pulizia, ora giornaliero alle 4:40 UTC).
+alter table public.msg_impegnato_stato add column if not exists tit jsonb not null default '{}';
+create table if not exists public.msg_prenotato_titoli (
+  data date not null, ean text not null, titolo text, autore text, editore_cod text, editore_des text,
+  stato_vendita_cod text, stato_vendita_des text, risposta_editore_cod text, risposta_editore_des text,
+  data_pubblicazione date, copie_prenotato numeric not null default 0, valore_prenotato numeric not null default 0,
+  righe int not null default 0, clienti int not null default 0, primo_ordine date,
+  primary key (data, ean)
+);
+alter table public.msg_prenotato_titoli enable row level security;
+create policy msg_prenotato_titoli_admin on public.msg_prenotato_titoli for select to authenticated using (public._is_admin_pde());
+-- msg_prenotato_stati(p_codici): per stato vendita + risposta editore titoli, copie, valore.
+-- msg_prenotato_titoli_elenco(p_codici, p_sv, p_re, p_limite): i titoli di uno stato dal più prenotato.
+-- Testo completo nella migrazione msg_prenotato_titoli.
