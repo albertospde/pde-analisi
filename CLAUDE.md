@@ -18,7 +18,7 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   il portafoglio ordini Messaggerie (ultimi 100 giorni, utenza condivisa) e salva in `msg_impegnato`; job pg_cron
   `impegnato-mattino`. La pagina legge `msg_impegnato_riepilogo(p_codici)`: dato fisso per la giornata, segue solo il filtro editori.
 - Rese in lavorazione: edge function `rese-sync` (sorgente in `supabase/functions/rese-sync`) legge Rese Digital
-  Messaggerie (come BookUp → Autorizza rese, solo lettura) in `msg_rese` / `msg_rese_editori`; job `rese-avvio` (ogni ora)
+  Messaggerie (come BookUp → Autorizza rese, solo lettura, rese degli ultimi 30 giorni) in `msg_rese` / `msg_rese_editori`; job `rese-avvio` (ogni ora)
   e `rese-prosegui` (ogni 3 minuti finché il giro è 'fatto'). La pagina legge `msg_rese_riepilogo` e `msg_rese_elenco`.
 
 ## Database (Supabase tdflwenlylhctxssatax)

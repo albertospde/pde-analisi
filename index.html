@@ -1350,7 +1350,7 @@ function disegnaRese(dati, codici){
   const quando = ril ? new Date(ril) : null;
   $('a-sub-rese').textContent = `Rese Digital Messaggerie (come Autorizza rese di BookUp), aggiornate `
     + (quando ? quando.toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')
-    + '. Valore = lordo dichiarato a prezzo di copertina. Segue solo il filtro editori'
+    + '. Rese create negli ultimi 30 giorni. Valore = lordo dichiarato a prezzo di copertina. Segue solo il filtro editori'
     + (codici ? ' (per editore ci sono solo da approvare e approvate).' : '.');
   const di = s => dati.rie.find(x => x.stato === s) || { rese: 0, copie: 0, valore: 0 };
   const altre = Object.keys(STATI_RESE).filter(s => s !== '3' && s !== '4').map(s => [s, di(s)]).filter(([, x]) => Number(x.rese));

@@ -53,12 +53,19 @@ async function login(user: string, pw: string) {
   if (!(await hr.text()).includes("Disconnetti")) throw new Error("MELI login: home non autenticata");
   return jar;
 }
+// Sessione riusata tra le chiamate: i cookie restano in msg_rese_stato.sessione per 20 minuti (si risparmia il login)
 let _jar: Jar | null = null;
 async function sessione(force = false) {
   if (_jar && !force) return _jar;
-  const { data, error } = await admin().from("meli_shared_credentials").select("username, password").eq("id", "rppsv01").maybeSingle();
+  const sb = admin();
+  if (!force) {
+    const { data: s } = await sb.from("msg_rese_stato").select("sessione").eq("id", 1).maybeSingle();
+    if (s?.sessione?.at && Date.now() - s.sessione.at < 20 * 60_000) { const j = new Jar(); for (const [k, v] of Object.entries(s.sessione.c || {})) j.c.set(k, String(v)); _jar = j; return j; }
+  }
+  const { data, error } = await sb.from("meli_shared_credentials").select("username, password").eq("id", "rppsv01").maybeSingle();
   if (error || !data) throw new Error("Utenza Rete RPPSV01 non trovata");
   _jar = await login(data.username, data.password);
+  await sb.from("msg_rese_stato").update({ sessione: { at: Date.now(), c: Object.fromEntries(_jar.c) } }).eq("id", 1);
   return _jar;
 }
 async function pagina(path: string) {
@@ -181,13 +188,19 @@ Deno.serve(async (req) => {
         else { stato_idx++; pag = 1; if (stato_idx >= STATI_LAVORAZIONE.length) { fase = "dettaglio"; coda.push(...rese.filter((r) => r.stato === "3" || r.stato === "4").map((r) => ({ numero: r.numero, cliente: r.cliente_codice, pagina: 0 }))); coda_idx = 0; } }
       } else if (fase === "dettaglio") {
         if (coda_idx >= coda.length) { fase = "salva"; continue; }
-        const c = coda[coda_idx];
-        const q = new URLSearchParams({ rese: c.numero, customerCode: c.cliente }); if (c.pagina) q.set("page", String(c.pagina));
-        try {
-          const d = leggiDettaglio(await pagina(`${LISTA}rese-in-lavorazione?${q}`));
-          for (const ed of d.editori) editori.push({ numero: c.numero, ...ed });
-          if (d.altre && c.pagina < 50) c.pagina = c.pagina ? c.pagina + 1 : 1; else coda_idx++;
-        } catch (_e) { saltate.push({ resa: c.numero, pagina: c.pagina }); coda_idx++; }
+        // 5 rese alla volta in parallelo (il sito risponde lento ma regge le richieste insieme);
+        // una resa con più pagine di editori rimette in coda la pagina successiva
+        await sessione();
+        const blocco = coda.slice(coda_idx, coda_idx + 5);
+        coda_idx += blocco.length;
+        await Promise.all(blocco.map(async (c) => {
+          const q = new URLSearchParams({ rese: c.numero, customerCode: c.cliente }); if (c.pagina) q.set("page", String(c.pagina));
+          try {
+            const d = leggiDettaglio(await pagina(`${LISTA}rese-in-lavorazione?${q}`));
+            for (const ed of d.editori) editori.push({ numero: c.numero, ...ed });
+            if (d.altre && c.pagina < 50) coda.push({ ...c, pagina: c.pagina ? c.pagina + 1 : 1 });
+          } catch (_e) { saltate.push({ resa: c.numero, pagina: c.pagina }); }
+        }));
       }
       if (fase === "elenco" || fase === "dettaglio") await salvaStato(sb, { fase, stato_idx, pagina: pag, coda, coda_idx, rese, editori, tentativi, saltate });
       if (fase === "salva") {

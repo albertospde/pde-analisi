@@ -1,7 +1,7 @@
 -- 2026-12-08 Rese in lavorazione da Messaggerie "Rese Digital" (la pagina di BookUp → Autorizza rese).
 -- Già applicato da Claude (migrazioni msg_rese_lavorazione, msg_rese_rpc, msg_rese_cron).
 -- Edge function rese-sync (sorgente in supabase/functions/rese-sync), utenza di Rete RPPSV01, solo lettura.
--- Stati letti (ultimi 365 giorni): 3 In approvazione (= da approvare), 4 Approvata, 1 Aperta, 2 Congelata,
+-- Stati letti (rese create negli ultimi 30 giorni: i job passano giorni=30; senza parametro la funzione usa 365): 3 In approvazione (= da approvare), 4 Approvata, 1 Aperta, 2 Congelata,
 -- 6 Accettata, 7 Lavorata. Per 3 e 4 apre anche il dettaglio della resa per avere copie e valore per editore.
 -- Chiave della chiamata: app_secrets.rese_cron.
 
@@ -45,8 +45,8 @@ create policy msg_rese_editori_admin on public.msg_rese_editori for select to au
 select cron.schedule('rese-avvio', '30 3,7-18 * * *', $c$select net.http_post(
       url := 'https://tdflwenlylhctxssatax.supabase.co/functions/v1/rese-sync',
       headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-key', (select value from public.app_secrets where name = 'rese_cron')),
-      body := '{"avvia":true}'::jsonb, timeout_milliseconds := 150000)$c$);
+      body := '{"avvia":true,"giorni":30}'::jsonb, timeout_milliseconds := 150000)$c$);
 select cron.schedule('rese-prosegui', '1-59/3 * * * *', $c$select net.http_post(
       url := 'https://tdflwenlylhctxssatax.supabase.co/functions/v1/rese-sync',
       headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-key', (select value from public.app_secrets where name = 'rese_cron')),
-      body := '{}'::jsonb, timeout_milliseconds := 150000)$c$);
+      body := '{"giorni":30}'::jsonb, timeout_milliseconds := 150000)$c$);
