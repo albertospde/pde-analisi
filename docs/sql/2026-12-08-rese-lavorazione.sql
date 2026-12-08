@@ -2,7 +2,7 @@
 -- Già applicato da Claude (migrazioni msg_rese_lavorazione, msg_rese_rpc, msg_rese_cron).
 -- Edge function rese-sync (sorgente in supabase/functions/rese-sync), utenza di Rete RPPSV01, solo lettura.
 -- Stati letti (rese create negli ultimi 30 giorni: i job passano giorni=30; senza parametro la funzione usa 365): 3 In approvazione (= da approvare), 4 Approvata, 1 Aperta, 2 Congelata,
--- 6 Accettata, 7 Lavorata. Per 3 e 4 apre anche il dettaglio della resa per avere copie e valore per editore.
+-- 6 Accettata. Le lavorate (7) non si leggono: già passate dal magazzino e centinaia di pagine lentissime (rese-sync v5). Per 3 e 4 apre anche il dettaglio della resa per avere copie e valore per editore.
 -- Chiave della chiamata: app_secrets.rese_cron.
 
 create table if not exists public.msg_rese (

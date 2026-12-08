@@ -530,6 +530,12 @@ td.muto{color:var(--muted);}
     <div id="a-vuoto" class="empty hidden"><div class="big">📊</div><p>Nessun dato importato. Importa i file PPSVMAGG da <a href="#sftp" id="a-vai-sftp">SFTP Messaggerie</a>.</p></div>
     <div id="a-contenuto">
       <div class="kpi-riga" id="a-kpi"></div>
+      <div class="card">
+        <div class="viz-testa"><h2 id="a-titolo-grafico">Fornito e reso in valore</h2>
+          <div class="legenda" id="a-legenda"></div></div>
+        <p class="sub">Clic su una barra per vedere sotto solo quel periodo; riclicca per tornare a tutto. Ctrl+clic per sceglierne più d'uno.</p>
+        <div id="a-grafico" class="grafico"></div>
+      </div>
       <!-- Impegnato: fotografia del portafoglio ordini Messaggerie presa ogni mattina presto (edge function impegnato-sync) -->
       <div class="card hidden" id="a-card-impegnato">
         <div class="viz-testa"><h2 id="a-titolo-impegnato">Impegnato</h2></div>
@@ -543,12 +549,6 @@ td.muto{color:var(--muted);}
         <p class="sub" id="a-sub-rese"></p>
         <div class="kpi-riga imp-riga" id="a-rese"></div>
         <div id="a-rese-elenco"></div>
-      </div>
-      <div class="card">
-        <div class="viz-testa"><h2 id="a-titolo-grafico">Fornito e reso in valore</h2>
-          <div class="legenda" id="a-legenda"></div></div>
-        <p class="sub">Clic su una barra per vedere sotto solo quel periodo; riclicca per tornare a tutto. Ctrl+clic per sceglierne più d'uno.</p>
-        <div id="a-grafico" class="grafico"></div>
       </div>
       <div class="card">
         <div class="viz-testa"><h2 id="a-titolo-tipi">Lanci e rifornimenti</h2><div class="legenda" id="a-legenda-tipi"></div></div>
@@ -1339,7 +1339,7 @@ const codiciEditoriFiltro = () => !an.f.account && !an.f.editori ? null
   : [...new Set(an.tuttiEditori.filter(e => editoreAmmesso(an.f, e)).flatMap(e => e.codici ? e.codici.split(', ') : []))];
 
 /* Rese in lavorazione (Rese Digital Messaggerie, come BookUp → Autorizza rese): da approvare (stato 3), approvate (4)
-   e le altre ancora aperte (1 aperta, 2 congelata, 6 accettata, 7 lavorata). Valore = lordo dichiarato a prezzo di
+   e le altre ancora aperte (1 aperta, 2 congelata, 6 accettata; le lavorate non si leggono). Valore = lordo dichiarato a prezzo di
    copertina. Con il filtro editori si leggono le righe per editore, che ci sono solo per da approvare e approvate.
    Sotto, le rese da approvare più grandi. Come l'impegnato, non segue periodo, clienti e titolo. */
 const STATI_RESE = { '3': 'Da approvare', '4': 'Approvate', '1': 'Aperte', '2': 'Congelate', '6': 'Accettate', '7': 'Lavorate' };

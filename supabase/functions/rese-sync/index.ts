@@ -2,7 +2,8 @@
 // edge function rese-digital) tutte le rese ancora in lavorazione e le salva in msg_rese (una fotografia
 // per rilevazione), con il dettaglio per editore in msg_rese_editori.
 // Stati Messaggerie: 1 Aperta, 2 Congelata, 3 In approvazione, 4 Approvata, 5 Chiusa, 6 Accettata,
-// 7 Lavorata, 8 Accreditata, 9 Scaduta, A Annullata, E Elaborata. In lavorazione = 1, 2, 3, 4, 6, 7.
+// 7 Lavorata, 8 Accreditata, 9 Scaduta, A Annullata, E Elaborata. In lavorazione = 1, 2, 3, 4, 6.
+// Le lavorate (7) sono già passate dal magazzino e sono centinaia di pagine lentissime: non si leggono.
 // Solo lettura (nessuna autorizzazione). Utenza di Rete RPPSV01 (meli_shared_credentials id "rppsv01").
 // Chiamata da pg_cron con header x-cron-key = app_secrets.rese_cron. Lavora a pezzi: ogni chiamata
 // riprende da msg_rese_stato finché la rilevazione è 'fatto'.
@@ -12,7 +13,7 @@ import { DOMParser, type Element } from "jsr:@b-fuze/deno-dom@0.1.48";
 const AUTH = "https://auth.messaggerielibri.it";
 const WWW = "https://www.messaggerielibri.it";
 const LISTA = "/servizi-alla-rete/gestione-rese/nuovo-processo-rese/";
-const STATI_LAVORAZIONE = ["3", "4", "1", "2", "6", "7"];
+const STATI_LAVORAZIONE = ["3", "4", "1", "2", "6"];
 const json = (d: unknown, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
 const admin = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
