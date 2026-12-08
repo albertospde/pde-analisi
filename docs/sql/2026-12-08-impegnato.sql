@@ -83,3 +83,6 @@ begin
     where i.data = d and (p_codici is null or i.editore_cod = any(p_codici))
     group by 1, 2;
 end $$;
+
+-- 2026-12-08 (sera) Gli ordini 5-Spedito sono già evasi: msg_impegnato_riepilogo li esclude (and stato_consegna not like '5-%'),
+-- così i box e la tabella degli stati (0-4, 7, 9) danno lo stesso totale. Già applicato (migrazione msg_impegnato_senza_spedito).

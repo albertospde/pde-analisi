@@ -1406,7 +1406,8 @@ async function caricaImpegnato(){
   disegnaImpegnato(righe, stati);
 }
 /* Avanzamento degli ordini con impegnato: uno per riga gli stati Messaggerie (STATUS_CONSEGNA) da 0-In trasmissione
-   a 4-Pallettizzato, l'ultimo prima della spedizione; quelli oltre (5-Spedito, inevasi, misti) non si mostrano.
+   a 4-Pallettizzato, l'ultimo prima della spedizione, poi 7-Parzialmente inevaso e 9-Misto; 5-Spedito escluso
+   (anche dai box, in msg_impegnato_riepilogo), così il totale della tabella è quello dei box.
    Per ogni stato copie e valore di Novità, Rifornimento e totale, con la quota sul totale e una barretta. */
 function disegnaStatiImpegnato(stati){
   const box = $('a-impegnato-stati');
@@ -1419,9 +1420,9 @@ function disegnaStatiImpegnato(stati){
     t.c += Number(x.copie_impegnato); t.v += Number(x.valore_impegnato);
     perStato.set(x.stato_consegna, s);
   });
-  // Solo da 0-In trasmissione a 4-Pallettizzato (dopo l'ordine è già partito o fuori dal flusso)
+  // Tutti gli stati tranne 5-Spedito (già evaso): da 0-In trasmissione a 4-Pallettizzato, poi 7-Parzialmente inevaso e 9-Misto
   const numStato = k => { const n = parseInt(k, 10); return Number.isNaN(n) ? 99 : n; };
-  const ordine = [...perStato.keys()].filter(k => numStato(k) <= 4).sort((a, b) => numStato(a) - numStato(b));
+  const ordine = [...perStato.keys()].filter(k => numStato(k) !== 5).sort((a, b) => numStato(a) - numStato(b));
   if (!ordine.length) { box.innerHTML = ''; return; }
   // Tre blocchi ben separati (Novità, Rifornimento, Totale), ognuno con copie e valore; in fondo la riga dei totali
   const somma = (f) => ordine.reduce((t, k) => { const x = f(perStato.get(k)); return { c: t.c + x.c, v: t.v + x.v }; }, { c: 0, v: 0 });
@@ -1431,7 +1432,7 @@ function disegnaStatiImpegnato(stati){
   const quota = v => { const q = totT.v ? v / totT.v * 100 : 0;
     return `<td class="num st-q"><div class="imp-barra"><i style="width:${q.toFixed(1)}%"></i></div>${q.toLocaleString('it-IT', { maximumFractionDigits: 1 })}%</td>`; };
   box.innerHTML = `<h3 class="rese-h">Avanzamento degli ordini impegnati</h3>
-    <p class="sub">Dall'ordine appena trasmesso (0) a quello pallettizzato e pronto a partire (4). Per ogni stato le copie e il valore a prezzo di copertina, divisi tra novità e rifornimento.</p>
+    <p class="sub">Dall'ordine appena trasmesso (0) a quello pallettizzato e pronto a partire (4), più gli ordini parzialmente inevasi (7) e misti (9). Esclusi gli spediti. Per ogni stato copie e valore a prezzo di copertina, divisi tra novità e rifornimento: il totale coincide con i box sopra.</p>
     <div class="tbl-wrap"><table class="classifica tab-stati"><thead>
       <tr><th rowspan="2" class="st-nome">Stato dell'ordine</th>
         <th colspan="2" class="st-g st-n st-ini">Novità</th><th colspan="2" class="st-g st-r st-ini">Rifornimento</th><th colspan="2" class="st-g st-t st-ini">Totale</th>
@@ -1442,7 +1443,7 @@ function disegnaStatiImpegnato(stati){
       const [n, ...nome] = k.split('-');
       return `<tr><td class="st-nome"><span class="st-num">${esc(n)}</span>${esc(nome.join('-'))}</td>${cella(s.n, 'n')}${cella(s.r, 'r')}${cella(t, 't')}${quota(t.v)}</tr>`;
     }).join('')
-    + `</tbody><tfoot><tr><td class="st-nome">Totale da 0 a 4</td>${cella(totN, 'n')}${cella(totR, 'r')}${cella(totT, 't')}<td class="num st-q">100%</td></tr></tfoot></table></div>`;
+    + `</tbody><tfoot><tr><td class="st-nome">Totale impegnato</td>${cella(totN, 'n')}${cella(totR, 'r')}${cella(totT, 't')}<td class="num st-q">100%</td></tr></tfoot></table></div>`;
 }
 function disegnaImpegnato(righe, stati){
   disegnaStatiImpegnato(righe && righe.length ? stati : null);
