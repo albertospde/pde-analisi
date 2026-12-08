@@ -252,6 +252,9 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .kpi.imp-tot{box-shadow:inset 4px 0 0 var(--serie-1);}
 .kpi.rese-da{box-shadow:inset 4px 0 0 var(--serie-2);}
 .rese-h{font-size:14px;margin:16px 0 6px;}
+.imp-barra{display:inline-block;width:60px;height:6px;border-radius:3px;background:var(--border);margin-right:6px;vertical-align:middle;overflow:hidden;}
+.imp-barra i{display:block;height:100%;background:var(--serie-1);}
+.classifica tr.imp-oltre td{color:var(--muted);}
 .kpi{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;}
 .kpi-l{font-size:12px;color:var(--muted);}
 .kpi-n{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px;}
@@ -515,6 +518,7 @@ td.muto{color:var(--muted);}
         <div class="viz-testa"><h2 id="a-titolo-impegnato">Impegnato</h2></div>
         <p class="sub" id="a-sub-impegnato"></p>
         <div class="kpi-riga imp-riga" id="a-impegnato"></div>
+        <div id="a-impegnato-stati"></div>
       </div>
       <!-- Rese in lavorazione: rese Messaggerie "Rese Digital" (come BookUp → Autorizza rese), lette da rese-sync -->
       <div class="card hidden" id="a-card-rese">
@@ -1373,15 +1377,47 @@ function disegnaRese(dati, codici){
 async function caricaImpegnato(){
   const codici = codiciEditoriFiltro();
   const chiave = JSON.stringify(codici);
-  if (an.impChiave === chiave && an.impRighe) return disegnaImpegnato(an.impRighe);
+  if (an.impChiave === chiave && an.impRighe) return disegnaImpegnato(an.impRighe, an.impStati);
   an.impChiave = chiave;
-  let righe;
-  try { righe = await rpc('msg_impegnato_riepilogo', { p_codici: codici }); } catch (e) { console.warn(e); righe = null; }
+  let righe, stati;
+  try {
+    [righe, stati] = await Promise.all([rpc('msg_impegnato_riepilogo', { p_codici: codici }),
+      rpc('msg_impegnato_stati', { p_codici: codici }).catch(e => { console.warn(e); return null; })]);
+  } catch (e) { console.warn(e); righe = null; }
   if (an.impChiave !== chiave) return;
-  an.impRighe = righe;
-  disegnaImpegnato(righe);
+  an.impRighe = righe; an.impStati = stati;
+  disegnaImpegnato(righe, stati);
 }
-function disegnaImpegnato(righe){
+/* Avanzamento degli ordini con impegnato: uno per riga gli stati Messaggerie (STATUS_CONSEGNA) da 0-In trasmissione
+   a 4-Pallettizzato, l'ultimo prima della spedizione; quelli oltre (5-Spedito, inevasi, misti) restano in fondo.
+   Per ogni stato copie e valore di Novità, Rifornimento e totale, con la quota sul totale e una barretta. */
+function disegnaStatiImpegnato(stati){
+  const box = $('a-impegnato-stati');
+  const righe = (stati || []).filter(x => Number(x.copie_impegnato) > 0);
+  if (!righe.length) { box.innerHTML = ''; return; }
+  const perStato = new Map();
+  righe.forEach(x => {
+    const s = perStato.get(x.stato_consegna) || { n: { c: 0, v: 0 }, r: { c: 0, v: 0 } };
+    const t = x.tipo === 'Novità' ? s.n : s.r;
+    t.c += Number(x.copie_impegnato); t.v += Number(x.valore_impegnato);
+    perStato.set(x.stato_consegna, s);
+  });
+  const ordine = [...perStato.keys()].sort((a, b) => (parseInt(a) || 99) - (parseInt(b) || 99) || a.localeCompare(b));
+  const totV = ordine.reduce((t, k) => t + perStato.get(k).n.v + perStato.get(k).r.v, 0);
+  const cella = x => `<td class="num">${fmtN(x.c)}</td><td class="num">${fmtEuro0(x.v)}</td>`;
+  box.innerHTML = `<h3 class="rese-h">Avanzamento degli ordini (impegnato)</h3>
+    <div class="tbl-wrap"><table class="classifica"><thead>
+      <tr><th rowspan="2">Stato ordine</th><th colspan="2" class="num">Novità</th><th colspan="2" class="num">Rifornimento</th><th colspan="2" class="num">Totale</th><th class="num" rowspan="2">Quota</th></tr>
+      <tr><th class="num">Copie</th><th class="num">Valore</th><th class="num">Copie</th><th class="num">Valore</th><th class="num">Copie</th><th class="num">Valore</th></tr></thead><tbody>`
+    + ordine.map(k => {
+      const s = perStato.get(k), t = { c: s.n.c + s.r.c, v: s.n.v + s.r.v }, q = totV ? t.v / totV * 100 : 0;
+      const oltre = (parseInt(k) || 99) > 4;   // dopo il pallettizzato: già spedito o fuori dal flusso normale
+      return `<tr${oltre ? ' class="imp-oltre"' : ''}><td><div class="nm">${esc(k.replace('-', ' · '))}</div></td>${cella(s.n)}${cella(s.r)}${cella(t)}
+        <td class="num"><div class="imp-barra"><i style="width:${q.toFixed(1)}%"></i></div>${q.toLocaleString('it-IT', { maximumFractionDigits: 1 })}%</td></tr>`;
+    }).join('') + '</tbody></table></div>';
+}
+function disegnaImpegnato(righe, stati){
+  disegnaStatiImpegnato(righe && righe.length ? stati : null);
   const card = $('a-card-impegnato');
   if (!righe) { card.classList.add('hidden'); return; }
   card.classList.remove('hidden');

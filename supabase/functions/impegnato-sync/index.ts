@@ -1,9 +1,10 @@
 // impegnato-sync (PDE Analisi): ogni mattina presto legge il portafoglio ordini
 // Messaggerie (poc.messaggerielibri.it, utenza condivisa) sugli ultimi N giorni
-// (default 100) e salva l'impegnato (copie inevase ancora aperte) diviso in
-// Novità / Rifornimento, copie e valore a prezzo di copertina, in msg_impegnato.
+// (default 100) e salva impegnato e prenotato (copie e valore a prezzo di copertina)
+// per tipo documento, editore e stato di avanzamento dell'ordine (STATUS_CONSEGNA) in msg_impegnato.
+// Lavora a pezzi: ogni chiamata riprende da msg_impegnato_stato finché il giro del giorno è fatto.
 // Chiamata solo da pg_cron con header x-cron-key = app_secrets.impegnato_cron.
-// Login SAML e CookieJar copiati da rpn-inevasi / rpn-sync.
+// Login SAML e CookieJar ripresi da rpn-inevasi / rpn-sync (con il login a due passi).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const MELI_POC_BASE = "https://poc.messaggerielibri.it";
@@ -113,7 +114,7 @@ const FASI: Record<string, { campo: string; next: string }> = {
   imp: { campo: "QTA_IMPEGNATO_CALC", next: "pren" },
   pren: { campo: "QTA_PRENOTATO_CALC", next: "fatto" },
 };
-type Agg = Record<string, { td: string; ec: string; ed: string; ci: number; vi: number; cp: number; vp: number; ri: number; rp: number }>;
+type Agg = Record<string, { td: string; ec: string; ed: string; sc: string; ci: number; vi: number; cp: number; vp: number; ri: number; rp: number }>;
 
 Deno.serve(async (req) => {
   const t0 = Date.now();
@@ -131,19 +132,11 @@ Deno.serve(async (req) => {
     });
     const oggi = body.data || oggiRoma();
 
-    // Stato del giro di oggi: se è già chiuso non si rifà nulla (il dato resta fisso per la giornata).
-    let { data: st } = await sb.from("msg_impegnato_stato").select("*").eq("data", oggi).maybeSingle();
-    if (st?.fase === "fatto" && !body.forza && !body.probe && !body.diag) return json({ ok: true, gia_fatto: true });
-    if (!st || body.forza) {
-      st = { data: oggi, fase: "imp", next_row: 0, agg: {}, giorni, errore: null, iniziato: new Date().toISOString() };
-      await sb.from("msg_impegnato_stato").upsert(st);
-    }
-
     const { data: cred } = await sb.from("meli_shared_credentials").select("username,password").limit(1).maybeSingle();
     if (!cred?.username) return json({ error: "utenza condivisa mancante" }, 500);
-    const post = await poster(cred.username, cred.password);
 
     if (body.probe) {
+      const post = await poster(cred.username, cred.password);
       const out: unknown[] = [];
       for (const p of body.probe) {
         const b = JSON.parse(JSON.stringify(p.body || {}).replaceAll('"__FM__"', JSON.stringify(fm())));
@@ -151,6 +144,15 @@ Deno.serve(async (req) => {
       }
       return json(out);
     }
+
+    // Stato del giro di oggi: se è già chiuso non si rifà nulla (il dato resta fisso per la giornata).
+    let { data: st } = await sb.from("msg_impegnato_stato").select("*").eq("data", oggi).maybeSingle();
+    if (st?.fase === "fatto" && !body.forza) return json({ ok: true, gia_fatto: true });
+    if (!st || body.forza) {
+      st = { data: oggi, fase: "imp", next_row: 0, agg: {}, giorni, errore: null, iniziato: new Date().toISOString() };
+      await sb.from("msg_impegnato_stato").upsert(st);
+    }
+    const post = await poster(cred.username, cred.password);
 
     const agg: Agg = st.agg || {};
     let fase: string = st.fase;
@@ -170,8 +172,10 @@ Deno.serve(async (req) => {
         if (q <= 0) continue;
         const td = String(r.TIPO_DOCUMENTO_LABEL || "?");
         const ec = String(r.EDITORE_COD || "?");
-        const k = td + "|" + ec;
-        const a = agg[k] || (agg[k] = { td, ec, ed: String(r.EDITORE_DES || "").trim(), ci: 0, vi: 0, cp: 0, vp: 0, ri: 0, rp: 0 });
+        // Stato di avanzamento dell'ordine (0-In trasmissione … 4-Pallettizzato, 5-Spedito …)
+        const sc = String(r.STATUS_CONSEGNA || "?");
+        const k = td + "|" + ec + "|" + sc;
+        const a = agg[k] || (agg[k] = { td, ec, sc, ed: String(r.EDITORE_DES || "").trim(), ci: 0, vi: 0, cp: 0, vp: 0, ri: 0, rp: 0 });
         const v = q * (Number(r.PREZZO_ATTUALE) || 0);
         if (fase === "imp") { a.ci += q; a.vi += v; a.ri++; } else { a.cp += q; a.vp += v; a.rp++; }
       }
@@ -187,7 +191,7 @@ Deno.serve(async (req) => {
       const righe = Object.values(agg).map((a) => ({
         data: oggi,
         tipo: /novit/i.test(a.td) ? "Novità" : "Rifornimento",
-        tipo_documento: a.td, editore_cod: a.ec, editore_des: a.ed,
+        tipo_documento: a.td, editore_cod: a.ec, editore_des: a.ed, stato_consegna: a.sc,
         copie_impegnato: a.ci, valore_impegnato: Math.round(a.vi * 100) / 100,
         copie_prenotato: a.cp, valore_prenotato: Math.round(a.vp * 100) / 100,
         righe_impegnato: a.ri, righe_prenotato: a.rp,
