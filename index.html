@@ -254,6 +254,24 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .rese-h{font-size:14px;margin:16px 0 6px;}
 .imp-barra{display:inline-block;width:60px;height:6px;border-radius:3px;background:var(--border);margin-right:6px;vertical-align:middle;overflow:hidden;}
 .imp-barra i{display:block;height:100%;background:var(--serie-1);}
+/* Tabella avanzamento ordini: blocchi Novità / Rifornimento / Totale separati e colorati */
+.tab-stati th.st-g{text-align:center;font-size:13px;letter-spacing:.02em;}
+.tab-stati .st-ini{border-left:2px solid var(--border);}
+.tab-stati th.st-n{color:var(--tipo-novita);}
+.tab-stati th.st-r{color:var(--tipo-classico);}
+.tab-stati th.st-g.st-n{background:color-mix(in srgb, var(--tipo-novita) 14%, var(--card));}
+.tab-stati th.st-g.st-r{background:color-mix(in srgb, var(--tipo-classico) 14%, var(--card));}
+.tab-stati th.st-g.st-t{background:color-mix(in srgb, var(--text) 10%, var(--card));}
+.tab-stati td.st-t{font-weight:700;background:color-mix(in srgb, var(--text) 4%, transparent);}
+.tab-stati td.st-q,.tab-stati th.st-q{border-left:2px solid var(--border);white-space:nowrap;}
+.tab-stati td.st-nome{white-space:nowrap;font-weight:600;}
+.tab-stati .st-num{display:inline-block;min-width:22px;height:22px;line-height:22px;border-radius:11px;text-align:center;margin-right:8px;
+  font-size:12px;font-weight:700;background:var(--serie-1);color:#fff;}
+.tab-stati tfoot td{font-weight:700;border-top:2px solid var(--border);}
+.tab-stati{table-layout:fixed;}
+.tab-stati td:nth-child(2){min-width:0;}
+.tab-stati .st-nome{width:200px;}
+.tab-stati .st-q{width:150px;}
 .kpi{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;}
 .kpi-l{font-size:12px;color:var(--muted);}
 .kpi-n{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px;}
@@ -1405,17 +1423,26 @@ function disegnaStatiImpegnato(stati){
   const numStato = k => { const n = parseInt(k, 10); return Number.isNaN(n) ? 99 : n; };
   const ordine = [...perStato.keys()].filter(k => numStato(k) <= 4).sort((a, b) => numStato(a) - numStato(b));
   if (!ordine.length) { box.innerHTML = ''; return; }
-  const totV = ordine.reduce((t, k) => t + perStato.get(k).n.v + perStato.get(k).r.v, 0);
-  const cella = x => `<td class="num">${fmtN(x.c)}</td><td class="num">${fmtEuro0(x.v)}</td>`;
-  box.innerHTML = `<h3 class="rese-h">Avanzamento degli ordini (impegnato)</h3>
-    <div class="tbl-wrap"><table class="classifica"><thead>
-      <tr><th rowspan="2">Stato ordine</th><th colspan="2" class="num">Novità</th><th colspan="2" class="num">Rifornimento</th><th colspan="2" class="num">Totale</th><th class="num" rowspan="2">Quota</th></tr>
-      <tr><th class="num">Copie</th><th class="num">Valore</th><th class="num">Copie</th><th class="num">Valore</th><th class="num">Copie</th><th class="num">Valore</th></tr></thead><tbody>`
-    + ordine.map(k => {
-      const s = perStato.get(k), t = { c: s.n.c + s.r.c, v: s.n.v + s.r.v }, q = totV ? t.v / totV * 100 : 0;
-      return `<tr><td><div class="nm">${esc(k.replace('-', ' · '))}</div></td>${cella(s.n)}${cella(s.r)}${cella(t)}
-        <td class="num"><div class="imp-barra"><i style="width:${q.toFixed(1)}%"></i></div>${q.toLocaleString('it-IT', { maximumFractionDigits: 1 })}%</td></tr>`;
-    }).join('') + '</tbody></table></div>';
+  // Tre blocchi ben separati (Novità, Rifornimento, Totale), ognuno con copie e valore; in fondo la riga dei totali
+  const somma = (f) => ordine.reduce((t, k) => { const x = f(perStato.get(k)); return { c: t.c + x.c, v: t.v + x.v }; }, { c: 0, v: 0 });
+  const tot = s => ({ c: s.n.c + s.r.c, v: s.n.v + s.r.v });
+  const totN = somma(s => s.n), totR = somma(s => s.r), totT = somma(tot);
+  const cella = (x, g) => `<td class="num st-${g} st-ini">${fmtN(x.c)}</td><td class="num st-${g}">${fmtEuro0(x.v)}</td>`;
+  const quota = v => { const q = totT.v ? v / totT.v * 100 : 0;
+    return `<td class="num st-q"><div class="imp-barra"><i style="width:${q.toFixed(1)}%"></i></div>${q.toLocaleString('it-IT', { maximumFractionDigits: 1 })}%</td>`; };
+  box.innerHTML = `<h3 class="rese-h">Avanzamento degli ordini impegnati</h3>
+    <p class="sub">Dall'ordine appena trasmesso (0) a quello pallettizzato e pronto a partire (4). Per ogni stato le copie e il valore a prezzo di copertina, divisi tra novità e rifornimento.</p>
+    <div class="tbl-wrap"><table class="classifica tab-stati"><thead>
+      <tr><th rowspan="2" class="st-nome">Stato dell'ordine</th>
+        <th colspan="2" class="st-g st-n st-ini">Novità</th><th colspan="2" class="st-g st-r st-ini">Rifornimento</th><th colspan="2" class="st-g st-t st-ini">Totale</th>
+        <th rowspan="2" class="num st-q">Quota sul totale</th></tr>
+      <tr><th class="num st-n st-ini">Copie</th><th class="num st-n">Valore</th><th class="num st-r st-ini">Copie</th><th class="num st-r">Valore</th>
+        <th class="num st-t st-ini">Copie</th><th class="num st-t">Valore</th></tr></thead><tbody>`
+    + ordine.map(k => { const s = perStato.get(k), t = tot(s);
+      const [n, ...nome] = k.split('-');
+      return `<tr><td class="st-nome"><span class="st-num">${esc(n)}</span>${esc(nome.join('-'))}</td>${cella(s.n, 'n')}${cella(s.r, 'r')}${cella(t, 't')}${quota(t.v)}</tr>`;
+    }).join('')
+    + `</tbody><tfoot><tr><td class="st-nome">Totale da 0 a 4</td>${cella(totN, 'n')}${cella(totR, 'r')}${cella(totT, 't')}<td class="num st-q">100%</td></tr></tfoot></table></div>`;
 }
 function disegnaImpegnato(righe, stati){
   disegnaStatiImpegnato(righe && righe.length ? stati : null);
