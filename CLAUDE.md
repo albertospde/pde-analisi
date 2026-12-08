@@ -14,6 +14,9 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
 - `docs/tracciato-ppsvmagg.md`: tracciato a lunghezza fissa (813 caratteri) ricostruito a mano.
 - `docs/sql/`: registro delle modifiche al database, una per file con data. Le lancia l'utente nell'editor SQL di Supabase.
 - Edge function `msg-import-automatico` e `sftp-messaggerie`: sorgente in `GIRO MANAGER/supabase/functions`.
+- Impegnato: edge function `impegnato-sync` (sorgente in `supabase/functions/impegnato-sync`) legge ogni mattina presto
+  il portafoglio ordini Messaggerie (ultimi 100 giorni, utenza condivisa) e salva in `msg_impegnato`; job pg_cron
+  `impegnato-mattino`. La pagina legge `msg_impegnato_riepilogo(p_codici)`: dato fisso per la giornata, segue solo il filtro editori.
 
 ## Database (Supabase tdflwenlylhctxssatax)
 

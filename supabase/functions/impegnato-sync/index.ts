@@ -1,0 +1,210 @@
+// impegnato-sync (PDE Analisi): ogni mattina presto legge il portafoglio ordini
+// Messaggerie (poc.messaggerielibri.it, utenza condivisa) sugli ultimi N giorni
+// (default 100) e salva l'impegnato (copie inevase ancora aperte) diviso in
+// Novità / Rifornimento, copie e valore a prezzo di copertina, in msg_impegnato.
+// Chiamata solo da pg_cron con header x-cron-key = app_secrets.impegnato_cron.
+// Login SAML e CookieJar copiati da rpn-inevasi / rpn-sync.
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const MELI_POC_BASE = "https://poc.messaggerielibri.it";
+const json = (d: unknown, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
+const admin = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+
+class CookieJar {
+  private c = new Map<string, string>();
+  applyResponse(res: Response) {
+    const h = res.headers as unknown as { getSetCookie?: () => string[] };
+    for (const sc of (typeof h.getSetCookie === "function" ? h.getSetCookie() : [])) {
+      const pair = sc.split(";")[0]; const i = pair.indexOf("=");
+      if (i > -1) { const n = pair.slice(0, i).trim(); if (n) this.c.set(n, pair.slice(i + 1).trim()); }
+    }
+  }
+  header() { return Array.from(this.c.entries()).map(([k, v]) => `${k}=${v}`).join("; "); }
+}
+const dec = (s: string) => s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+const attr = (tag: string, n: string) => { const m = tag.match(new RegExp(n + "\\s*=\\s*['\"]([^'\"]*)['\"]", "i")); return m ? m[1] : null; };
+const hasPwd = (h: string) => /<input[^>]*type\s*=\s*['"]password['"]/i.test(h);
+// Il login Messaggerie ora chiede prima solo il nome utente: anche quel form va riconosciuto.
+const isLogin = (h: string) => hasPwd(h) || /<input[^>]*name\s*=\s*['"]Username['"]/i.test(h);
+const formAction = (h: string) => { const m = h.match(/<form[^>]*action\s*=\s*['"]([^'"]+)['"]/i); return m ? m[1] : null; };
+const hidden = (h: string) => {
+  const o: Record<string, string> = {}; const re = /<input[^>]*>/gi; let m: RegExpExecArray | null;
+  while ((m = re.exec(h))) { const t = m[0]; if (!/type\s*=\s*['"]hidden['"]/i.test(t)) continue; const n = attr(t, "name"); if (n) o[n] = dec(attr(t, "value") ?? ""); }
+  return o;
+};
+const resolve = (raw: string, base: string) => raw.startsWith("/") ? new URL(raw, base).toString() : raw;
+
+async function pocLogin(username: string, password: string): Promise<CookieJar> {
+  const jar = new CookieJar();
+  let res = await fetch(`${MELI_POC_BASE}/auth/saml/login`, { headers: { Cookie: jar.header() }, redirect: "manual" });
+  jar.applyResponse(res);
+  let html = "";
+  for (let hops = 0; hops < 25; hops++) {
+    if ([301, 302, 303].includes(res.status)) {
+      const next = res.headers.get("location"); if (!next) break;
+      res = await fetch(resolve(next, res.url || MELI_POC_BASE + "/"), { headers: { Cookie: jar.header() }, redirect: "manual" });
+      jar.applyResponse(res); continue;
+    }
+    if (res.status === 200) {
+      html = await res.text();
+      if (isLogin(html)) break;
+      const a = formAction(html); if (!a) break;
+      res = await fetch(resolve(dec(a), res.url || MELI_POC_BASE + "/"), { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: jar.header() }, body: new URLSearchParams(hidden(html)), redirect: "manual" });
+      jar.applyResponse(res); html = ""; continue;
+    }
+    break;
+  }
+  if (!html && res.status === 200) html = await res.text();
+  if (!isLogin(html)) throw new Error(`POC login: pagina di login non raggiunta (status ${res.status}, url ${res.url})`);
+  const pageUrl = res.url || MELI_POC_BASE + "/";
+  const fa = formAction(html); if (!fa) throw new Error("POC login: form non trovato");
+  const action = resolve(dec(fa), pageUrl);
+  const hi = hidden(html);
+  let body: URLSearchParams;
+  if ("__RequestVerificationToken" in hi) {
+    const ret = hi["ReturnUrl"] ?? (() => { try { return new URL(pageUrl).searchParams.get("ReturnUrl") || ""; } catch { return ""; } })();
+    body = new URLSearchParams({ ...hi, Username: username, Password: password, ReturnUrl: ret });
+  } else body = new URLSearchParams({ ...hi, username, password });
+  res = await fetch(action, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: jar.header() }, body, redirect: "manual" });
+  jar.applyResponse(res);
+  if (res.status !== 302 && res.status !== 200) throw new Error(`POC login: credenziali rifiutate (status ${res.status})`);
+  for (let hops = 0; hops < 15; hops++) {
+    if ([301, 302, 303].includes(res.status)) {
+      const next = res.headers.get("location"); if (!next) break;
+      res = await fetch(resolve(next, res.url || action), { headers: { Cookie: jar.header() }, redirect: "manual" });
+      jar.applyResponse(res); continue;
+    }
+    if (res.status === 200) {
+      const h = await res.text(); const a = formAction(h);
+      if (!isLogin(h) && a) {
+        res = await fetch(resolve(dec(a), res.url || MELI_POC_BASE + "/"), { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: jar.header() }, body: new URLSearchParams(hidden(h)), redirect: "manual" });
+        jar.applyResponse(res); continue;
+      }
+    }
+    break;
+  }
+  const me = await fetch(`${MELI_POC_BASE}/api/me`, { headers: { Cookie: jar.header() } });
+  if (!me.ok) throw new Error(`POC login: sessione non ottenuta (status ${me.status})`);
+  return jar;
+}
+
+async function poster(u: string, p: string) {
+  let lastErr: unknown;
+  for (let t = 0; t < 3; t++) {
+    try {
+      const jar = await pocLogin(u, p);
+      return async (path: string, body: unknown) => {
+        const r = await fetch(MELI_POC_BASE + path, { method: "POST", headers: { "Content-Type": "application/json", Cookie: jar.header() }, body: JSON.stringify(body) });
+        const tx = await r.text();
+        if (!r.ok) throw new Error(`${path} ${r.status}: ${tx.slice(0, 300)}`);
+        return JSON.parse(tx);
+      };
+    } catch (e) { lastErr = e; await new Promise((r) => setTimeout(r, 3000)); }
+  }
+  throw lastErr;
+}
+
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+const oggiRoma = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+const RIGHE_PER_PAGINA = 1000;
+const BUDGET_MS = 95000;
+// Due passate: prima le righe con impegnato, poi quelle con prenotato (ancora in tenuta).
+const FASI: Record<string, { campo: string; next: string }> = {
+  imp: { campo: "QTA_IMPEGNATO_CALC", next: "pren" },
+  pren: { campo: "QTA_PRENOTATO_CALC", next: "fatto" },
+};
+type Agg = Record<string, { td: string; ec: string; ed: string; ci: number; vi: number; cp: number; vp: number; ri: number; rp: number }>;
+
+Deno.serve(async (req) => {
+  const t0 = Date.now();
+  try {
+    const sb = admin();
+    const key = req.headers.get("x-cron-key") || "";
+    const { data: sec } = await sb.from("app_secrets").select("value").eq("name", "impegnato_cron").maybeSingle();
+    if (!sec?.value || key !== sec.value) return json({ error: "non autorizzato" }, 401);
+    const body = await req.json().catch(() => ({}));
+    const giorni = Number(body.giorni) > 0 ? Number(body.giorni) : 100;
+    const dal = new Date(Date.now() - giorni * 86400000);
+    const fm = (extra: Record<string, unknown> = {}) => ({
+      DATA_E_ORA: { filterType: "date", type: "inRange", dateFrom: isoDay(dal) + " 00:00:00", dateTo: isoDay(new Date()) + " 23:59:59" },
+      ...extra,
+    });
+    const oggi = body.data || oggiRoma();
+
+    // Stato del giro di oggi: se è già chiuso non si rifà nulla (il dato resta fisso per la giornata).
+    let { data: st } = await sb.from("msg_impegnato_stato").select("*").eq("data", oggi).maybeSingle();
+    if (st?.fase === "fatto" && !body.forza && !body.probe && !body.diag) return json({ ok: true, gia_fatto: true });
+    if (!st || body.forza) {
+      st = { data: oggi, fase: "imp", next_row: 0, agg: {}, giorni, errore: null, iniziato: new Date().toISOString() };
+      await sb.from("msg_impegnato_stato").upsert(st);
+    }
+
+    const { data: cred } = await sb.from("meli_shared_credentials").select("username,password").limit(1).maybeSingle();
+    if (!cred?.username) return json({ error: "utenza condivisa mancante" }, 500);
+    const post = await poster(cred.username, cred.password);
+
+    if (body.probe) {
+      const out: unknown[] = [];
+      for (const p of body.probe) {
+        const b = JSON.parse(JSON.stringify(p.body || {}).replaceAll('"__FM__"', JSON.stringify(fm())));
+        try { out.push(await post(p.path, b)); } catch (e) { out.push("ERR " + (e as Error).message); }
+      }
+      return json(out);
+    }
+
+    const agg: Agg = st.agg || {};
+    let fase: string = st.fase;
+    let row: number = st.next_row || 0;
+    let pagine = 0;
+    while (fase !== "fatto" && Date.now() - t0 < BUDGET_MS) {
+      const campo = FASI[fase].campo;
+      const d = await post("/api/dettaglio", {
+        nOrdini: [], allSelected: true, excludedNOrdini: [],
+        filterModel: fm({ [campo]: { filterType: "number", type: "greaterThan", filter: 0 } }),
+        searchMode: false, periodPreset: "all", pubPreset: "all",
+        startRow: row, endRow: row + RIGHE_PER_PAGINA, sortModel: [{ colId: "CHIAVE_ORDINE_VENDITA", sort: "asc" }],
+      });
+      const righe: Record<string, unknown>[] = d.rows || [];
+      for (const r of righe) {
+        const q = Number(r[campo]) || 0;
+        if (q <= 0) continue;
+        const td = String(r.TIPO_DOCUMENTO_LABEL || "?");
+        const ec = String(r.EDITORE_COD || "?");
+        const k = td + "|" + ec;
+        const a = agg[k] || (agg[k] = { td, ec, ed: String(r.EDITORE_DES || "").trim(), ci: 0, vi: 0, cp: 0, vp: 0, ri: 0, rp: 0 });
+        const v = q * (Number(r.PREZZO_ATTUALE) || 0);
+        if (fase === "imp") { a.ci += q; a.vi += v; a.ri++; } else { a.cp += q; a.vp += v; a.rp++; }
+      }
+      row += righe.length;
+      pagine++;
+      const lastRow = typeof d.lastRow === "number" && d.lastRow >= 0 ? d.lastRow : null;
+      if (righe.length < RIGHE_PER_PAGINA || (lastRow !== null && row >= lastRow)) { fase = FASI[fase].next; row = 0; }
+    }
+
+    if (fase === "fatto") {
+      let tot: unknown = null;
+      try { tot = await post("/api/riepilogo-totali", { filterModel: fm(), periodPreset: "all", pubPreset: "all", searchMode: false }); } catch (_e) { /* solo controllo */ }
+      const righe = Object.values(agg).map((a) => ({
+        data: oggi,
+        tipo: /novit/i.test(a.td) ? "Novità" : "Rifornimento",
+        tipo_documento: a.td, editore_cod: a.ec, editore_des: a.ed,
+        copie_impegnato: a.ci, valore_impegnato: Math.round(a.vi * 100) / 100,
+        copie_prenotato: a.cp, valore_prenotato: Math.round(a.vp * 100) / 100,
+        righe_impegnato: a.ri, righe_prenotato: a.rp,
+      }));
+      await sb.from("msg_impegnato").delete().eq("data", oggi);
+      for (let i = 0; i < righe.length; i += 500) {
+        const { error } = await sb.from("msg_impegnato").insert(righe.slice(i, i + 500));
+        if (error) throw new Error("insert msg_impegnato: " + error.message);
+      }
+      await sb.from("msg_impegnato_stato").upsert({ data: oggi, fase, next_row: 0, agg: {}, giorni, totali_portale: tot, errore: null, finito: new Date().toISOString() });
+      return json({ ok: true, fatto: true, gruppi: righe.length, pagine });
+    }
+    await sb.from("msg_impegnato_stato").upsert({ data: oggi, fase, next_row: row, agg, giorni, errore: null });
+    return json({ ok: true, fase, next_row: row, pagine });
+  } catch (e) {
+    const msg = (e as Error).message;
+    try { await admin().from("msg_impegnato_stato").update({ errore: msg.slice(0, 1000) }).eq("data", oggiRoma()); } catch (_e) { /* niente */ }
+    return json({ error: msg }, 502);
+  }
+});

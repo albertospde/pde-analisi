@@ -247,6 +247,9 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
   .kpi-lato{border-left:0;padding-left:0;border-top:2px solid var(--border);padding-top:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));}
 }
 .kpi-riga{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-bottom:16px;}
+.imp-riga{margin-bottom:0;}
+.imp-copie{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;margin:2px 0 6px;}
+.kpi.imp-tot{box-shadow:inset 4px 0 0 var(--serie-1);}
 .kpi{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;}
 .kpi-l{font-size:12px;color:var(--muted);}
 .kpi-n{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px;}
@@ -505,6 +508,12 @@ td.muto{color:var(--muted);}
     <div id="a-vuoto" class="empty hidden"><div class="big">📊</div><p>Nessun dato importato. Importa i file PPSVMAGG da <a href="#sftp" id="a-vai-sftp">SFTP Messaggerie</a>.</p></div>
     <div id="a-contenuto">
       <div class="kpi-riga" id="a-kpi"></div>
+      <!-- Impegnato: fotografia del portafoglio ordini Messaggerie presa ogni mattina presto (edge function impegnato-sync) -->
+      <div class="card hidden" id="a-card-impegnato">
+        <div class="viz-testa"><h2 id="a-titolo-impegnato">Impegnato</h2></div>
+        <p class="sub" id="a-sub-impegnato"></p>
+        <div class="kpi-riga imp-riga" id="a-impegnato"></div>
+      </div>
       <div class="card">
         <div class="viz-testa"><h2 id="a-titolo-grafico">Fornito e reso in valore</h2>
           <div class="legenda" id="a-legenda"></div></div>
@@ -1265,6 +1274,7 @@ async function aggiornaDettaglio(n = ++an.richiesta){
   const kpiSo = kpiSellout(date, soPrima, tot, annoK, annoKp);
   $('a-kpi').innerHTML = `<div class="kpi-principali" style="--col:${(movScelto() === 'FR' ? 3 : 1) + (kpiSo ? 1 : 0)}">${cardi.filter(([l]) => l !== 'Resa').map(c => c[1]).join('')}${kpiSo}</div>
     <div class="kpi-lato">${sconto}${cardi.filter(([l]) => l === 'Resa').map(c => c[1]).join('')}</div>`;
+  caricaImpegnato();
   if (tipi) disegnaTipi(tipi, tipiPrima, date, prima, senza, senzaPrima); else $('a-tipi').innerHTML = TROPPO;
   disegnaTortaCanali(an.livello === 'canale' ? clienti : canali, an.livello === 'canale' ? clientiPrima : canaliPrima, date, prima);
   if (clienti) disegnaClienti(clienti, tot, { righe: clientiPrima, date, prima }); else $('a-clienti').innerHTML = TROPPO;
@@ -1287,6 +1297,47 @@ async function aggiornaDettaglio(n = ++an.richiesta){
     clic: tr => { an.f.editori = new Set([tr.dataset.editore]); an.f.account = null; an.ean = null; aggiornaAnalisi(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
   });
   await caricaTitoli();
+}
+
+/* Impegnato: copie e valore (prezzo di copertina) ancora impegnati sugli ordini Messaggerie degli ultimi 100 giorni,
+   divisi in Novità (YBA3, YCE2) e Rifornimento (tutti gli altri tipi). Il dato è quello preso la mattina presto da
+   impegnato-sync e non cambia durante la giornata. Segue solo il filtro editori (per codice editore Messaggerie);
+   periodo, clienti e titolo non si applicano al portafoglio. Sotto, in piccolo, il prenotato in attesa di disponibilità. */
+async function caricaImpegnato(){
+  const codici = !an.f.account && !an.f.editori ? null
+    : [...new Set(an.tuttiEditori.filter(e => editoreAmmesso(an.f, e)).flatMap(e => e.codici ? e.codici.split(', ') : []))];
+  const chiave = JSON.stringify(codici);
+  if (an.impChiave === chiave && an.impRighe) return disegnaImpegnato(an.impRighe);
+  an.impChiave = chiave;
+  let righe;
+  try { righe = await rpc('msg_impegnato_riepilogo', { p_codici: codici }); } catch (e) { console.warn(e); righe = null; }
+  if (an.impChiave !== chiave) return;
+  an.impRighe = righe;
+  disegnaImpegnato(righe);
+}
+function disegnaImpegnato(righe){
+  const card = $('a-card-impegnato');
+  if (!righe) { card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  const nomeEd = descrizioneEditori();
+  $('a-titolo-impegnato').textContent = 'Impegnato' + (nomeEd ? ' · ' + nomeEd : '');
+  if (!righe.length) {
+    $('a-sub-impegnato').textContent = 'Nessun impegnato rilevato per gli editori scelti.';
+    $('a-impegnato').innerHTML = '';
+    return;
+  }
+  const r0 = righe[0], quando = r0.finito ? new Date(r0.finito) : null;
+  const oggi = new Date().toLocaleDateString('sv-SE') === String(r0.data);
+  $('a-sub-impegnato').textContent = `Portafoglio ordini Messaggerie, ordini degli ultimi ${r0.giorni || 100} giorni. Dato del `
+    + `${oggi ? 'mattino' : new Date(r0.data + 'T12:00').toLocaleDateString('it-IT')}${quando ? ' (rilevato alle ' + quando.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + ')' : ''}`
+    + ', fisso per tutta la giornata. Segue solo il filtro editori, non periodo, clienti e titolo.';
+  const di = t => righe.find(x => x.tipo === t) || {};
+  const tot = ['copie_impegnato', 'valore_impegnato', 'copie_prenotato', 'valore_prenotato'].reduce((o, k) => (o[k] = righe.reduce((s, x) => s + Number(x[k] || 0), 0), o), {});
+  const box = (l, x, cls = '') => `<div class="kpi${cls}"><div class="kpi-l">${esc(l)}</div>
+    <div class="kpi-n">${fmtEuro0(x.valore_impegnato || 0)}</div>
+    <div class="imp-copie">${fmtN(Number(x.copie_impegnato || 0))} copie</div>
+    <div class="kpi-s">Prenotato in attesa: ${fmtN(Number(x.copie_prenotato || 0))} copie · ${fmtEuro0(x.valore_prenotato || 0)}</div></div>`;
+  $('a-impegnato').innerHTML = box('Novità', di('Novità')) + box('Rifornimento', di('Rifornimento')) + box('Totale impegnato', tot, ' imp-tot');
 }
 
 const TROPPO = '<p class="err">Calcolo troppo pesante per il periodo e i filtri scelti: restringi il periodo o i clienti.</p>';
