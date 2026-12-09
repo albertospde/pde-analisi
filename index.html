@@ -674,7 +674,8 @@ td.muto{color:var(--muted);}
         <div class="viz-testa"><h2 id="a-titolo-rese-elenco">Rese per titolo</h2>
           <div class="rese-per" id="a-rese-per" role="tablist">
             <button type="button" data-per="titolo" class="attivo">Titoli</button><button type="button" data-per="cliente">Clienti</button><button type="button" data-per="resa">Rese</button>
-          </div></div>
+          </div>
+          <button type="button" class="btn btn-sec btn-sm" id="a-rese-xls" title="L'elenco scelto (titoli, clienti o rese) con i filtri, fino a 2000 righe">⬇ Scarica Excel</button></div>
         <p class="sub" id="a-sub-rese-elenco"></p>
         <div class="tbl-wrap" id="a-rese-elenco"></div>
       </div>
@@ -1046,6 +1047,7 @@ async function avviaAnalisi(){
       document.querySelectorAll('#a-rese-per button').forEach(x => x.classList.toggle('attivo', x === b));
       caricaReseElenco();
     });
+    $('a-rese-xls').onclick = scaricaReseExcel;
     // Aggiorna: dimentica i dati già letti (sellout, impegnato, rese, GfK) e rilegge tutto con i filtri applicati
     $('a-aggiorna').onclick = async () => {
       const btn = $('a-aggiorna');
@@ -1536,6 +1538,55 @@ const RESE_STATI = [
   { k: 'lavorate', s: 'Lavorate nel periodo', c: '#9fcbe6', nota: 'Reso dei file Messaggerie nel periodo scelto.' },
 ];
 const coloreRese = k => RESE_STATI.find(x => x.k === k).c;
+
+/* Scarico in Excel (.xlsx) con SheetJS, caricato solo al primo download. righe = array di array: numeri come Number,
+   date come Date (dataExcel), così Excel le tratta come numeri e date */
+let sheetJs = null;
+const caricaSheetJs = () => sheetJs || (sheetJs = new Promise((ok, ko) => {
+  const s = document.createElement('script');
+  s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+  s.onload = () => ok(window.XLSX); s.onerror = () => { sheetJs = null; ko(new Error('Libreria Excel non caricata')); };
+  document.head.appendChild(s);
+}));
+const dataExcel = iso => iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00') : null;
+async function scaricaExcel(nome, foglio, intestazioni, righe){
+  try {
+    const XLSX = await caricaSheetJs();
+    const ws = XLSX.utils.aoa_to_sheet([intestazioni, ...righe], { cellDates: true, dateNF: 'dd/mm/yyyy' });
+    ws['!cols'] = intestazioni.map((h, i) => ({ wch: Math.min(50, Math.max(String(h).length, ...righe.slice(0, 200).map(r => r[i] instanceof Date ? 10 : String(r[i] ?? '').length)) + 2) }));
+    ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: righe.length, c: intestazioni.length - 1 } }) };
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, foglio.slice(0, 31));
+    XLSX.writeFile(wb, nome + '.xlsx');
+  } catch (e) { console.warn(e); alert('Scarico Excel non riuscito: ' + e.message); }
+}
+// Elenco rese in Excel: lo stesso elenco del foglio (titoli, clienti o rese) fino a 2000 righe, più le lavorate per titolo
+async function scaricaReseExcel(){
+  const per = an.resePer, fr = filtriRese(), fl = filtriLavorate(), btn = $('a-rese-xls');
+  btn.disabled = true; btn.textContent = 'Preparo…';
+  try {
+    const [aperte, lavorate] = await Promise.all([
+      rpc('msg_rese_titoli_elenco', { p_per: per, ...fr, p_limite: 2000 }).catch(e => { console.warn(e); return []; }),
+      per === 'titolo' && fl.p_date.length
+        ? rpc('msg_analisi_titoli', { p_date: fl.p_date, p_editori: fl.p_editori, p_cerca: fl.p_ean, p_clienti: fl.p_clienti, p_ordine: 'lordo_r', p_limite: 2000 }).catch(e => { console.warn(e); return []; }) : [],
+    ]);
+    const n = v => Number(v) || 0, righe = new Map();
+    (aperte || []).forEach(x => righe.set(x.chiave, { ...x, lav_c: 0, lav_v: 0 }));
+    (lavorate || []).forEach(t => { const x = righe.get(t.ean) || { chiave: t.ean, nome: t.titolo, sotto: [t.ean, t.editore].filter(Boolean).join(' · ') };
+      x.lav_c = n(t.copie_r); x.lav_v = n(t.lordo_r); righe.set(t.ean, x); });
+    const el = [...righe.values()];
+    const stati = x => [n(x.copie_viaggio), n(x.valore_viaggio), n(x.copie_magazzino), n(x.valore_magazzino), n(x.copie_approvazione), n(x.valore_approvazione)];
+    const testaStati = ['Copie in viaggio', 'Valore in viaggio', 'Copie in magazzino', 'Valore in magazzino', 'Copie in approvazione', 'Valore in approvazione'];
+    const p = periodoRese(), oggi = new Date().toLocaleDateString('sv-SE');
+    const nome = `rese_${{ titolo: 'titoli', cliente: 'clienti', resa: 'rese' }[per]}${an.evEan ? '_' + an.evEan : ''}_${p.dal || ''}_${p.al || oggi}`;
+    if (per === 'titolo') scaricaExcel(nome, 'Rese per titolo', ['EAN', 'Titolo', 'Dettaglio', ...testaStati, 'Copie lavorate', 'Valore lavorate'],
+      el.map(x => [x.chiave, x.nome, x.sotto, ...stati(x), n(x.lav_c), n(x.lav_v)]));
+    else if (per === 'cliente') scaricaExcel(nome, 'Rese per cliente', ['Codice cliente', 'Cliente', 'Dettaglio', 'Rese', ...testaStati],
+      el.map(x => [x.chiave, x.nome, x.sotto, n(x.rese), ...stati(x)]));
+    else scaricaExcel(nome, 'Rese', ['Resa', 'Cliente', 'Dettaglio', 'Data DDT', ...testaStati],
+      el.map(x => [String(x.chiave).split('|')[0], x.nome, x.sotto, dataExcel(x.data_ddt), ...stati(x)]));
+  } finally { btn.disabled = false; btn.textContent = '⬇ Scarica Excel'; }
+}
 an.resePer = 'titolo';
 // Periodo delle rese aperte sulla data del DDT: dal primo giorno scelto all'ultimo; se l'ultimo è l'ultimo file
 // disponibile, fino a oggi (le librerie spediscono anche dopo l'ultimo file)
@@ -1847,21 +1898,15 @@ async function caricaTitoliPrenotati(codici, stato){
   catch (e) { console.warn(e); box.innerHTML = TROPPO; return; }
   const dt = d => d ? new Date(d + 'T12:00').toLocaleDateString('it-IT') : '';
   box.innerHTML = `<div class="viz-testa" style="margin-top:14px"><h3 class="rese-h" style="margin:0">Titoli ${esc(stato.stato_vendita_cod + '-' + stato.risposta_editore_cod)} · ${esc(motivoPrenotato(stato.stato_vendita_cod, stato.risposta_editore_cod))}</h3>
-      <button type="button" class="btn btn-sec btn-sm" id="a-pren-csv">⬇ Scarica CSV</button></div>
+      <button type="button" class="btn btn-sec btn-sm" id="a-pren-csv">⬇ Scarica Excel</button></div>
     <p class="sub">${el.length >= 1000 ? 'I primi 1000 titoli' : fmtN(el.length) + ' titoli'}, dal più prenotato.</p>
     <div class="tbl-wrap" style="max-height:460px;"><table class="classifica"><thead><tr><th>EAN</th><th>Titolo</th><th>Editore</th><th>Pubblicazione</th><th class="num">Copie</th><th class="num">Valore</th><th class="num">Clienti</th><th>Primo ordine</th></tr></thead><tbody>`
     + el.map(r => `<tr><td>${esc(r.ean)}</td><td><div class="nm">${esc(r.titolo || '')}</div><div class="kpi-s">${esc(r.autore || '')}</div></td><td>${esc(r.editore_des || '')}</td>
       <td>${dt(r.data_pubblicazione)}</td><td class="num">${fmtN(Number(r.copie))}</td><td class="num">${fmtEuro0(r.valore)}</td><td class="num">${fmtN(r.clienti)}</td><td>${dt(r.primo_ordine)}</td></tr>`).join('')
     + '</tbody></table></div>';
-  $('a-pren-csv').onclick = () => {
-    const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const righe = [['EAN', 'Titolo', 'Autore', 'Editore', 'Pubblicazione', 'Copie prenotate', 'Valore', 'Clienti', 'Primo ordine'].map(q).join(';')]
-      .concat(el.map(r => [r.ean, r.titolo, r.autore, r.editore_des, r.data_pubblicazione, r.copie, String(r.valore).replace('.', ','), r.clienti, r.primo_ordine].map(q).join(';')));
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['﻿' + righe.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
-    a.download = `prenotato_${stato.stato_vendita_cod}-${stato.risposta_editore_cod}_${new Date().toLocaleDateString('sv-SE')}.csv`;
-    a.click(); URL.revokeObjectURL(a.href);
-  };
+  $('a-pren-csv').onclick = () => scaricaExcel(`prenotato_${stato.stato_vendita_cod}-${stato.risposta_editore_cod}_${new Date().toLocaleDateString('sv-SE')}`, 'Prenotato',
+    ['EAN', 'Titolo', 'Autore', 'Editore', 'Pubblicazione', 'Copie prenotate', 'Valore', 'Clienti', 'Primo ordine'],
+    el.map(r => [r.ean, r.titolo, r.autore, r.editore_des, dataExcel(r.data_pubblicazione), Number(r.copie), Number(r.valore), Number(r.clienti), dataExcel(r.primo_ordine)]));
 }
 function disegnaImpegnato(righe, stati){
   disegnaStatiImpegnato(righe && righe.length ? stati : null);
