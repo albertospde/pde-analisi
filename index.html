@@ -136,8 +136,9 @@ td.ko{color:var(--ko);}
 .gira{display:inline-block;animation:gira 1s linear infinite;}
 
 /* ── Analisi ── */
-:root{ --serie-1:#3987e5; --serie-2:#d95926; --serie-3:#2fbf8a; --griglia:rgba(255,255,255,.08); }
-html[data-theme="light"]{ --serie-1:#2a78d6; --serie-2:#eb6834; --serie-3:#14946a; --griglia:rgba(26,45,107,.10); }
+/* --serie-3 = sellout (violetto) */
+:root{ --serie-1:#3987e5; --serie-2:#d95926; --serie-3:#a78bfa; --griglia:rgba(255,255,255,.08); }
+html[data-theme="light"]{ --serie-1:#2a78d6; --serie-2:#eb6834; --serie-3:#7c5ce0; --griglia:rgba(26,45,107,.10); }
 .filtri{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:flex-end;margin-bottom:8px;}
 .filtri .field{min-width:150px;flex:0 1 auto;}
 .filtri input[type=date]{background:var(--input);border:1px solid var(--border);border-radius:7px;padding:7px 10px;}
@@ -156,6 +157,36 @@ html[data-theme="light"]{ --serie-1:#2a78d6; --serie-2:#eb6834; --serie-3:#14946
 .f-riepilogo .chip-filtro.semplice{padding:4px 12px;}
 .pannello-filtri{padding:14px 16px;}
 .f-griglia{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;}
+/* Analisi: filtri sempre aperti nella colonna di sinistra (Applica in alto), a destra i tre fogli */
+main:has(#view-analisi:not(.hidden)){max-width:1680px;}
+.analisi-layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;align-items:start;}
+.f-lato{position:sticky;top:calc(var(--alto-header,57px) + 8px);max-height:calc(100vh - var(--alto-header,57px) - 16px);overflow:auto;
+  background:var(--card);border:1px solid var(--border);border-radius:12px;padding:0 12px 12px;}
+.f-lato-testa{position:sticky;top:0;z-index:3;background:var(--card);padding:12px 0 10px;margin-bottom:10px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px;}
+.f-lato-riga{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.f-lato-riga h2{font-size:15px;margin-right:auto;}
+.f-lato-testa .err{min-height:0;font-size:12px;}
+.f-lato-testa .f-cambiate{font-size:12px;color:var(--blu);font-weight:600;}
+#f-applica.da-applicare{box-shadow:0 0 0 3px color-mix(in srgb, var(--blu) 35%, transparent);}
+.f-lato .f-griglia{grid-template-columns:1fr;gap:8px;}
+/* Tendine dei filtri: titolo e scelta attuale sempre in vista, clic per aprire */
+details.f-box{display:block;padding:0;}
+details.f-box > summary{list-style:none;cursor:pointer;padding:9px 30px 9px 12px;position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;}
+details.f-box > summary::-webkit-details-marker{display:none;}
+details.f-box > summary::after{content:'▾';position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--muted);transition:transform .15s;}
+details.f-box[open] > summary::after{transform:translateY(-50%) rotate(180deg);}
+details.f-box > summary:hover .f-nome{color:var(--text);}
+details.f-box[open]{border-color:var(--blu);}
+.f-val{font-size:13px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0;max-width:100%;overflow-wrap:anywhere;}
+.f-corpo{display:flex;flex-direction:column;gap:8px;padding:0 12px 12px;}
+.f-corpo .f-az{margin-left:0;}
+/* Fogli: Dati, Avanzamento evasioni, Situazione rese */
+.fogli{display:flex;gap:2px;border-bottom:2px solid var(--border);margin-bottom:10px;overflow-x:auto;scrollbar-width:none;}
+.foglio-btn{background:none;border:none;border-bottom:3px solid transparent;margin-bottom:-2px;padding:8px 16px;cursor:pointer;color:var(--muted);font:inherit;font-weight:600;white-space:nowrap;}
+.foglio-btn:hover{color:var(--text);}
+.foglio-btn.attivo{color:var(--blu);border-bottom-color:var(--blu);}
+/* La colonna dei filtri resta sempre a sinistra: su schermi stretti solo più stretta */
+@media (max-width:900px){ .analisi-layout{grid-template-columns:230px minmax(0,1fr);gap:12px;} }
 .f-box{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--card-2);min-width:0;display:flex;flex-direction:column;gap:8px;}
 .f-largo{grid-column:span 2;}
 @media (max-width:620px){ .f-largo{grid-column:auto;} }
@@ -288,15 +319,13 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .grafico rect[data-i]{cursor:pointer;}
 .grafico .linea-prec{fill:none;stroke-width:1.5;stroke-dasharray:4 3;stroke-linejoin:round;opacity:.75;pointer-events:none;}
 .grafico .punto-prec{fill:var(--card);stroke-width:1.5;pointer-events:none;}
-/* Sellout (dati Arianna + Amazon): linea verde sopra le barre, indicatore e colonne in verde */
+/* Sellout (dati Arianna + Amazon): linea violetta sopra le barre, indicatore (a destra dopo sconto e resa) e colonne in violetto chiaro */
 .grafico .linea-so{fill:none;stroke:var(--serie-3);stroke-width:2.5;stroke-linejoin:round;pointer-events:none;}
 .grafico .punto-so{fill:var(--serie-3);stroke:var(--card);stroke-width:1.5;pointer-events:none;}
-:root{ --so-bg:rgba(47,191,138,.10); --so-bordo:rgba(47,191,138,.55); }
-html[data-theme="light"]{ --so-bg:#e9f8f1; --so-bordo:#8fd8b8; }
-.kpi.so{background:var(--so-bg);border-color:var(--so-bordo);box-shadow:inset 4px 0 0 var(--serie-3);
-  grid-column:var(--col);grid-row:1 / span 2;display:flex;flex-direction:column;justify-content:center;}
+:root{ --so-bg:rgba(167,139,250,.14); --so-bordo:rgba(167,139,250,.55); }
+html[data-theme="light"]{ --so-bg:#f3eeff; --so-bordo:#cfbdf7; }
+.kpi.so,.kpi-lato .kpi.so{background:var(--so-bg);border-color:var(--so-bordo);box-shadow:inset 4px 0 0 var(--serie-3);}
 .kpi.so .kpi-s{margin-top:6px;font-size:12px;}
-@media (max-width:900px){ .kpi.so{grid-column:auto;grid-row:auto;} }
 .kpi.so .kpi-l{color:var(--serie-3);font-weight:700;}
 .classifica th.so,.classifica td.so{background:var(--so-bg);border-left:2px solid var(--so-bordo);white-space:nowrap;}
 .classifica th.so{color:var(--serie-3);}
@@ -483,77 +512,79 @@ td.muto{color:var(--muted);}
     <div class="home-welcome"><span class="hw-txt">Benvenuto in</span>
       <div class="pde-logo" role="img" aria-label="PDE Analisi — Raccogli. Analizza. Decidi."><div class="pl-text"><div class="pl-name"><b>PDE</b><span>ANALISI</span></div><div class="pl-tag"><i class="c0">RACCOGLI.</i><em>I</em><i class="c1">ANALIZZA.</i><em>I</em><i class="c2">DECIDI.</i></div></div><div class="pl-wing"></div></div>
     </div>
-    <!-- Filtri: barra con il riepilogo; il pannello si apre e si chiude. Le scelte nel pannello
-         valgono solo con "Applica" (Annulla le scarta). -->
-    <!-- Barra e pannello restano in vista scorrendo la pagina (sotto l'intestazione) -->
-    <div class="filtri-fissi" id="f-fissi">
-    <div class="filtri-barra">
-      <button type="button" class="btn btn-sec" id="f-apri" aria-expanded="false" aria-controls="f-pannello">⚙ Filtri <span id="f-freccia">▾</span></button>
-      <div id="f-riepilogo" class="f-riepilogo"></div>
-    </div>
-    <div class="card pannello-filtri hidden" id="f-pannello">
-      <div class="f-griglia">
-        <div class="f-box"><div class="f-testa"><span>Movimento</span></div><div class="f-scelte" id="f-mov"></div></div>
-        <div class="f-box"><div class="f-testa"><span>Importo</span></div><div class="f-scelte" id="f-imp"></div></div>
-        <div class="f-box"><div class="f-testa"><span>Lanci e rifornimenti</span></div><div class="f-scelte f-colonna" id="f-tipi"></div></div>
-        <div class="f-box"><div class="f-testa"><span>Raggruppa per</span></div><div class="f-scelte" id="f-grana"></div></div>
-        <div class="f-box"><div class="f-testa"><span>Periodo rapido</span></div><div class="f-rapidi" id="f-rapidi"></div>
-          <div class="f-dalal"><label>Dal <input type="date" id="a-da"></label><label>Al <input type="date" id="a-a"></label></div></div>
-        <div class="f-box"><div class="f-testa"><span>Mesi</span><span class="f-conta" id="f-mesi-conta"></span></div><div class="f-lista" id="f-mesi"></div></div>
-        <div class="f-box f-largo"><div class="f-testa"><span>Giorni</span><span class="f-conta" id="f-giorni-conta"></span>
-            <span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="giorni">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="giorni">Nessuno</button></span></div>
-          <div class="f-lista f-alta f-colonne" id="f-giorni"></div></div>
-        <div class="f-box"><div class="f-testa"><span>Account editore</span><span class="f-conta" id="f-account-conta"></span>
-            <span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="account">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="account">Nessuno</button></span></div>
-          <div class="f-lista f-alta" id="f-account"></div></div>
-        <div class="f-box f-largo"><div class="f-testa"><span>Editori</span><span class="f-conta" id="f-editori-conta"></span>
-            <span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="editori">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="editori">Nessuno</button></span></div>
-          <input type="text" id="f-editori-cerca" placeholder="Cerca editore…" aria-label="Cerca editore">
-          <div class="f-lista f-alta f-colonne" id="f-editori"></div></div>
-        <!-- Clienti: canale (ONLINE, CATENE, INDIE, GROSSISTI, ALTRO) → categoria → gruppo cliente → cliente -->
-        <div class="f-box"><div class="f-testa"><span>Canali</span><span class="f-conta" id="f-canali-conta"></span>
-            <span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="canali">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="canali">Nessuno</button></span></div>
-          <div class="f-lista f-alta" id="f-canali"></div></div>
-        <div class="f-box"><div class="f-testa"><span>Categorie</span><span class="f-conta" id="f-categorie-conta"></span>
-            <span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="categorie">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="categorie">Nessuno</button></span></div>
-          <div class="f-lista f-alta" id="f-categorie"></div></div>
-        <div class="f-box"><div class="f-testa"><span>Gruppi clienti</span><span class="f-conta" id="f-gruppi-conta"></span>
-            <span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="gruppi">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="gruppi">Nessuno</button></span></div>
-          <div class="f-lista f-alta" id="f-gruppi"></div></div>
-        <div class="f-box f-largo"><div class="f-testa"><span>Clienti</span><span class="f-conta" id="f-clienti-conta"></span>
-            <span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="clienti">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="clienti">Nessuno</button></span></div>
-          <input type="text" id="f-clienti-cerca" placeholder="Cerca cliente o città…" aria-label="Cerca cliente">
-          <div class="f-lista f-alta" id="f-clienti"></div></div>
+    <!-- Filtri sempre aperti nella colonna di sinistra: le scelte valgono solo con "Applica" (in alto),
+         "Annulla modifiche" torna ai filtri applicati. A destra i tre fogli. -->
+    <div class="analisi-layout">
+    <aside class="f-lato" id="f-pannello" aria-label="Filtri">
+      <div class="f-lato-testa">
+        <div class="f-lato-riga"><h2>Filtri</h2><button type="button" class="btn btn-primary" id="f-applica">Applica</button></div>
+        <div class="f-lato-riga"><button type="button" class="btn btn-sec btn-sm" id="f-annulla">Annulla modifiche</button>
+          <button type="button" class="btn btn-sec btn-sm" id="f-azzera">Azzera filtri</button></div>
+        <span class="f-cambiate hidden" id="f-cambiate">Modifiche da applicare</span>
+        <span class="err" id="f-errore"></span>
       </div>
-      <div class="f-piede"><span class="err" id="f-errore"></span>
-        <button type="button" class="btn btn-sec" id="f-azzera">Azzera filtri</button>
-        <button type="button" class="btn btn-sec" id="f-annulla">Annulla</button>
-        <button type="button" class="btn btn-primary" id="f-applica">Applica</button></div>
-    </div>
+      <div class="f-griglia">
+        <!-- Ogni filtro è una tendina: chiusa mostra cosa è scelto, aperta le scelte -->
+        <details class="f-box"><summary class="f-testa"><span class="f-nome">Periodo</span><span class="f-val" id="f-periodo-val"></span></summary>
+          <div class="f-corpo"><div class="f-rapidi" id="f-rapidi"></div>
+          <div class="f-dalal"><label>Dal <input type="date" id="a-da"></label><label>Al <input type="date" id="a-a"></label></div></div></details>
+        <details class="f-box"><summary class="f-testa"><span class="f-nome">Mesi</span><span class="f-val" id="f-mesi-conta"></span></summary>
+          <div class="f-corpo"><div class="f-lista" id="f-mesi"></div></div></details>
+        <details class="f-box"><summary class="f-testa"><span class="f-nome">Giorni</span><span class="f-val" id="f-giorni-conta"></span></summary>
+          <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="giorni">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="giorni">Nessuno</button></span>
+          <div class="f-lista f-alta f-colonne" id="f-giorni"></div></div></details>
+        <details class="f-box"><summary class="f-testa"><span class="f-nome">Movimento</span><span class="f-val" id="f-mov-val"></span></summary>
+          <div class="f-corpo"><div class="f-scelte" id="f-mov"></div></div></details>
+        <details class="f-box"><summary class="f-testa"><span class="f-nome">Importo</span><span class="f-val" id="f-imp-val"></span></summary>
+          <div class="f-corpo"><div class="f-scelte" id="f-imp"></div></div></details>
+        <details class="f-box"><summary class="f-testa"><span class="f-nome">Lanci e rifornimenti</span><span class="f-val" id="f-tipi-val"></span></summary>
+          <div class="f-corpo"><div class="f-scelte f-colonna" id="f-tipi"></div></div></details>
+        <details class="f-box"><summary class="f-testa"><span class="f-nome">Raggruppa per</span><span class="f-val" id="f-grana-val"></span></summary>
+          <div class="f-corpo"><div class="f-scelte" id="f-grana"></div></div></details>
+        <details class="f-box"><summary class="f-testa"><span class="f-nome">Account editore</span><span class="f-val" id="f-account-conta"></span></summary>
+          <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="account">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="account">Nessuno</button></span>
+          <div class="f-lista f-alta" id="f-account"></div></div></details>
+        <details class="f-box"><summary class="f-testa"><span class="f-nome">Editori</span><span class="f-val" id="f-editori-conta"></span></summary>
+          <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="editori">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="editori">Nessuno</button></span>
+          <input type="text" id="f-editori-cerca" placeholder="Cerca editore…" aria-label="Cerca editore">
+          <div class="f-lista f-alta f-colonne" id="f-editori"></div></div></details>
+        <!-- Clienti: canale (ONLINE, CATENE, INDIE, GROSSISTI, ALTRO) → categoria → gruppo cliente → cliente -->
+        <details class="f-box"><summary class="f-testa"><span class="f-nome">Canali</span><span class="f-val" id="f-canali-conta"></span></summary>
+          <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="canali">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="canali">Nessuno</button></span>
+          <div class="f-lista f-alta" id="f-canali"></div></div></details>
+        <details class="f-box"><summary class="f-testa"><span class="f-nome">Categorie</span><span class="f-val" id="f-categorie-conta"></span></summary>
+          <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="categorie">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="categorie">Nessuno</button></span>
+          <div class="f-lista f-alta" id="f-categorie"></div></div></details>
+        <details class="f-box"><summary class="f-testa"><span class="f-nome">Gruppi clienti</span><span class="f-val" id="f-gruppi-conta"></span></summary>
+          <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="gruppi">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="gruppi">Nessuno</button></span>
+          <div class="f-lista f-alta" id="f-gruppi"></div></div></details>
+        <details class="f-box"><summary class="f-testa"><span class="f-nome">Clienti</span><span class="f-val" id="f-clienti-conta"></span></summary>
+          <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="clienti">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="clienti">Nessuno</button></span>
+          <input type="text" id="f-clienti-cerca" placeholder="Cerca cliente o città…" aria-label="Cerca cliente">
+          <div class="f-lista f-alta" id="f-clienti"></div></div></details>
+      </div>
+    </aside>
+    <div class="analisi-corpo">
+    <!-- Fogli e riepilogo dei filtri applicati restano in vista scorrendo la pagina (sotto l'intestazione) -->
+    <div class="filtri-fissi" id="f-fissi">
+      <div class="fogli" role="tablist" aria-label="Fogli">
+        <button type="button" class="foglio-btn attivo" role="tab" data-foglio="dati">Dati</button>
+        <button type="button" class="foglio-btn" role="tab" data-foglio="evasioni">Avanzamento evasioni</button>
+        <button type="button" class="foglio-btn" role="tab" data-foglio="rese">Situazione rese</button>
+      </div>
+      <div class="filtri-barra">
+        <div id="f-riepilogo" class="f-riepilogo"></div>
+      </div>
     </div>
     <div id="a-vuoto" class="empty hidden"><div class="big">📊</div><p>Nessun dato importato. Importa i file PPSVMAGG da <a href="#sftp" id="a-vai-sftp">SFTP Messaggerie</a>.</p></div>
     <div id="a-contenuto">
+     <div id="foglio-dati" data-foglio="dati">
       <div class="kpi-riga" id="a-kpi"></div>
       <div class="card">
         <div class="viz-testa"><h2 id="a-titolo-grafico">Fornito e reso in valore</h2>
           <div class="legenda" id="a-legenda"></div></div>
         <p class="sub">Clic su una barra per vedere sotto solo quel periodo; riclicca per tornare a tutto. Ctrl+clic per sceglierne più d'uno.</p>
         <div id="a-grafico" class="grafico"></div>
-      </div>
-      <!-- Impegnato: fotografia del portafoglio ordini Messaggerie presa ogni mattina presto (edge function impegnato-sync) -->
-      <div class="card hidden" id="a-card-impegnato">
-        <div class="viz-testa"><h2 id="a-titolo-impegnato">Impegnato</h2></div>
-        <p class="sub" id="a-sub-impegnato"></p>
-        <div class="kpi-riga imp-riga" id="a-impegnato"></div>
-        <div id="a-impegnato-stati"></div>
-        <div id="a-prenotato"></div>
-      </div>
-      <!-- Rese in lavorazione: rese Messaggerie "Rese Digital" (come BookUp → Autorizza rese), lette da rese-sync -->
-      <div class="card hidden" id="a-card-rese">
-        <div class="viz-testa"><h2 id="a-titolo-rese">Rese in lavorazione</h2></div>
-        <p class="sub" id="a-sub-rese"></p>
-        <div class="kpi-riga imp-riga" id="a-rese"></div>
-        <div id="a-rese-elenco"></div>
       </div>
       <div class="card">
         <div class="viz-testa"><h2 id="a-titolo-tipi">Lanci e rifornimenti</h2><div class="legenda" id="a-legenda-tipi"></div></div>
@@ -582,6 +613,32 @@ td.muto{color:var(--muted);}
         <p class="sub" id="a-sub-titoli">I primi 300. Clic su un titolo per vederne l'andamento.</p>
         <div id="a-titoli"></div>
       </div>
+     </div>
+     <!-- Foglio Avanzamento evasioni: segue solo il filtro editori -->
+     <div id="foglio-evasioni" data-foglio="evasioni" class="hidden">
+      <p class="nota hidden" id="a-imp-vuoto" style="padding:30px 0;">Nessun dato sull'impegnato per gli editori scelti.</p>
+      <!-- Impegnato: fotografia del portafoglio ordini Messaggerie presa ogni mattina presto (edge function impegnato-sync) -->
+      <div class="card hidden" id="a-card-impegnato">
+        <div class="viz-testa"><h2 id="a-titolo-impegnato">Impegnato</h2></div>
+        <p class="sub" id="a-sub-impegnato"></p>
+        <div class="kpi-riga imp-riga" id="a-impegnato"></div>
+        <div id="a-impegnato-stati"></div>
+        <div id="a-prenotato"></div>
+      </div>
+     </div>
+     <!-- Foglio Situazione rese: segue solo il filtro editori -->
+     <div id="foglio-rese" data-foglio="rese" class="hidden">
+      <p class="nota hidden" id="a-rese-vuoto" style="padding:30px 0;">Nessun dato sulle rese per gli editori scelti.</p>
+      <!-- Rese in lavorazione: rese Messaggerie "Rese Digital" (come BookUp → Autorizza rese), lette da rese-sync -->
+      <div class="card hidden" id="a-card-rese">
+        <div class="viz-testa"><h2 id="a-titolo-rese">Rese in lavorazione</h2></div>
+        <p class="sub" id="a-sub-rese"></p>
+        <div class="kpi-riga imp-riga" id="a-rese"></div>
+        <div id="a-rese-elenco"></div>
+      </div>
+     </div>
+    </div>
+    </div>
     </div>
   </section>
 
@@ -915,6 +972,18 @@ const chiaveOrdine = () => importiScelti()[0] + ({ F: '_f', R: '_r', FR: '' })[m
 const valoreOrdine = x => { const t = importiScelti()[0], m = movScelto();
   return m === 'F' ? Number(x[t + '_f']) : m === 'R' ? Number(x[t + '_r']) : Number(x[t + '_f']) - Number(x[t + '_r']); };
 
+/* Fogli dell'analisi: Dati (tutto quello che segue i filtri), Avanzamento evasioni (impegnato e prenotato),
+   Situazione rese (rese in lavorazione). Gli ultimi due seguono solo il filtro editori. Si ricorda l'ultimo aperto. */
+const FOGLI = ['dati', 'evasioni', 'rese'];
+function mostraFoglio(f){
+  an.foglio = f;
+  document.querySelectorAll('.foglio-btn').forEach(b => { b.classList.toggle('attivo', b.dataset.foglio === f); b.setAttribute('aria-selected', b.dataset.foglio === f); });
+  FOGLI.forEach(x => $('foglio-' + x).classList.toggle('hidden', x !== f));
+  try { localStorage.setItem('pde-analisi-foglio', f); } catch (e) {}
+  // Il grafico disegnato mentre il foglio era nascosto non conosce la sua larghezza: si ridisegna
+  if (f === 'dati' && an.serie) disegnaGrafico(an.serie);
+}
+
 async function avviaAnalisi(){
   if (!an.pronto) {
     an.pronto = true;
@@ -923,6 +992,9 @@ async function avviaAnalisi(){
     $('a-cerca').oninput = () => { clearTimeout(attesa); attesa = setTimeout(caricaTitoli, 350); };
     $('a-vai-sftp').onclick = e => { e.preventDefault(); mostraVista('sftp'); };
     window.addEventListener('resize', () => { if (an.serie) disegnaGrafico(an.serie); });
+    document.querySelectorAll('.foglio-btn').forEach(b => b.onclick = () => mostraFoglio(b.dataset.foglio));
+    let ultimo = null; try { ultimo = localStorage.getItem('pde-analisi-foglio'); } catch (e) {}
+    mostraFoglio(FOGLI.includes(ultimo) ? ultimo : 'dati');
   }
   an.giorni = (await rpc('msg_analisi_date', {})).map(r => r.data);
   $('a-vuoto').classList.toggle('hidden', an.giorni.length > 0);
@@ -952,9 +1024,8 @@ function preparaPannello(){
   window.addEventListener('resize', misura);
   const fissi = $('f-fissi');
   window.addEventListener('scroll', () => fissi.classList.toggle('staccato', fissi.getBoundingClientRect().top <= (testa?.offsetHeight || 0) + 1 && window.scrollY > 0), { passive: true });
-  $('f-apri').onclick = () => p.classList.contains('hidden') ? apriPannello() : chiudiPannello();
-  $('f-annulla').onclick = chiudiPannello;
-  $('f-azzera').onclick = () => { an.b = filtriIniziali(); disegnaPannello(); };
+  $('f-annulla').onclick = caricaBozza;
+  $('f-azzera').onclick = () => { an.b = filtriIniziali(); an.bCambiata = true; disegnaPannello(); };
   $('f-applica').onclick = () => {
     const b = an.b;
     // Tutti gli account / tutti gli editori visibili spuntati = nessun filtro
@@ -964,7 +1035,6 @@ function preparaPannello(){
     if (b.tipi && b.tipi.size === TIPI.length) b.tipi = null;
     an.f = b; an.ean = null; an.selGrafico = new Set();
     allineaMisureTipi();
-    chiudiPannello();
     aggiornaAnalisi();
   };
   $('f-editori-cerca').oninput = disegnaEditori;
@@ -997,6 +1067,7 @@ function preparaPannello(){
       if (c.checked) LIVELLI.slice(i + 1).forEach(sotto => { if (b[sotto.k])
         an.tuttiClienti.filter(x => x[l.campo] === c.value).forEach(x => b[sotto.k].add(x[sotto.campo])); });
     }
+    an.bCambiata = true;
     disegnaPannello();
   });
   p.addEventListener('click', e => {
@@ -1021,6 +1092,7 @@ function preparaPannello(){
       // Per i clienti, con una ricerca attiva vale per quelli mostrati
       (l.k === 'clienti' ? clientiMostrati().map(c => c.codice_cliente) : valoriLivello(b, i)).forEach(v => tutti ? b[l.k].add(v) : b[l.k].delete(v));
     }
+    an.bCambiata = true;
     disegnaPannello();
   });
   // Dal/Al: spuntano i giorni dell'intervallo; se uno supera l'altro, l'altro lo segue
@@ -1030,33 +1102,28 @@ function preparaPannello(){
     if (da > a) { if (quale === 'da') a = da; else da = a; }
     an.b.date = new Set(an.giorni.filter(g => g >= da && g <= a));
     an.b.regola = { dal: da, al: a };
+    an.bCambiata = true;
     disegnaPannello(da, a);
   };
   $('a-da').onchange = () => intervallo('da');
   $('a-a').onchange = () => intervallo('a');
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && an.b) chiudiPannello(); });
 }
-function apriPannello(){
-  an.b = copiaFiltri(an.f);
+// Colonna dei filtri sempre aperta: la bozza (an.b) riparte dai filtri applicati a ogni aggiornamento e con "Annulla modifiche"
+function caricaBozza(){
+  if (!an.f || !an.tuttiEditori) return;
+  an.b = copiaFiltri(an.f); an.bCambiata = false;
   $('f-editori-cerca').value = $('f-clienti-cerca').value = '';
-  $('f-pannello').classList.remove('hidden');
-  $('f-apri').setAttribute('aria-expanded', 'true');
-  $('f-freccia').textContent = '▴';
   disegnaPannello();
-}
-function chiudiPannello(){
-  an.b = null;
-  $('f-pannello').classList.add('hidden');
-  $('f-apri').setAttribute('aria-expanded', 'false');
-  $('f-freccia').textContent = '▾';
-}
-const tuttiAccount = () => [...new Set(an.tuttiEditori.map(accountDi))].sort((x, y) => x === NESSUN_ACCOUNT ? 1 : y === NESSUN_ACCOUNT ? -1 : x.localeCompare(y, 'it'));
+}const tuttiAccount = () => [...new Set(an.tuttiEditori.map(accountDi))].sort((x, y) => x === NESSUN_ACCOUNT ? 1 : y === NESSUN_ACCOUNT ? -1 : x.localeCompare(y, 'it'));
 // Editori degli account scelti nella bozza, e quelli che passano la ricerca
 const editoriBozza = () => an.tuttiEditori.filter(e => !an.b.account || an.b.account.has(accountDi(e))).sort((x, y) => x.editore.localeCompare(y.editore, 'it'));
 const editoriMostrati = () => { const q = $('f-editori-cerca').value.trim().toUpperCase(); return editoriBozza().filter(e => !q || e.nomi.some(n => n.includes(q))); };
 const spunta = (k, v, si, testo, extra = '') => `<label><input type="checkbox" data-k="${k}" value="${esc(v)}"${si ? ' checked' : ''}><span>${testo}</span>${extra}</label>`;
 const scelta = (k, v, si, testo) => `<label><input type="radio" name="f-${k}" data-k="${k}" value="${v}"${si ? ' checked' : ''}>${testo}</label>`;
 
+// Testo della tendina chiusa: "Tutti (n)", uno o due nomi, oppure "x di n" (tot = -1: elenca sempre i nomi)
+const riassunto = (nomi, tot) => !nomi.length ? 'Nessuno' : nomi.length === tot ? `Tutti (${fmtN(tot)})`
+  : tot < 0 || nomi.length <= 2 ? nomi.join(', ') : `${fmtN(nomi.length)} di ${fmtN(tot)}`;
 function disegnaPannello(da, a){
   const b = an.b;
   $('f-mov').innerHTML = spunta('mov', 'F', b.mov.has('F'), 'Fornito') + spunta('mov', 'R', b.mov.has('R'), 'Reso');
@@ -1078,15 +1145,24 @@ function disegnaPannello(da, a){
     return `<label><input type="checkbox" data-k="mese" value="${m}"${n === g.length ? ' checked' : ''}${n && n < g.length ? ' data-meta="1"' : ''}><span>${nomeMese(m)}</span><span class="acc">${g.length} gg</span></label>`;
   }).join('');
   $('f-mesi').querySelectorAll('[data-meta]').forEach(c => c.indeterminate = true);
-  $('f-mesi-conta').textContent = `${mesi.filter(m => giorniDelMese(m).every(g => b.date.has(g))).length} di ${mesi.length}`;
+  const mesiPieni = mesi.filter(m => giorniDelMese(m).every(g => b.date.has(g)));
+  $('f-mesi-conta').textContent = mesiPieni.length || !b.date.size ? riassunto(mesiPieni.map(nomeMese), mesi.length) : 'Parte di un mese';
   const sett = d => new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short' });
   $('f-giorni').innerHTML = mesi.map(m => `<div class="f-mese-tit">${nomeMese(m)}</div>`
     + giorniDelMese(m).slice().reverse().map(g => spunta('giorno', g, b.date.has(g), `${sett(g)} ${fmtGiorno(g)}`)).join('')).join('');
-  $('f-giorni-conta').textContent = `${b.date.size} di ${an.giorni.length}`;
+  $('f-giorni-conta').textContent = riassunto(scelti.length <= 2 ? scelti.map(fmtGiorno) : scelti, an.giorni.length);
   const acc = tuttiAccount();
   $('f-account').innerHTML = acc.map(x => spunta('account', x, !b.account || b.account.has(x), esc(nomeAccount(x)),
     `<span class="acc">${an.tuttiEditori.filter(e => accountDi(e) === x).length}</span>`)).join('');
-  $('f-account-conta').textContent = `${b.account ? b.account.size : acc.length} di ${acc.length}`;
+  $('f-account-conta').textContent = riassunto(acc.filter(x => !b.account || b.account.has(x)).map(nomeAccount), acc.length);
+  // Scelta attuale nel titolo delle tendine (si vede anche a tendina chiusa)
+  const rap = rapidi().find(([v]) => v === b.regola?.rapido);
+  $('f-periodo-val').textContent = rap ? rap[1] + (scelti.length ? ` · ${fmtGiorno(scelti[0])} – ${fmtGiorno(scelti[scelti.length - 1])}` : '')
+    : iv ? `${fmtGiorno(iv.da)} – ${fmtGiorno(iv.a)}` : scelti.length ? `${fmtN(scelti.length)} giorni scelti` : 'Nessun giorno';
+  $('f-mov-val').textContent = riassunto([...b.mov].sort().map(m => m === 'F' ? 'Fornito' : 'Reso'), -1);
+  $('f-imp-val').textContent = riassunto(['lordo', 'netto'].filter(x => b.imp.has(x)).map(x => NOME_IMPORTO[x]), -1);
+  $('f-tipi-val').textContent = riassunto(TIPI.filter(([k]) => !b.tipi || b.tipi.has(k)).map(t => t[1]), TIPI.length);
+  $('f-grana-val').textContent = { giorno: 'Giorno', settimana: 'Settimana', mese: 'Mese' }[b.grana] || '';
   disegnaEditori();
   disegnaClientiPannello();
 }
@@ -1100,21 +1176,21 @@ function disegnaClientiPannello(){
     const vals = [...n.keys()].sort((x, y) => x.localeCompare(y, 'it'));
     $('f-' + l.k).innerHTML = vals.map(v => spunta(l.k, v, !b[l.k] || b[l.k].has(v), esc(v), `<span class="acc">${n.get(v)}</span>`)).join('')
       || '<p class="nota" style="padding:6px;">Nessuno.</p>';
-    $(`f-${l.k}-conta`).textContent = `${b[l.k] ? vals.filter(v => b[l.k].has(v)).length : vals.length} di ${vals.length}`;
+    $(`f-${l.k}-conta`).textContent = riassunto(b[l.k] ? vals.filter(v => b[l.k].has(v)) : vals, vals.length);
   });
   const tutti = clientiFino(b, 3), trovati = clientiMostrati(), mostrati = trovati.slice(0, 400);
   $('f-clienti').innerHTML = mostrati.length ? mostrati.map(c => spunta('clienti', c.codice_cliente, !b.clienti || b.clienti.has(c.codice_cliente),
     esc(nomeCliente(c)), `<span class="acc">${esc(c.gruppo)}</span>`)).join('')
     + (trovati.length > 400 ? `<p class="nota" style="padding:6px;">Mostrati 400 di ${fmtN(trovati.length)}: usa la ricerca per gli altri.</p>` : '')
     : '<p class="nota" style="padding:6px;">Nessun cliente trovato.</p>';
-  $('f-clienti-conta').textContent = `${b.clienti ? tutti.filter(c => b.clienti.has(c.codice_cliente)).length : tutti.length} di ${tutti.length}`;
+  $('f-clienti-conta').textContent = riassunto((b.clienti ? tutti.filter(c => b.clienti.has(c.codice_cliente)) : tutti).map(nomeCliente), tutti.length);
   controllaBozza();
 }
 function disegnaEditori(){
   const b = an.b, tutti = editoriBozza(), mostrati = editoriMostrati();
   $('f-editori').innerHTML = mostrati.length ? mostrati.map(e => spunta('editore', e.editore, !b.editori || b.editori.has(e.editore), esc(e.editore),
     `<span class="acc">${esc(e.account || '')}</span>`)).join('') : '<p class="nota" style="padding:6px;">Nessun editore trovato.</p>';
-  $('f-editori-conta').textContent = `${b.editori ? tutti.filter(e => b.editori.has(e.editore)).length : tutti.length} di ${tutti.length}`;
+  $('f-editori-conta').textContent = riassunto((b.editori ? tutti.filter(e => b.editori.has(e.editore)) : tutti).map(e => e.editore), tutti.length);
   controllaBozza();
 }
 // Applica solo con almeno un giorno, un movimento, un importo, un editore e un cliente
@@ -1125,6 +1201,8 @@ function controllaBozza(){
     : !clientiFino(b, LIVELLI.length).length ? 'Scegli almeno un cliente.' : '';
   $('f-errore').textContent = err;
   $('f-applica').disabled = !!err;
+  $('f-applica').classList.toggle('da-applicare', !err && !!an.bCambiata);
+  $('f-cambiate').classList.toggle('hidden', !an.bCambiata);
 }
 
 // Riepilogo dei filtri applicati, con ✕ per togliere account, editori e titolo
@@ -1171,7 +1249,7 @@ const dateDettaglio = () => an.selGrafico.size ? dateScelte().filter(g => an.sel
 // Grafico sul periodo dei filtri, poi il dettaglio
 async function aggiornaAnalisi(){
   const n = ++an.richiesta;
-  if (an.b) chiudiPannello();
+  caricaBozza();
   disegnaRiepilogo();
   // Anno precedente giorno per giorno (stessa data), poi sommato nei periodi del grafico di quest'anno
   const filtri = { p_editori: filtroEditori(), p_ean: an.ean, p_clienti: filtroClienti(), p_tipi: filtroTipi() };
@@ -1307,8 +1385,9 @@ async function aggiornaDettaglio(n = ++an.richiesta){
   const sconto = kpi({ l: 'Sconto medio clienti', ora: fmtSconto(s), prima: fmtSconto(sp), varHtml: varPunti(s, sp),
     sotto: `${movScelto() === 'R' ? 'sul reso' : 'sul fornito'}: netto su prezzo di copertina` });
   const kpiSo = kpiSellout(date, soPrima, tot, annoK, annoKp);
-  $('a-kpi').innerHTML = `<div class="kpi-principali" style="--col:${(movScelto() === 'FR' ? 3 : 1) + (kpiSo ? 1 : 0)}">${cardi.filter(([l]) => l !== 'Resa').map(c => c[1]).join('')}${kpiSo}</div>
-    <div class="kpi-lato">${sconto}${cardi.filter(([l]) => l === 'Resa').map(c => c[1]).join('')}</div>`;
+  // Sellout a destra, dopo sconto medio clienti e resa
+  $('a-kpi').innerHTML = `<div class="kpi-principali" style="--col:${movScelto() === 'FR' ? 3 : 1}">${cardi.filter(([l]) => l !== 'Resa').map(c => c[1]).join('')}</div>
+    <div class="kpi-lato">${sconto}${cardi.filter(([l]) => l === 'Resa').map(c => c[1]).join('')}${kpiSo}</div>`;
   caricaImpegnato();
   caricaRese();
   if (tipi) disegnaTipi(tipi, tipiPrima, date, prima, senza, senzaPrima); else $('a-tipi').innerHTML = TROPPO;
@@ -1363,7 +1442,9 @@ async function caricaRese(){
 }
 function disegnaRese(dati, codici){
   const card = $('a-card-rese');
-  if (!dati || (!dati.rie.length && !codici)) { card.classList.add('hidden'); return; }
+  const vuoto = !dati || (!dati.rie.length && !codici);
+  $('a-rese-vuoto').classList.toggle('hidden', !vuoto);
+  if (vuoto) { card.classList.add('hidden'); return; }
   card.classList.remove('hidden');
   const nomeEd = descrizioneEditori();
   $('a-titolo-rese').textContent = 'Rese in lavorazione' + (nomeEd ? ' · ' + nomeEd : '');
@@ -1518,6 +1599,7 @@ function disegnaImpegnato(righe, stati){
   disegnaStatiImpegnato(righe && righe.length ? stati : null);
   if (righe && righe.length) caricaPrenotato(JSON.parse(an.impChiave)); else $('a-prenotato').innerHTML = '';
   const card = $('a-card-impegnato');
+  $('a-imp-vuoto').classList.toggle('hidden', !!righe);
   if (!righe) { card.classList.add('hidden'); return; }
   card.classList.remove('hidden');
   const nomeEd = descrizioneEditori();
@@ -1942,7 +2024,7 @@ function kpiSellout(date, soPrima, tot, annoK, annoKp){
   const pr = copertoPrima && soPrima.length ? somma(soPrima) : null;
   const vend = Number(tot.copie_f || 0) - Number(tot.copie_r || 0);
   const filtriAltri = filtroClienti() || filtroTipi();
-  const sotto = coperto ? [`${fmtN(ora.copie)} copie`, vend > 0 ? `${(ora.copie / vend * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 })}% del venduto in copie` : '',
+  const sotto = coperto ? [`<b>${fmtN(ora.copie)} copie</b>${pr ? ' ' + varFreccia(ora.copie, pr.copie) : ''}${pr ? ` <span class="muto">(${annoKp}: ${fmtN(pr.copie)})</span>` : ''}`, vend > 0 ? `${(ora.copie / vend * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 })}% del venduto in copie` : '',
     filtriAltri ? 'non segue i filtri su clienti e tipi' : ''].filter(Boolean).join(' · ') : `dati dal ${fmtGiorno(c.dal)}`;
   return `<div class="kpi so"><div class="kpi-l">${etiSo()}</div>
     <div class="kpi-cc"><div class="kpi-v">
