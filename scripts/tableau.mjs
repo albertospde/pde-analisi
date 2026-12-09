@@ -178,9 +178,113 @@ function convertiClienti(testo) {
   return [...somma].map(([k, so]) => [...k.split("|"), so]);
 }
 
+/* ── Situazione rese (PARTE=rese, docs/sql/2026-12-09-rese-tableau.sql) ──
+   Dashboard Messaggerie "12_Dashboard Rese": il CSV della dashboard dà un riepilogo (rese, clienti, copie dichiarate,
+   valore lordo) per lo stato scelto con il filtro "Stato Resa " (con lo spazio) e il periodo "Ultimi N mesi"; le due
+   viste di dettaglio danno spedite / in approvazione per tipo di cliente. Tutto per il totale e per ogni editore
+   (filtro Editore "codice - nome", letto dalla tendina della dashboard). Circa 15 CSV per editore, ~30 minuti. */
+const RESE = "/t/gruppoemmelibri/views/12_DashboardRese";
+const STATI_RESA = ["In lavorazione in libreria", "Spedita o in magazzino MeLi", "Lavorata"];
+const PARALLELI_RESE = 3;
+const importo = (s) => numero(String(s || "").replace(/[^\d,.-]/g, ""));
+
+async function editoriRese(page) {
+  await page.goto(SITO + RESE + "/DashboardRese?:embed=y", { waitUntil: "domcontentloaded", timeout: 120000 });
+  await page.locator("h3.FilterTitle").first().waitFor({ timeout: 120000 });
+  return page.evaluate(async () => {
+    const h = [...document.querySelectorAll("h3.FilterTitle")].find((x) => x.textContent.includes("Filtra Editore"));
+    let p = h; for (let i = 0; i < 4 && p; i++) p = p.parentElement;
+    const b = p?.querySelector("span.tabComboBox");
+    if (!b) return [];
+    const r = b.getBoundingClientRect();
+    for (const t of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) b.dispatchEvent(new MouseEvent(t, { bubbles: true, clientX: r.x + 5, clientY: r.y + 5 }));
+    await new Promise((ok) => setTimeout(ok, 3000));
+    return [...new Set([...document.querySelectorAll("a")].map((a) => a.textContent).filter((t) => /^\s*\w{2,4} - /.test(t)).map((t) => t.trim()))];
+  });
+}
+
+async function csvRese(page, vista, filtri) {
+  const url = `${RESE}/${vista}.csv?` + new URLSearchParams(filtri);
+  const r = await page.evaluate(async (u) => {
+    const x = await fetch(u, { credentials: "include" });
+    return { stato: x.status, testo: await x.text() };
+  }, url);
+  if (r.stato !== 200) throw new Error(`${vista} ${r.stato}`);
+  return righeCsv(r.testo);
+}
+
+// Tutte le righe di un editore (editore = "codice - nome", null = totale)
+async function righeRese(page, editore) {
+  const cod = editore ? editore.split(" - ")[0].trim() : "";
+  const f = editore ? { Editore: editore } : {};
+  const out = [];
+  for (const stato of STATI_RESA) {
+    for (const n of [1, 2, 3, 4]) {
+      const [testa, ...dati] = await csvRese(page, "DashboardRese", { ...f, "Stato Resa ": stato, "Ultimi N mesi": String(n) });
+      const i = Object.fromEntries(testa.map((k, j) => [k.trim(), j]));
+      if (i["Num. Rese"] === undefined) throw new Error(`Colonne della dashboard rese cambiate: ${testa.join(" | ")}`);
+      const x = dati.find((r) => (r[i["Stato Resa"]] || "").trim() === stato);
+      out.push({ editore_cod: cod, vista: "stato", stato, n_mesi: n, rese: x ? importo(x[i["Num. Rese"]]) : 0,
+        clienti: x ? importo(x[i["Num. Clienti"]]) : 0, copie: x ? importo(x[i["Qta Dichiarata (posizione)"]]) : 0,
+        valore: x ? importo(x[i["Valore Resa Lordo"]]) : 0 });
+    }
+  }
+  for (const [vista, nome, stato] of [["dett_sped", "Dettaglioresespediteoinmag_MeLi", "Spedita o in magazzino MeLi"], ["dett_appr", "Dettaglioreseinapprovazione", "In approvazione"]]) {
+    const [testa, ...dati] = await csvRese(page, nome, f);
+    if (testa.join("|") !== "Dettaglio|Nomi misure|Valori misure") throw new Error(`Colonne del dettaglio rese cambiate: ${testa.join(" | ")}`);
+    const per = new Map();
+    for (const [det, misura, val] of dati) {
+      const k = (det || "").trim() || "Non indicato";
+      const x = per.get(k) || { editore_cod: cod, vista, stato, n_mesi: 0, dettaglio: k, rese: 0, clienti: 0, copie: 0, valore: 0 };
+      const campo = { "Num. Rese": "rese", "Num. Clienti": "clienti", "Qta Dichiarata (posizione)": "copie", "Valore Resa Lordo": "valore" }[(misura || "").trim()];
+      if (campo) x[campo] = campo === "valore" ? Math.round(importo(val) * 100) / 100 : Math.round(importo(val));
+      per.set(k, x);
+    }
+    out.push(...per.values());
+  }
+  return out;
+}
+
+async function mainRese() {
+  const oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ locale: "it-IT", viewport: { width: 1600, height: 1000 } });
+  const page = await ctx.newPage();
+  let errori = 0, ok = 0, editori = [];
+  try {
+    await entra(page);
+    editori = await editoriRese(page).catch((e) => { console.log(`Elenco editori non letto: ${String(e.message || e).slice(0, 200)}`); return []; });
+    console.log(`Rese: totale e ${editori.length} editori`);
+    // Prima il totale (se non riesce, inutile andare avanti)
+    await job("rese-tableau", { data: oggi, righe: await righeRese(page, null) });
+    let k = 0;
+    const lavora = async () => {
+      while (k < editori.length) {
+        const ed = editori[k++];
+        try {
+          await job("rese-tableau", { data: oggi, righe: await righeRese(page, ed) });
+          ok++;
+        } catch (e) {
+          errori++;
+          console.log(`${ed.split(" - ")[0]}: ERRORE ${String(e.message || e).slice(0, 200)}`);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: PARALLELI_RESE }, lavora));
+    await job("rese-tableau", { data: oggi, righe: [], fine: true });
+  } finally {
+    await browser.close();
+  }
+  const msg = `Rese Tableau: totale e ${ok} editori su ${editori.length}, ${errori} con errori`;
+  console.log(msg);
+  await job("registra", { ok: errori === 0 && editori.length > 0, messaggio: msg });
+  process.exit(errori ? 1 : 0);
+}
+
 async function main() {
   UTENZA = await job("tableau-accesso");
   if (!UTENZA?.utente || !UTENZA?.password) throw new Error("Utenza Tableau mancante nel Vault (tableau_utente, tableau_password)");
+  if (process.env.PARTE === "rese") return mainRese();
   const ieri = iso(new Date(Date.now() - 86400000));
   const giaFatti = new Set(((await job("sellout-giorni")).giorni || []).map((g) => g.data));
   const recenti = giorniTra(iso(new Date(Date.now() - GIORNI_RECENTI * 86400000)), ieri);
@@ -262,6 +366,6 @@ async function main() {
 main().catch(async (e) => {
   console.error(String(e.message || e).slice(0, 500));
   const pagina = e.pagina ? ` · pagina: ${e.pagina}` : "";
-  try { await job("registra", { ok: false, messaggio: `Sell-out Tableau non riuscito: ${String(e.message || e).slice(0, 300)}${pagina}` }); } catch {}
+  try { await job("registra", { ok: false, messaggio: `${process.env.PARTE === "rese" ? "Rese" : "Sell-out"} Tableau non riuscito:${String(e.message || e).slice(0, 300)}${pagina}` }); } catch {}
   process.exit(1);
 });

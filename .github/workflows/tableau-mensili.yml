@@ -4,7 +4,8 @@ name: Tableau e mensili
 #  - mensili PPSVMAFR: se sull'SFTP c'è il mensile di un mese finito e non ancora importato, lo scarica e lo
 #    carica 'da chiudere' (scripts/mensile_sftp.py); di notte pg_cron msg-import-chiudi lo chiude togliendo i
 #    giornalieri dello stesso mese, il mattino dopo il workflow del mattino lo archivia in Parquet;
-#  - sell-out Arianna + Amazon da Tableau Cloud (scripts/tableau.mjs): ultimi 7 giorni e un pezzo di storico.
+#  - sell-out Arianna + Amazon da Tableau Cloud (scripts/tableau.mjs): ultimi 7 giorni e un pezzo di storico;
+#  - situazione rese dalla dashboard Tableau 12_Dashboard Rese (dal 9/12/2026, job "rese").
 # Alle 19:30 UTC (20:30 italiane, 21:30 con l'ora legale): dopo l'orario di lavoro, prima della chiusura
 # notturna (21-23 UTC). Secret: MSG_IMPORT_CRON_KEY (c'è già); l'utenza Tableau e l'accesso all'SFTP li
 # dà la edge function msg-import-automatico, dal Vault di Supabase.
@@ -31,6 +32,24 @@ jobs:
           pip install --quiet paramiko==3.5.1
           python scripts/mensile_sftp.py
         env:
+          MSG_IMPORT_CRON_KEY: ${{ secrets.MSG_IMPORT_CRON_KEY }}
+
+  # Situazione rese dalla dashboard Tableau 12_Dashboard Rese (scripts/tableau.mjs con PARTE=rese, ~30 minuti)
+  rese:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Rese da Tableau
+        run: |
+          npm install --no-save --silent playwright@1.49.1
+          npx playwright install --with-deps chromium
+          node scripts/tableau.mjs
+        env:
+          PARTE: rese
           MSG_IMPORT_CRON_KEY: ${{ secrets.MSG_IMPORT_CRON_KEY }}
 
   sellout:

@@ -285,8 +285,20 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .imp-riga{margin-bottom:0;}
 .imp-copie{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;margin:2px 0 6px;}
 .kpi.imp-tot{box-shadow:inset 4px 0 0 var(--serie-1);}
-.kpi.rese-da{box-shadow:inset 4px 0 0 var(--serie-2);}
 .rese-h{font-size:14px;margin:16px 0 6px;}
+/* Situazione rese (dashboard Tableau): un riquadro per stato con le barre dei mesi, sotto i dettagli per tipo di cliente */
+.rese-stati{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;}
+.rese-stato{border:1px solid var(--border);border-radius:12px;padding:14px;background:var(--card);box-shadow:inset 4px 0 0 var(--c,#1f6fe5);}
+.rese-stato h3{font-size:14px;margin:0 0 6px;}
+.rese-stato .kpi-n{font-size:24px;font-weight:700;}
+.rese-stato .rese-num{font-size:13px;color:var(--muted);margin-top:2px;}
+.rese-stato .rese-avviso{font-size:12px;color:var(--muted);margin-top:4px;font-style:italic;}
+.rese-mesi{display:flex;align-items:flex-end;gap:8px;height:120px;margin-top:12px;}
+.rese-mese{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;}
+.rese-mese .bar{width:100%;max-width:46px;background:var(--c,#1f6fe5);border-radius:4px 4px 0 0;min-height:2px;}
+.rese-mese .v{margin-bottom:3px;font-weight:600;white-space:nowrap;}
+.rese-mese .m{margin-top:4px;color:var(--muted);}
+.rese-dett{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:6px;}
 .imp-barra{display:inline-block;width:60px;height:6px;border-radius:3px;background:var(--border);margin-right:6px;vertical-align:middle;overflow:hidden;}
 .imp-barra i{display:block;height:100%;background:var(--serie-1);}
 /* Tabella avanzamento ordini: blocchi Novità / Rifornimento / Totale separati e colorati */
@@ -640,12 +652,12 @@ td.muto{color:var(--muted);}
      <!-- Foglio Situazione rese: segue solo il filtro editori -->
      <div id="foglio-rese" data-foglio="rese" class="hidden">
       <p class="nota hidden" id="a-rese-vuoto" style="padding:30px 0;">Nessun dato sulle rese per gli editori scelti.</p>
-      <!-- Rese in lavorazione: rese Messaggerie "Rese Digital" (come BookUp → Autorizza rese), lette da rese-sync -->
+      <!-- Situazione rese: dashboard Tableau Messaggerie "12_Dashboard Rese", letta ogni sera dal robot -->
       <div class="card hidden" id="a-card-rese">
-        <div class="viz-testa"><h2 id="a-titolo-rese">Rese in lavorazione</h2></div>
+        <div class="viz-testa"><h2 id="a-titolo-rese">Situazione rese</h2></div>
         <p class="sub" id="a-sub-rese"></p>
-        <div class="kpi-riga imp-riga" id="a-rese"></div>
-        <div id="a-rese-elenco"></div>
+        <div class="rese-stati" id="a-rese"></div>
+        <div class="rese-dett" id="a-rese-elenco"></div>
       </div>
      </div>
     </div>
@@ -1482,59 +1494,73 @@ async function aggiornaDettaglio(n = ++an.richiesta){
 const codiciEditoriFiltro = () => !an.f.account && !an.f.editori ? null
   : [...new Set(an.tuttiEditori.filter(e => editoreAmmesso(an.f, e)).flatMap(e => e.codici ? e.codici.split(', ') : []))];
 
-/* Rese in lavorazione (Rese Digital Messaggerie, come BookUp → Autorizza rese): da approvare (stato 3), approvate (4)
-   e le altre ancora aperte (1 aperta, 2 congelata, 6 accettata; le lavorate non si leggono). Valore = lordo dichiarato a prezzo di
-   copertina. Con il filtro editori si leggono le righe per editore, che ci sono solo per da approvare e approvate.
-   Sotto, le rese da approvare più grandi. Come l'impegnato, non segue periodo, clienti e titolo. */
-const STATI_RESE = { '3': 'Da approvare', '4': 'Approvate', '1': 'Aperte', '2': 'Congelate', '6': 'Accettate', '7': 'Lavorate' };
+/* Situazione rese (docs/sql/2026-12-09-rese-tableau.sql): la dashboard Tableau di Messaggerie "12_Dashboard Rese",
+   letta ogni sera dal robot (scripts/tableau.mjs, PARTE=rese) per il totale PDE e per ogni editore. Tre stati della
+   resa, ultimi 4 mesi per mese di creazione; sotto, spedite e in approvazione per tipo di cliente.
+   Segue solo il filtro editori: copie e valore si sommano sugli editori, rese e clienti no (una resa può avere titoli
+   di più editori), quindi con più editori si mostrano come somma ("fino a"). */
+const STATI_RESA = [
+  { s: 'In lavorazione in libreria', c: '#2c5585', nota: 'Dichiarate dalla libreria, non ancora spedite.' },
+  { s: 'Spedita o in magazzino MeLi', c: '#5b8fc0', nota: 'I due mesi più recenti sono in verifica: i dati non sono definitivi.' },
+  { s: 'Lavorata', c: '#9fcbe6', nota: 'Lavorate nel magazzino Messaggerie.' },
+];
 async function caricaRese(){
   const codici = codiciEditoriFiltro(), chiave = JSON.stringify(codici);
   if (an.reseChiave === chiave && an.reseDati) return disegnaRese(an.reseDati, codici);
   an.reseChiave = chiave;
   let dati;
-  try {
-    const [rie, el] = await Promise.all([rpc('msg_rese_riepilogo', { p_codici: codici }), rpc('msg_rese_elenco', { p_codici: codici, p_stato: '3', p_limite: 15 })]);
-    dati = { rie, el };
-  } catch (e) { console.warn(e); dati = null; }
+  try { dati = await rpc('msg_rese_tableau', { p_codici: codici }); }
+  catch (e) { console.warn(e); dati = null; }
   if (an.reseChiave !== chiave) return;
   an.reseDati = dati;
   disegnaRese(dati, codici);
 }
 function disegnaRese(dati, codici){
   const card = $('a-card-rese');
-  const vuoto = !dati || (!dati.rie.length && !codici);
+  const vuoto = !dati || !dati.length;
+  $('a-rese-vuoto').textContent = !dati ? 'Situazione rese non disponibile: i dati dalla dashboard Tableau arrivano con il robot serale.'
+    : 'Nessuna resa per gli editori scelti nella dashboard Tableau.';
   $('a-rese-vuoto').classList.toggle('hidden', !vuoto);
   if (vuoto) { card.classList.add('hidden'); return; }
   card.classList.remove('hidden');
   const nomeEd = descrizioneEditori();
-  $('a-titolo-rese').textContent = 'Rese in lavorazione' + (nomeEd ? ' · ' + nomeEd : '');
-  if (!dati.rie.length) {
-    $('a-sub-rese').textContent = 'Nessuna resa da approvare o approvata per gli editori scelti.';
-    $('a-rese').innerHTML = ''; $('a-rese-elenco').innerHTML = '';
-    return;
-  }
-  const ril = dati.rie.map(x => x.rilevato).filter(Boolean).sort().pop();
-  const quando = ril ? new Date(ril) : null;
-  $('a-sub-rese').textContent = `Rese Digital Messaggerie (come Autorizza rese di BookUp), aggiornate `
-    + (quando ? quando.toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')
-    + '. Rese create negli ultimi 30 giorni. Valore = lordo dichiarato a prezzo di copertina. Segue solo il filtro editori'
-    + (codici ? ' (per editore ci sono solo da approvare e approvate).' : '.');
-  const di = s => dati.rie.find(x => x.stato === s) || { rese: 0, copie: 0, valore: 0 };
-  const altre = Object.keys(STATI_RESE).filter(s => s !== '3' && s !== '4').map(s => [s, di(s)]).filter(([, x]) => Number(x.rese));
-  const box = (l, x, sotto, cls = '') => `<div class="kpi${cls}"><div class="kpi-l">${esc(l)}</div>
-    <div class="kpi-n">${fmtEuro0(x.valore || 0)}</div>
-    <div class="imp-copie">${fmtN(Number(x.copie || 0))} copie · ${fmtN(Number(x.rese || 0))} rese</div>${sotto ? `<div class="kpi-s">${sotto}</div>` : ''}</div>`;
-  const totAltre = altre.reduce((t, [, x]) => ({ rese: t.rese + Number(x.rese), copie: t.copie + Number(x.copie), valore: t.valore + Number(x.valore) }), { rese: 0, copie: 0, valore: 0 });
-  $('a-rese').innerHTML = box('Da approvare', di('3'), 'In attesa di autorizzazione', ' rese-da')
-    + box('Approvate', di('4'), 'Approvate, non ancora lavorate in magazzino')
-    + (codici ? '' : box('Altre in lavorazione', totAltre, altre.map(([s, x]) => `${STATI_RESE[s]} ${fmtN(Number(x.rese))}`).join(' · ') || 'nessuna'));
-  const el = dati.el || [];
-  $('a-rese-elenco').innerHTML = !el.length ? '' : `<h3 class="rese-h">Le più grandi da approvare</h3>
-    <div class="tbl-wrap" style="max-height:420px;"><table class="classifica"><thead><tr><th>Resa</th><th>Cliente</th><th>Creata</th><th class="num">Copie</th><th class="num">Valore</th></tr></thead><tbody>`
-    + el.map(r => `<tr><td>${esc(r.numero)}</td><td><div class="nm">${esc(r.cliente_nome || '')}</div><div class="kpi-s">${esc(r.cliente_codice || '')}</div></td>
-      <td>${r.creazione ? new Date(r.creazione + 'T12:00').toLocaleDateString('it-IT') : ''}</td>
-      <td class="num">${fmtN(Number(r.copie || 0))}</td><td class="num">${fmtEuro0(r.valore || 0)}</td></tr>`).join('')
-    + '</tbody></table></div>';
+  $('a-titolo-rese').textContent = 'Situazione rese' + (nomeEd ? ' · ' + nomeEd : '');
+  const d = dati[0].data, editori = Math.max(...dati.map(x => Number(x.editori) || 0)), somma = editori > 1;
+  $('a-sub-rese').textContent = `Dashboard Rese di Messaggerie (Tableau), letta il ${fmtGiorno(d)}: rese degli ultimi 4 mesi per mese di creazione,`
+    + ' copie dichiarate e valore lordo a prezzo di copertina. Segue solo il filtro editori'
+    + (somma ? `: con ${editori} editori rese e clienti sono la somma degli editori (una resa con titoli di più editori conta più volte).` : '.');
+  // Mesi: "ultimi N mesi" = dal mese N-1 prima di quello della lettura; il mese per mese è la differenza tra N e N-1
+  const meseDi = n => { const x = new Date(d + 'T12:00:00'); x.setDate(1); x.setMonth(x.getMonth() - (n - 1)); return x.toISOString().slice(0, 7); };
+  const riga = (s, n) => dati.find(x => x.vista === 'stato' && x.stato === s && Number(x.n_mesi) === n) || { rese: 0, clienti: 0, copie: 0, valore: 0 };
+  const num = (x, k) => Number(x[k]) || 0;
+  $('a-rese').innerHTML = STATI_RESA.map(({ s, c, nota }) => {
+    const tot = riga(s, 4);
+    const mesi = [4, 3, 2, 1].map(n => { const a = riga(s, n), b = n > 1 ? riga(s, n - 1) : null;
+      return { m: meseDi(n), v: num(a, 'valore') - (b ? num(b, 'valore') : 0), c: num(a, 'copie') - (b ? num(b, 'copie') : 0), r: num(a, 'rese') - (b ? num(b, 'rese') : 0) }; });
+    const max = Math.max(...mesi.map(x => x.v), 1);
+    const breve = v => v >= 1e6 ? (v / 1e6).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' mln' : v >= 1e3 ? Math.round(v / 1e3).toLocaleString('it-IT') + 'k' : fmtN(Math.round(v));
+    return `<div class="rese-stato" style="--c:${c}"><h3>${esc(s)}</h3>
+      <div class="kpi-n">${fmtEuro0(num(tot, 'valore'))}</div>
+      <div class="rese-num">${fmtN(num(tot, 'copie'))} copie · ${somma ? 'fino a ' : ''}${fmtN(num(tot, 'rese'))} rese · ${somma ? 'fino a ' : ''}${fmtN(num(tot, 'clienti'))} clienti</div>
+      <div class="rese-avviso">${esc(nota)}</div>
+      <div class="rese-mesi">${mesi.map(x => `<div class="rese-mese" title="${esc(nomeMese(x.m))}: ${fmtEuro0(x.v)}, ${fmtN(x.c)} copie, ${somma ? 'fino a ' : ''}${fmtN(x.r)} rese">
+        <span class="v">${x.v ? breve(x.v) + ' €' : ''}</span><div class="bar" style="height:${Math.max(2, Math.round(x.v / max * 80))}%"></div>
+        <span class="m">${esc(nomeMese(x.m).slice(0, 3))} ${x.m.slice(2, 4)}</span></div>`).join('')}</div></div>`;
+  }).join('');
+  // Dettagli per tipo di cliente: spedite o in magazzino MeLi e in approvazione (come le due schede della dashboard)
+  const dett = (vista, titolo) => {
+    const r = dati.filter(x => x.vista === vista && x.dettaglio !== 'Tutti').sort((a, b) => num(b, 'valore') - num(a, 'valore'));
+    const t = dati.find(x => x.vista === vista && x.dettaglio === 'Tutti');
+    if (!r.length) return '';
+    return `<div><h3 class="rese-h">${esc(titolo)}</h3><div class="tbl-wrap"><table class="classifica"><thead><tr><th>Tipo di cliente</th>
+      <th class="num">Rese</th><th class="num">Clienti</th><th class="num">Copie</th><th class="num">Valore</th></tr></thead><tbody>`
+      + r.map(x => `<tr><td>${esc(x.dettaglio)}</td><td class="num">${fmtN(num(x, 'rese'))}</td><td class="num">${fmtN(num(x, 'clienti'))}</td>
+        <td class="num">${fmtN(num(x, 'copie'))}</td><td class="num">${fmtEuro0(num(x, 'valore'))}</td></tr>`).join('')
+      + (t ? `<tr class="tot"><td><b>Totale</b></td><td class="num"><b>${fmtN(num(t, 'rese'))}</b></td><td class="num"><b>${fmtN(num(t, 'clienti'))}</b></td>
+        <td class="num"><b>${fmtN(num(t, 'copie'))}</b></td><td class="num"><b>${fmtEuro0(num(t, 'valore'))}</b></td></tr>` : '')
+      + '</tbody></table></div></div>';
+  };
+  $('a-rese-elenco').innerHTML = dett('dett_sped', 'Spedite o in magazzino MeLi, per tipo di cliente') + dett('dett_appr', 'In approvazione, per tipo di cliente');
 }
 
 // Filtri dell'impegnato: codici editore (null = tutti) ed EAN (p_ean si manda solo se c'è)
