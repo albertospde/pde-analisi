@@ -17,7 +17,8 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
 - Impegnato: edge function `impegnato-sync` (sorgente in `supabase/functions/impegnato-sync`) legge ogni mattina presto
   il portafoglio ordini Messaggerie (ultimi 100 giorni, utenza condivisa) e salva in `msg_impegnato`; job pg_cron
   `impegnato-mattino`. La pagina legge `msg_impegnato_riepilogo(p_codici)` e `msg_impegnato_stati(p_codici)` (avanzamento per STATUS_CONSEGNA, spediti esclusi), `msg_prenotato_stati` e `msg_prenotato_titoli_elenco`
-  (prenotato titolo per titolo per stato vendita - risposta editore, tabella `msg_prenotato_titoli`, 7 giorni): dato fisso per la giornata, segue solo il filtro editori.
+  (prenotato titolo per titolo per stato vendita - risposta editore, tabella `msg_prenotato_titoli`, 7 giorni): dato fisso per la giornata. Segue EAN, editori e clienti (canale, categoria, gruppo, cliente: `p_clienti`,
+  dal 10/12/2026): con EAN o clienti le funzioni leggono il dettaglio per cliente `msg_impegnato_righe` (2 giorni).
 - Situazione rese (dal 9/12/2026): dashboard Tableau Messaggerie `12_Dashboard Rese`, letta ogni sera da
   `scripts/tableau.mjs` con `PARTE=rese` (job `rese` del workflow Tableau e mensili): totale e ogni editore (filtro
   Editore "codice - nome"), 3 stati × ultimi 1-4 mesi più i dettagli per tipo di cliente, in `msg_rese_tableau`.

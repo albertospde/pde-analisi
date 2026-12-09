@@ -577,16 +577,16 @@ td.muto{color:var(--muted);}
           <input type="text" id="f-editori-cerca" placeholder="Cerca editore…" aria-label="Cerca editore">
           <div class="f-lista f-alta f-colonne" id="f-editori"></div></div></details>
         <!-- Clienti: canale (ONLINE, CATENE, INDIE, GROSSISTI, ALTRO) → categoria → gruppo cliente → cliente -->
-        <details class="f-box" data-fogli="dati rese"><summary class="f-testa"><span class="f-nome">Canali</span><span class="f-val" id="f-canali-conta"></span></summary>
+        <details class="f-box" data-fogli="dati evasioni rese"><summary class="f-testa"><span class="f-nome">Canali</span><span class="f-val" id="f-canali-conta"></span></summary>
           <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="canali">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="canali">Nessuno</button></span>
           <div class="f-lista f-alta" id="f-canali"></div></div></details>
-        <details class="f-box" data-fogli="dati rese"><summary class="f-testa"><span class="f-nome">Categorie</span><span class="f-val" id="f-categorie-conta"></span></summary>
+        <details class="f-box" data-fogli="dati evasioni rese"><summary class="f-testa"><span class="f-nome">Categorie</span><span class="f-val" id="f-categorie-conta"></span></summary>
           <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="categorie">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="categorie">Nessuno</button></span>
           <div class="f-lista f-alta" id="f-categorie"></div></div></details>
-        <details class="f-box" data-fogli="dati rese"><summary class="f-testa"><span class="f-nome">Gruppi clienti</span><span class="f-val" id="f-gruppi-conta"></span></summary>
+        <details class="f-box" data-fogli="dati evasioni rese"><summary class="f-testa"><span class="f-nome">Gruppi clienti</span><span class="f-val" id="f-gruppi-conta"></span></summary>
           <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="gruppi">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="gruppi">Nessuno</button></span>
           <div class="f-lista f-alta" id="f-gruppi"></div></div></details>
-        <details class="f-box" data-fogli="dati rese"><summary class="f-testa"><span class="f-nome">Clienti</span><span class="f-val" id="f-clienti-conta"></span></summary>
+        <details class="f-box" data-fogli="dati evasioni rese"><summary class="f-testa"><span class="f-nome">Clienti</span><span class="f-val" id="f-clienti-conta"></span></summary>
           <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="clienti">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="clienti">Nessuno</button></span>
           <input type="text" id="f-clienti-cerca" placeholder="Cerca cliente o città…" aria-label="Cerca cliente">
           <div class="f-lista f-alta" id="f-clienti"></div></div></details>
@@ -1022,7 +1022,7 @@ function mostraFoglio(f){
   an.foglio = f;
   document.querySelectorAll('.foglio-btn').forEach(b => { b.classList.toggle('attivo', b.dataset.foglio === f); b.setAttribute('aria-selected', b.dataset.foglio === f); });
   FOGLI.forEach(x => $('foglio-' + x).classList.toggle('hidden', x !== f));
-  // Filtri a sinistra: solo quelli che valgono nel foglio (Avanzamento evasioni: EAN, account ed editori;
+  // Filtri a sinistra: solo quelli che valgono nel foglio (Avanzamento evasioni: EAN, account, editori e clienti;
   // Situazione rese: EAN, periodo, account, editori e clienti). Il riepilogo in alto (periodo, movimento…) solo nei Dati
   document.querySelectorAll('#f-pannello .f-box').forEach(b => b.classList.toggle('hidden', !(b.dataset.fogli || 'dati').split(' ').includes(f)));
   $('f-riepilogo').classList.toggle('hidden', f !== 'dati');
@@ -1101,10 +1101,11 @@ function preparaPannello(){
     if (ean === false) return;
     an.evEan = ean;
     if (an.foglio !== 'dati') {
-      // Evasioni: cambiano account ed editori (e l'EAN); rese: anche periodo e clienti. Si rileggono solo questi
+      // Evasioni: cambiano account, editori, clienti (e l'EAN); rese: anche il periodo. Si rileggono solo questi
       // fogli, i Dati alla prossima apertura
       an.f = { ...an.f, account: b.account, editori: b.editori };
-      if (an.foglio === 'rese') { an.f.date = b.date; an.f.regola = b.regola; LIVELLI.forEach(l => an.f[l.k] = b[l.k]); }
+      LIVELLI.forEach(l => an.f[l.k] = b[l.k]);
+      if (an.foglio === 'rese') { an.f.date = b.date; an.f.regola = b.regola; }
       an.datiVecchi = true;
       caricaBozza(); caricaImpegnato(); caricaRese();
       return;
@@ -1718,8 +1719,12 @@ function disegnaReseElenco(e, per){
     an.evEan = tr.dataset.ean; $('f-ean').value = an.evEan; caricaRese(); caricaImpegnato(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 }
 
-// Filtri dell'impegnato: codici editore (null = tutti) ed EAN (p_ean si manda solo se c'è)
-const filtriImp = () => ({ p_codici: codiciEditoriFiltro(), ...(an.evEan ? { p_ean: an.evEan } : {}) });
+// Filtri dell'impegnato: codici editore (null = tutti), EAN e clienti (docs/sql/2026-12-10-impegnato-filtro-clienti.sql;
+// p_ean e p_clienti si mandano solo se ci sono). Con EAN o clienti si legge il dettaglio per cliente del mattino
+const filtriImp = () => { const cl = filtroClienti();
+  return { p_codici: codiciEditoriFiltro(), ...(an.evEan ? { p_ean: an.evEan } : {}), ...(cl ? { p_clienti: cl } : {}) }; };
+// "2 canali", "ONLINE", "il cliente …": il livello più fine dei filtri clienti
+const descrizioneClientiImp = () => { const l = [...LIVELLI].reverse().find(x => an.f[x.k]); return l ? descrizioneLivello(l) : ''; };
 async function caricaImpegnato(){
   const fi = filtriImp();
   const chiave = JSON.stringify(fi);
@@ -1926,7 +1931,8 @@ function disegnaImpegnato(righe, stati){
   const oggi = new Date().toLocaleDateString('sv-SE') === String(r0.data);
   $('a-sub-impegnato').textContent = `Portafoglio ordini Messaggerie, ordini degli ultimi ${r0.giorni || 100} giorni. Dato del `
     + `${oggi ? 'mattino' : new Date(r0.data + 'T12:00').toLocaleDateString('it-IT')}${quando ? ' (rilevato alle ' + quando.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + ')' : ''}`
-    + ', fisso per tutta la giornata. Segue i filtri EAN, account ed editori.' + (an.evEan ? ` Solo l'EAN ${an.evEan}.` : '');
+    + ', fisso per tutta la giornata. Segue i filtri EAN, account, editori e clienti.' + (an.evEan ? ` Solo l'EAN ${an.evEan}.` : '')
+    + (filtroClienti() ? ` Solo ${descrizioneClientiImp()}.` : '');
   const di = t => righe.find(x => x.tipo === t) || {};
   const tot = ['copie_impegnato', 'valore_impegnato', 'copie_prenotato', 'valore_prenotato'].reduce((o, k) => (o[k] = righe.reduce((s, x) => s + Number(x[k] || 0), 0), o), {});
   const box = (l, x, cls = '') => `<div class="kpi${cls}"><div class="kpi-l">${esc(l)}</div>
