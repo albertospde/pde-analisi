@@ -1723,6 +1723,11 @@ function disegnaReseElenco(e, per){
 // p_ean e p_clienti si mandano solo se ci sono). Con EAN o clienti si legge il dettaglio per cliente del mattino
 const filtriImp = () => { const cl = filtroClienti();
   return { p_codici: codiciEditoriFiltro(), ...(an.evEan ? { p_ean: an.evEan } : {}), ...(cl ? { p_clienti: cl } : {}) }; };
+// C'è il dettaglio per cliente del giro del mattino (msg_impegnato_righe)? Senza, EAN e clienti non danno dati
+const MSG_DETT_IMP = 'Il dettaglio per cliente ed EAN di oggi non è ancora disponibile: arriva con il giro del portafoglio ordini del mattino.'
+  + ' Senza filtri EAN e clienti i totali ci sono. Non è un impegnato a zero: mancano i dati.';
+const dettaglioImpPronto = () => an.impDettPronto || (an.impDettPronto = rpc('msg_impegnato_clienti', { p_livello: 'canale' })
+  .then(r => !!(r && r.length)).catch(() => { an.impDettPronto = null; return true; }));
 // "2 canali", "ONLINE", "il cliente …": il livello più fine dei filtri clienti
 const descrizioneClientiImp = () => { const l = [...LIVELLI].reverse().find(x => an.f[x.k]); return l ? descrizioneLivello(l) : ''; };
 async function caricaImpegnato(){
@@ -1768,7 +1773,7 @@ function disegnaImpClienti(righe){
     <p class="sub">Spediti esclusi, come nei box sopra. ${L.livello === 'cliente' ? '' : 'Clic su una riga per scendere al livello sotto. '}Canale e gruppo come nei Dati (anagrafica clienti Messaggerie).</p>
     ${briciole ? `<div class="f-riepilogo" style="margin-bottom:8px">${briciole}</div>` : ''}`;
   if (righe === null) h += '<p class="nota">Dettaglio per cliente non ancora disponibile: si riempie con il giro del portafoglio ordini del mattino.</p>';
-  else if (!righe.length) h += '<p class="nota">Nessun ordine aperto con questi filtri.</p>';
+  else if (!righe.length) h += '<p class="nota" id="a-imp-cli-vuoto">Nessun ordine aperto con questi filtri.</p>';
   else {
     const o = an.ordine['a-imp-clienti'] || { col: 'valore_impegnato', dir: -1 };
     const ord = [...righe].sort((x, y) => confronta(o.col === 'nome' ? (x.nome || '') : Number(x[o.col]), o.col === 'nome' ? (y.nome || '') : Number(y[o.col]), o.dir));
@@ -1794,6 +1799,7 @@ function disegnaImpClienti(righe){
         <td class="num st-r st-ini">${fmtN(tot('copie_prenotato'))}</td><td class="num st-r">${fmtEuro0(tot('valore_prenotato'))}</td><td class="num st-q">100%</td></tr></tfoot></table></div>`;
   }
   box.innerHTML = h;
+  if (righe && !righe.length) dettaglioImpPronto().then(ok => { const p = $('a-imp-cli-vuoto'); if (!ok && p) p.textContent = MSG_DETT_IMP; });
   box.querySelectorAll('[data-liv]').forEach(x => x.onclick = () => {
     L.livello = x.dataset.liv;
     if (L.livello === 'canale') { L.canale = null; L.gruppo = null; }
@@ -1923,8 +1929,12 @@ function disegnaImpegnato(righe, stati){
   const nomeEd = descrizioneEditori();
   $('a-titolo-impegnato').textContent = 'Impegnato' + (nomeEd ? ' · ' + nomeEd : '');
   if (!righe.length) {
-    $('a-sub-impegnato').textContent = 'Nessun impegnato rilevato per gli editori scelti.';
+    const fi = JSON.parse(an.impChiave || '{}'), dett = fi.p_ean || fi.p_clienti;
+    $('a-sub-impegnato').textContent = dett ? 'Nessun impegnato per i filtri scelti.' : 'Nessun impegnato rilevato per gli editori scelti.';
     $('a-impegnato').innerHTML = '';
+    // Con EAN o clienti si legge il dettaglio per cliente del mattino: se manca, i numeri non sono zero, mancano
+    if (dett) dettaglioImpPronto().then(ok => { if (!ok && an.impChiave === JSON.stringify(fi))
+      $('a-sub-impegnato').textContent = MSG_DETT_IMP; });
     return;
   }
   const r0 = righe[0], quando = r0.finito ? new Date(r0.finito) : null;
