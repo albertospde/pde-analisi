@@ -1271,7 +1271,8 @@ async function aggiornaAnalisi(){
     rpc('msg_analisi_andamento', { p_date: dateScelte(), ...filtri, p_grana: an.f.grana }),
     rpc('msg_analisi_andamento', { p_date: [...periodoPrima.keys()], ...filtri, p_grana: 'giorno' }).catch(e => { console.warn(e); return []; }),
     // Sellout (dati Arianna + Amazon) giorno per giorno con i filtri editore o titolo: linea verde e indicatore
-    caricaSoSerie(dateScelte()),
+    // tutti i giorni di calendario del periodo: i negozi vendono anche sabato e domenica, quando Messaggerie non ha file
+    caricaSoSerie([...datePrima(scelte, true).values()]),
     caricaSoCopertura(),
   ]);
   if (n !== an.richiesta) return;   // nel frattempo è cambiato un filtro
@@ -2029,7 +2030,8 @@ function kpiSellout(date, soPrima, tot, annoK, annoKp){
   const c = an.soCop, g = an.soGiorni;
   if (!c || !g) return '';
   const somma = (righe) => righe.reduce((t, x) => (t.copie += Number(x.copie), t.valore += Number(x.valore), t), { copie: 0, valore: 0 });
-  const ora = somma(date.map(d => g.get(d)).filter(Boolean));
+  // Giorni di calendario del periodo (anche quelli senza file Messaggerie), come per l'anno prima
+  const ora = somma([...datePrima(date).values()].map(d => g.get(d)).filter(Boolean));
   const coperto = date.some(d => d >= c.dal), copertoPrima = soPrima && [...datePrima(date).keys()].some(d => d >= c.dal);
   const pr = copertoPrima && soPrima.length ? somma(soPrima) : null;
   const vend = Number(tot.copie_f || 0) - Number(tot.copie_r || 0);
@@ -2096,7 +2098,7 @@ async function caricaTitoli(){
     prima.length ? rpc('msg_analisi_titoli', { p_date: prima, ...args, p_limite: 2000 }).catch(e => { console.warn(e); return null; }) : null,
     caricaGfk()]);
     if (an.ean) titoli = titoli.filter(t => t.ean === an.ean);
-    await caricaSellout(titoli.map(t => t.ean), date);
+    await caricaSellout(titoli.map(t => t.ean), [...datePrima(date).values()]);   // anche sabato e domenica
   }
   catch (e) { if (n === an.richiesta) $('a-titoli').innerHTML = TROPPO; return; }
   if (n !== an.richiesta) return;
