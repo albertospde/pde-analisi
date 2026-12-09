@@ -524,7 +524,11 @@ td.muto{color:var(--muted);}
         <span class="err" id="f-errore"></span>
       </div>
       <div class="f-griglia">
-        <!-- Ogni filtro è una tendina: chiusa mostra cosa è scelto, aperta le scelte -->
+        <!-- Ogni filtro è una tendina: chiusa mostra cosa è scelto, aperta le scelte.
+             data-fogli = in quali fogli si vede (senza: solo in Dati) -->
+        <details class="f-box" data-fogli="evasioni" id="f-box-ean" open><summary class="f-testa"><span class="f-nome">EAN</span><span class="f-val" id="f-ean-val"></span></summary>
+          <div class="f-corpo"><input type="text" id="f-ean" inputmode="numeric" maxlength="13" placeholder="EAN del titolo (13 cifre)" aria-label="EAN del titolo">
+          <p class="nota" style="margin:6px 0 0;">Vuoto = tutti i titoli.</p></div></details>
         <details class="f-box"><summary class="f-testa"><span class="f-nome">Periodo</span><span class="f-val" id="f-periodo-val"></span></summary>
           <div class="f-corpo"><div class="f-rapidi" id="f-rapidi"></div>
           <div class="f-dalal"><label>Dal <input type="date" id="a-da"></label><label>Al <input type="date" id="a-a"></label></div></div></details>
@@ -541,10 +545,10 @@ td.muto{color:var(--muted);}
           <div class="f-corpo"><div class="f-scelte f-colonna" id="f-tipi"></div></div></details>
         <details class="f-box"><summary class="f-testa"><span class="f-nome">Raggruppa per</span><span class="f-val" id="f-grana-val"></span></summary>
           <div class="f-corpo"><div class="f-scelte" id="f-grana"></div></div></details>
-        <details class="f-box"><summary class="f-testa"><span class="f-nome">Account editore</span><span class="f-val" id="f-account-conta"></span></summary>
+        <details class="f-box" data-fogli="dati evasioni rese"><summary class="f-testa"><span class="f-nome">Account editore</span><span class="f-val" id="f-account-conta"></span></summary>
           <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="account">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="account">Nessuno</button></span>
           <div class="f-lista f-alta" id="f-account"></div></div></details>
-        <details class="f-box"><summary class="f-testa"><span class="f-nome">Editori</span><span class="f-val" id="f-editori-conta"></span></summary>
+        <details class="f-box" data-fogli="dati evasioni rese"><summary class="f-testa"><span class="f-nome">Editori</span><span class="f-val" id="f-editori-conta"></span></summary>
           <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="editori">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="editori">Nessuno</button></span>
           <input type="text" id="f-editori-cerca" placeholder="Cerca editore…" aria-label="Cerca editore">
           <div class="f-lista f-alta f-colonne" id="f-editori"></div></div></details>
@@ -624,6 +628,7 @@ td.muto{color:var(--muted);}
         <p class="sub" id="a-sub-impegnato"></p>
         <div class="kpi-riga imp-riga" id="a-impegnato"></div>
         <div id="a-impegnato-stati"></div>
+        <div id="a-imp-clienti"></div>
         <div id="a-prenotato"></div>
       </div>
      </div>
@@ -980,6 +985,12 @@ function mostraFoglio(f){
   an.foglio = f;
   document.querySelectorAll('.foglio-btn').forEach(b => { b.classList.toggle('attivo', b.dataset.foglio === f); b.setAttribute('aria-selected', b.dataset.foglio === f); });
   FOGLI.forEach(x => $('foglio-' + x).classList.toggle('hidden', x !== f));
+  // Filtri a sinistra: solo quelli che valgono nel foglio (Avanzamento evasioni: EAN, account ed editori;
+  // Situazione rese: account ed editori). Il riepilogo in alto (periodo, movimento…) solo nei Dati
+  document.querySelectorAll('#f-pannello .f-box').forEach(b => b.classList.toggle('hidden', !(b.dataset.fogli || 'dati').split(' ').includes(f)));
+  $('f-riepilogo').classList.toggle('hidden', f !== 'dati');
+  // Filtri cambiati in un altro foglio: i Dati si rileggono quando si torna lì
+  if (f === 'dati' && an.datiVecchi && an.f) { an.datiVecchi = false; aggiornaAnalisi(); }
   try { localStorage.setItem('pde-analisi-foglio', f); } catch (e) {}
   // Il grafico disegnato mentre il foglio era nascosto non conosce la sua larghezza: si ridisegna
   if (f === 'dati' && an.serie) disegnaGrafico(an.serie);
@@ -998,7 +1009,7 @@ async function avviaAnalisi(){
     $('a-aggiorna').onclick = async () => {
       const btn = $('a-aggiorna');
       btn.disabled = true; btn.innerHTML = '<span class="gira">⟳</span> Aggiorno…';
-      Object.assign(an, { soCopertura: null, soCop: null, impChiave: null, impRighe: null, impStati: null,
+      Object.assign(an, { soCopertura: null, soCop: null, impChiave: null, impRighe: null, impStati: null, impCliChiave: null, impCli: undefined,
         reseChiave: null, reseDati: null, gfkPromessa: null, gfk: null });
       try { await avviaAnalisi(); } catch (e) { console.warn(e); }
       btn.disabled = false; btn.textContent = '⟳ Aggiorna';
@@ -1043,10 +1054,23 @@ function preparaPannello(){
     if (b.editori && editoriBozza().every(e => b.editori.has(e.editore))) b.editori = null;
     LIVELLI.forEach((l, i) => { if (b[l.k] && valoriLivello(b, i).every(v => b[l.k].has(v))) b[l.k] = null; });
     if (b.tipi && b.tipi.size === TIPI.length) b.tipi = null;
+    const ean = eanBozza();
+    if (ean === false) return;
+    an.evEan = ean;
+    if (an.foglio !== 'dati') {
+      // Evasioni o rese: cambiano solo account ed editori (e l'EAN delle evasioni); si rileggono solo questi fogli,
+      // i Dati alla prossima apertura
+      an.f = { ...an.f, account: b.account, editori: b.editori };
+      an.datiVecchi = true;
+      caricaBozza(); caricaImpegnato(); caricaRese();
+      return;
+    }
     an.f = b; an.ean = null; an.selGrafico = new Set();
     allineaMisureTipi();
     aggiornaAnalisi();
   };
+  $('f-ean').oninput = () => { an.bCambiata = true; controllaBozza(); };
+  $('f-ean').onkeydown = e => { if (e.key === 'Enter' && !$('f-applica').disabled) $('f-applica').click(); };
   $('f-editori-cerca').oninput = disegnaEditori;
   $('f-clienti-cerca').oninput = disegnaClientiPannello;
   // Un solo gestore per tutte le spunte del pannello (data-k = quale filtro, value = valore)
@@ -1123,6 +1147,7 @@ function caricaBozza(){
   if (!an.f || !an.tuttiEditori) return;
   an.b = copiaFiltri(an.f); an.bCambiata = false;
   $('f-editori-cerca').value = $('f-clienti-cerca').value = '';
+  $('f-ean').value = an.evEan || '';
   disegnaPannello();
 }const tuttiAccount = () => [...new Set(an.tuttiEditori.map(accountDi))].sort((x, y) => x === NESSUN_ACCOUNT ? 1 : y === NESSUN_ACCOUNT ? -1 : x.localeCompare(y, 'it'));
 // Editori degli account scelti nella bozza, e quelli che passano la ricerca
@@ -1203,12 +1228,16 @@ function disegnaEditori(){
   $('f-editori-conta').textContent = riassunto((b.editori ? tutti.filter(e => b.editori.has(e.editore)) : tutti).map(e => e.editore), tutti.length);
   controllaBozza();
 }
+// EAN scritto nel filtro delle evasioni: null = vuoto (tutti), false = non valido
+const eanBozza = () => { const v = $('f-ean').value.replace(/[\s-]/g, ''); return !v ? null : /^\d{13}$/.test(v) ? v : false; };
 // Applica solo con almeno un giorno, un movimento, un importo, un editore e un cliente
 function controllaBozza(){
   const b = an.b;
   const err = !b.date.size ? 'Scegli almeno un giorno.' : !b.mov.size ? 'Scegli fornito, reso o entrambi.'
     : !b.imp.size ? 'Scegli lordo, netto o entrambi.' : b.tipi && !b.tipi.size ? 'Scegli almeno un tipo tra lanci e rifornimenti.' : !editoriBozza().some(e => !b.editori || b.editori.has(e.editore)) ? 'Scegli almeno un editore.'
-    : !clientiFino(b, LIVELLI.length).length ? 'Scegli almeno un cliente.' : '';
+    : !clientiFino(b, LIVELLI.length).length ? 'Scegli almeno un cliente.'
+    : eanBozza() === false ? 'L\'EAN deve avere 13 cifre.' : '';
+  $('f-ean-val').textContent = $('f-ean').value.trim() || 'Tutti';
   $('f-errore').textContent = err;
   $('f-applica').disabled = !!err;
   $('f-applica').classList.toggle('da-applicare', !err && !!an.bCambiata);
@@ -1352,7 +1381,7 @@ async function aggiornaDettaglio(n = ++an.richiesta){
   const filtri = { ...filtriT, p_tipi: filtroTipi() };
   // Una richiesta troppo pesante (oltre 8 secondi) non ferma le altre: il suo riquadro lo dice
   const prova = r => r.catch(e => { console.warn(e); return null; });
-  const [editori, andaPrima, tipi, tipiPrima, clienti, senza, senzaPrima, canali, clientiPrima, editoriPrima, , canaliPrima, soPrima] = await Promise.all([
+  const [editori, andaPrima, tipi, tipiPrima, clienti, senza, senzaPrima, canali, clientiPrima, editoriPrima, , canaliPrima, soPrima, soEd] = await Promise.all([
     prova(rpc('msg_analisi_editori', { p_date: date, p_clienti: filtri.p_clienti, p_tipi: filtri.p_tipi })),
     prova(rpc('msg_analisi_andamento', { p_date: prima, ...filtri, p_grana: 'mese' })),
     prova(rpc('msg_analisi_tipi', { p_date: date, ...filtriT })),
@@ -1370,7 +1399,11 @@ async function aggiornaDettaglio(n = ++an.richiesta){
     an.livello === 'canale' ? null : prova(rpc('msg_analisi_clienti', { p_date: prima, p_livello: 'canale', ...filtri })),
     // Sellout delle stesse date dell'anno prima (per l'indicatore)
     caricaSoSerie(prima),
+    // Sellout per editore nei giorni di calendario del periodo (anche sabato e domenica)
+    caricaSoEditori([...datePrima(date).values()]),
+    caricaSoCopertura(),
   ]);
+  an.soEditori = soEd;
   if (n !== an.richiesta) return;
   an.senzaRighe = senza;
   an.tipiTitoli = null; an.tipiArgs = { date, filtri: filtriT };
@@ -1403,7 +1436,17 @@ async function aggiornaDettaglio(n = ++an.richiesta){
   caricaRese();
   if (tipi) disegnaTipi(tipi, tipiPrima, date, prima, senza, senzaPrima); else $('a-tipi').innerHTML = TROPPO;
   disegnaTortaCanali(an.livello === 'canale' ? clienti : canali, an.livello === 'canale' ? clientiPrima : canaliPrima, date, prima);
-  if (clienti) disegnaClienti(clienti, tot, { righe: clientiPrima, date, prima }); else $('a-clienti').innerHTML = TROPPO;
+  an.soPerCliente = null;
+  if (clienti) {
+    disegnaClienti(clienti, tot, { righe: clientiPrima, date, prima });
+    // Sellout per riga (canale, categoria, gruppo, cliente) dai Parquet per cliente: arriva dopo, la tabella si ridisegna
+    const liv = an.livello;
+    caricaSoPerCliente([...datePrima(date).values()]).then(m => {
+      if (!m || n !== an.richiesta || liv !== an.livello) return;
+      an.soPerCliente = m;
+      disegnaClienti(clienti, tot, { righe: clientiPrima, date, prima });
+    }).catch(e => console.warn('Sellout clienti:', e));
+  } else $('a-clienti').innerHTML = TROPPO;
   an.elenco = sommaPerGruppo(editori || []);
   const quando = descrizioneSelezione();
   // Tabella editori: solo quelli del filtro; nascosta quando se ne guarda uno solo
@@ -1412,10 +1455,11 @@ async function aggiornaDettaglio(n = ++an.richiesta){
   $('a-card-editori').classList.toggle('hidden', (righeEd.length <= 1 && !!filtroEditori()) || !!an.ean);
   $('a-titolo-editori').textContent = 'Editori' + (quando ? ' · ' + quando : '');
   const cfEd = confrontoAnnoPrima({ righe: editoriPrima && sommaPerGruppo(editoriPrima), date, prima }, e => e.editore);
-  $('a-nota-ed').textContent = cfEd.nota + notaGfk();
+  $('a-nota-ed').textContent = cfEd.nota + notaSellout() + notaGfk();
   disegnaClassifica('a-editori', righeEd, {
     confronto: cfEd.confronto, annoPrec: cfEd.annoPrec, chiaveConfronto: e => e.editore,
-    extra: colonneGfk(e => an.gfk?.perEditore.get(e.editore)),
+    // Sellout (valore e copie) prima di GfK; segue i filtri su editori e account
+    extra: [...(an.soEditori ? colonneSoDue(soDiEditore) : []),...colonneGfk(e => an.gfk?.perEditore.get(e.editore))],
     titolo: 'Editore', nome: e => e.editore, sotto: e => [e.codici ? `cod. ${e.codici}` : '', `${fmtN(e.titoli)} titoli`].filter(Boolean).join(' · '),
     attr: e => `data-editore="${esc(e.editore)}"`, totale: valoreOrdine(tot),
     vuoto: editori ? '<p class="nota">Nessun editore nel periodo con questi filtri.</p>' : TROPPO,
@@ -1488,19 +1532,96 @@ function disegnaRese(dati, codici){
     + '</tbody></table></div>';
 }
 
+// Filtri dell'impegnato: codici editore (null = tutti) ed EAN (p_ean si manda solo se c'è)
+const filtriImp = () => ({ p_codici: codiciEditoriFiltro(), ...(an.evEan ? { p_ean: an.evEan } : {}) });
 async function caricaImpegnato(){
-  const codici = codiciEditoriFiltro();
-  const chiave = JSON.stringify(codici);
+  const fi = filtriImp();
+  const chiave = JSON.stringify(fi);
+  caricaImpClienti(fi);
   if (an.impChiave === chiave && an.impRighe) return disegnaImpegnato(an.impRighe, an.impStati);
   an.impChiave = chiave;
   let righe, stati;
   try {
-    [righe, stati] = await Promise.all([rpc('msg_impegnato_riepilogo', { p_codici: codici }),
-      rpc('msg_impegnato_stati', { p_codici: codici }).catch(e => { console.warn(e); return null; })]);
+    [righe, stati] = await Promise.all([rpc('msg_impegnato_riepilogo', fi),
+      rpc('msg_impegnato_stati', fi).catch(e => { console.warn(e); return null; })]);
   } catch (e) { console.warn(e); righe = null; }
   if (an.impChiave !== chiave) return;
   an.impRighe = righe; an.impStati = stati;
   disegnaImpegnato(righe, stati);
+}
+/* Impegnato e prenotato spacchettati per canale, gruppo cliente o cliente (msg_impegnato_clienti, dal dettaglio
+   salvato ogni mattina da impegnato-sync). Clic su un canale → i suoi gruppi, su un gruppo → i suoi clienti. */
+const LIV_IMP = [['canale', 'Canale'], ['gruppo', 'Gruppo cliente'], ['cliente', 'Cliente']];
+async function caricaImpClienti(fi = filtriImp()){
+  const box = $('a-imp-clienti');
+  if (!an.impLiv) an.impLiv = { livello: 'canale', canale: null, gruppo: null };
+  const L = an.impLiv;
+  const args = { ...fi, p_livello: L.livello, ...(L.canale ? { p_canale: L.canale } : {}), ...(L.gruppo ? { p_gruppo: L.gruppo } : {}) };
+  const chiave = JSON.stringify(args);
+  if (an.impCliChiave === chiave && an.impCli !== undefined) return disegnaImpClienti(an.impCli);
+  an.impCliChiave = chiave; an.impCli = undefined;
+  box.innerHTML = '<p class="nota">Carico…</p>';
+  let r;
+  try { r = await rpc('msg_impegnato_clienti', args); } catch (e) { console.warn(e); r = null; }
+  if (an.impCliChiave !== chiave) return;
+  an.impCli = r;
+  disegnaImpClienti(r);
+}
+function disegnaImpClienti(righe){
+  const box = $('a-imp-clienti'), L = an.impLiv;
+  const b = (v, t, att) => `<button type="button" class="btn btn-sec btn-sm${att ? ' attivo' : ''}" data-liv="${v}" aria-pressed="${att}">${esc(t)}</button>`;
+  const briciole = [L.canale ? `<span class="chip-filtro">Canale: ${esc(L.canale)}<button data-togli-imp="canale" aria-label="Togli">✕</button></span>` : '',
+    L.gruppo ? `<span class="chip-filtro">Gruppo: ${esc(L.gruppo)}<button data-togli-imp="gruppo" aria-label="Togli">✕</button></span>` : ''].join('');
+  let h = `<div class="viz-testa" style="margin-top:18px"><h3 class="rese-h" style="margin:0">Impegnato per ${esc(LIV_IMP.find(x => x[0] === L.livello)[1].toLowerCase())}</h3>
+    <div class="f-scelte">${LIV_IMP.map(([v, t]) => b(v, t, L.livello === v)).join('')}</div></div>
+    <p class="sub">Spediti esclusi, come nei box sopra. ${L.livello === 'cliente' ? '' : 'Clic su una riga per scendere al livello sotto. '}Canale e gruppo come nei Dati (anagrafica clienti Messaggerie).</p>
+    ${briciole ? `<div class="f-riepilogo" style="margin-bottom:8px">${briciole}</div>` : ''}`;
+  if (righe === null) h += '<p class="nota">Dettaglio per cliente non ancora disponibile: si riempie con il giro del portafoglio ordini del mattino.</p>';
+  else if (!righe.length) h += '<p class="nota">Nessun ordine aperto con questi filtri.</p>';
+  else {
+    const o = an.ordine['a-imp-clienti'] || { col: 'valore_impegnato', dir: -1 };
+    const ord = [...righe].sort((x, y) => confronta(o.col === 'nome' ? (x.nome || '') : Number(x[o.col]), o.col === 'nome' ? (y.nome || '') : Number(y[o.col]), o.dir));
+    const tot = k => righe.reduce((s, x) => s + Number(x[k] || 0), 0);
+    const totV = tot('valore_impegnato');
+    const th = (col, t, cls = 'num') => `<th class="ord ${cls}" data-col="${col}">${t}${o.col === col ? `<span class="fr">${o.dir > 0 ? '▲' : '▼'}</span>` : ''}</th>`;
+    const giu = L.livello !== 'cliente';
+    h += `<div class="tbl-wrap" style="max-height:520px;"><table class="classifica tab-stati"><thead>
+      <tr><th rowspan="2"></th>${th('nome', LIV_IMP.find(x => x[0] === L.livello)[1], '').replace('<th', '<th rowspan="2"')}
+        ${L.livello === 'cliente' ? '' : th('clienti', 'Clienti').replace('<th', '<th rowspan="2"')}${th('titoli', 'Titoli').replace('<th', '<th rowspan="2"')}
+        <th colspan="2" class="st-g st-t st-ini">Impegnato</th><th colspan="2" class="st-g st-r st-ini">Prenotato in attesa</th>
+        <th rowspan="2" class="num st-q">Quota impegnato</th></tr>
+      <tr>${th('copie_impegnato', 'Copie', 'num st-t st-ini')}${th('valore_impegnato', 'Valore', 'num st-t')}${th('copie_prenotato', 'Copie', 'num st-r st-ini')}${th('valore_prenotato', 'Valore', 'num st-r')}</tr></thead><tbody>`
+      + ord.map((x, i) => { const q = totV ? Number(x.valore_impegnato) / totV * 100 : 0;
+        return `<tr${giu ? ` class="cliccabile" data-k="${esc(x.chiave)}"` : ''}><td class="rk">${i + 1}</td>
+          <td><div class="nm">${esc(x.nome || '—')}</div>${x.dettaglio ? `<div class="kpi-s">${esc(x.dettaglio)}</div>` : ''}${L.livello === 'cliente' ? `<div class="kpi-s">cod. ${esc(x.chiave)}</div>` : ''}</td>
+          ${L.livello === 'cliente' ? '' : `<td class="num">${fmtN(Number(x.clienti))}</td>`}<td class="num">${fmtN(Number(x.titoli))}</td>
+          <td class="num st-t st-ini">${fmtN(Number(x.copie_impegnato))}</td><td class="num st-t">${fmtEuro0(x.valore_impegnato)}</td>
+          <td class="num st-r st-ini">${fmtN(Number(x.copie_prenotato))}</td><td class="num st-r">${fmtEuro0(x.valore_prenotato)}</td>
+          <td class="num st-q"><div class="imp-barra"><i style="width:${q.toFixed(1)}%"></i></div>${q.toLocaleString('it-IT', { maximumFractionDigits: 1 })}%</td></tr>`; }).join('')
+      + `</tbody><tfoot><tr><td></td><td>Totale${righe.length >= 2000 ? ' (primi 2.000)' : ''}</td>${L.livello === 'cliente' ? '' : '<td></td>'}<td></td>
+        <td class="num st-t st-ini">${fmtN(tot('copie_impegnato'))}</td><td class="num st-t">${fmtEuro0(totV)}</td>
+        <td class="num st-r st-ini">${fmtN(tot('copie_prenotato'))}</td><td class="num st-r">${fmtEuro0(tot('valore_prenotato'))}</td><td class="num st-q">100%</td></tr></tfoot></table></div>`;
+  }
+  box.innerHTML = h;
+  box.querySelectorAll('[data-liv]').forEach(x => x.onclick = () => {
+    L.livello = x.dataset.liv;
+    if (L.livello === 'canale') { L.canale = null; L.gruppo = null; }
+    if (L.livello === 'gruppo') L.gruppo = null;
+    caricaImpClienti();
+  });
+  box.querySelectorAll('[data-togli-imp]').forEach(x => x.onclick = () => {
+    if (x.dataset.togliImp === 'canale') L.canale = null; else L.gruppo = null;
+    caricaImpClienti();
+  });
+  box.querySelectorAll('tr[data-k]').forEach(tr => tr.onclick = () => {
+    if (L.livello === 'canale') { L.canale = tr.dataset.k; L.livello = 'gruppo'; } else if (L.livello === 'gruppo') { L.gruppo = tr.dataset.k; L.livello = 'cliente'; }
+    caricaImpClienti();
+  });
+  box.querySelectorAll('th.ord').forEach(t => t.onclick = () => {
+    const o = an.ordine['a-imp-clienti'] || { col: 'valore_impegnato', dir: -1 }, col = t.dataset.col;
+    an.ordine['a-imp-clienti'] = o.col === col ? { col, dir: -o.dir } : { col, dir: col === 'nome' ? 1 : -1 };
+    disegnaImpClienti(righe);
+  });
 }
 /* Avanzamento degli ordini con impegnato: uno per riga gli stati Messaggerie (STATUS_CONSEGNA) da 0-In trasmissione
    a 4-Pallettizzato, l'ultimo prima della spedizione, poi 7-Parzialmente inevaso e 9-Misto; 5-Spedito escluso
@@ -1556,10 +1677,11 @@ const motivoPrenotato = (sv, re) => sv === '0' ? 'In attesa dell\'uscita del tit
   : re === '7' ? 'Prenotato su richiesta'
   : re === '9' ? 'Rese non ammesse'
   : 'Vedi la risposta dell\'editore';
+// codici = filtri dell'impegnato ({ p_codici, p_ean }), come in filtriImp()
 async function caricaPrenotato(codici){
   const box = $('a-prenotato');
   let stati;
-  try { stati = await rpc('msg_prenotato_stati', { p_codici: codici }); } catch (e) { console.warn(e); stati = null; }
+  try { stati = await rpc('msg_prenotato_stati', codici); } catch (e) { console.warn(e); stati = null; }
   if (an.impChiave !== JSON.stringify(codici)) return;
   if (!stati || !stati.length) { box.innerHTML = ''; return; }
   stati.sort((a, b) => Number(b.copie) - Number(a.copie));
@@ -1586,7 +1708,7 @@ async function caricaTitoliPrenotati(codici, stato){
   const box = $('a-prenotato-titoli');
   box.innerHTML = '<p class="nota">Carico i titoli…</p>';
   let el;
-  try { el = await rpc('msg_prenotato_titoli_elenco', { p_codici: codici, p_sv: stato.stato_vendita_cod, p_re: stato.risposta_editore_cod, p_limite: 1000 }); }
+  try { el = await rpc('msg_prenotato_titoli_elenco', { ...codici, p_sv: stato.stato_vendita_cod, p_re: stato.risposta_editore_cod, p_limite: 1000 }); }
   catch (e) { console.warn(e); box.innerHTML = TROPPO; return; }
   const dt = d => d ? new Date(d + 'T12:00').toLocaleDateString('it-IT') : '';
   box.innerHTML = `<div class="viz-testa" style="margin-top:14px"><h3 class="rese-h" style="margin:0">Titoli ${esc(stato.stato_vendita_cod + '-' + stato.risposta_editore_cod)} · ${esc(motivoPrenotato(stato.stato_vendita_cod, stato.risposta_editore_cod))}</h3>
@@ -1624,7 +1746,7 @@ function disegnaImpegnato(righe, stati){
   const oggi = new Date().toLocaleDateString('sv-SE') === String(r0.data);
   $('a-sub-impegnato').textContent = `Portafoglio ordini Messaggerie, ordini degli ultimi ${r0.giorni || 100} giorni. Dato del `
     + `${oggi ? 'mattino' : new Date(r0.data + 'T12:00').toLocaleDateString('it-IT')}${quando ? ' (rilevato alle ' + quando.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + ')' : ''}`
-    + ', fisso per tutta la giornata. Segue solo il filtro editori, non periodo, clienti e titolo.';
+    + ', fisso per tutta la giornata. Segue i filtri EAN, account ed editori.' + (an.evEan ? ` Solo l'EAN ${an.evEan}.` : '');
   const di = t => righe.find(x => x.tipo === t) || {};
   const tot = ['copie_impegnato', 'valore_impegnato', 'copie_prenotato', 'valore_prenotato'].reduce((o, k) => (o[k] = righe.reduce((s, x) => s + Number(x[k] || 0), 0), o), {});
   const box = (l, x, cls = '') => `<div class="kpi${cls}"><div class="kpi-l">${esc(l)}</div>
@@ -1643,7 +1765,7 @@ const TIPI = [['lancio', 'Lanci', 'var(--tipo-lancio)'], ['novita', 'Riforniment
 const MISURE = [['F', 'Fornito'], ['R', 'Reso'], ['V', 'Venduto']];
 const valMisura = (r, m, t) => { if (!r) return 0; const f = Number(r[t + '_f'] || 0), x = Number(r[t + '_r'] || 0); return m === 'F' ? f : m === 'R' ? x : f - x; };
 // Ordinamento delle tabelle: per ognuna colonna e verso; di base la quota, dalla maggiore
-const ordineDi = id => an.ordine[id] || { col: 'quota', dir: -1 };
+const ordineDi = id => an.ordine[id] || (id === 'a-tipi' ? { col: 'pos', dir: 1 } : { col: 'quota', dir: -1 });
 const frecciaOrd = (id, col) => { const o = ordineDi(id); return o.col === col ? `<span class="fr">${o.dir > 0 ? '▲' : '▼'}</span>` : ''; };
 function cambiaOrdine(id, col, alfabetico){
   const o = ordineDi(id);
@@ -1690,10 +1812,12 @@ function disegnaTipi(tipi, tipiPrima, date, prima, senza, senzaPrima){
   const chiave = (i, col) => {
     const [k, nome] = TIPI[i];
     if (col === 'nome') return nome;
+    if (col === 'pos') return i;
     if (col === 'quota') return ora[i];
     const a = valMisura(riga(tipi, k), col[0], t), b = valMisura(riga(tipiPrima, k), col[0], t);
     return col.endsWith('_p') ? b : col.endsWith('_v') ? (b ? a / b - 1 : -Infinity) : a;
   };
+  // Di base l'ordine fisso Lanci, Rifornimento novità, Rifornimento catalogo (clic su un'intestazione per cambiarlo)
   const o = ordineDi(ID), ordine = TIPI.map((_, i) => i).sort((x, y) => confronta(chiave(x, o.col), chiave(y, o.col), o.dir));
   const nCol = 4 + mis.length;
   const vc = m => m === 'V' ? ' vend' : '';   // colonne del venduto con lo sfondo colorato
@@ -1873,7 +1997,9 @@ function disegnaClienti(righe, tot, prec){
       val: r => scontoMedio(r), html: r => {
         const s = scontoMedio(r), p = confronto?.get(r.chiave), sp = p ? scontoMedio(p) : null;
         return confronto ? cellaConfronto(fmtSconto(s), fmtSconto(sp), varPunti(s, sp)) : fmtSconto(s);
-      } }],
+      } },
+      // Sellout del canale / gruppo / cliente (Parquet per cliente, segue editori e titolo)
+      ...(an.soPerCliente ? colonneSoDue(r => an.soPerCliente.get(r.chiave) || null) : [])],
     sotto: r => [an.livello === 'cliente' ? '' : `${fmtN(r.clienti)} clienti`, r.dettaglio].filter(Boolean).join(' · '),
     attr: r => `data-chiave="${esc(r.chiave)}"`, totale: valoreOrdine(tot),
     vuoto: '<p class="nota">Nessun cliente nel periodo con questi filtri.</p>',
@@ -1992,11 +2118,15 @@ function notaGfk(){
    Dappertutto si chiama solo "Sellout": un clic sull'etichetta dice che sono dati Arianna + Amazon. */
 const caricaSoCopertura = () => an.soCopertura || (an.soCopertura = rpcDb('msg_sellout_copertura', {})
   .then(c => an.soCop = c && c.dal ? c : null).catch(e => { console.warn('Sellout:', e); an.soCopertura = null; return null; }));
+// Con filtri sui clienti il sellout viene dai Parquet per cliente (soClienti), altrimenti dai riepiloghi del database
 const caricaSoSerie = date => !date.length ? Promise.resolve([])
+  : filtroClienti() ? soClienti(date, 'data').then(r => r && r.map(x => ({ data: x.k, copie: x.copie, valore: x.valore })))
   : rpcDb('msg_sellout_serie', { p_date: date, p_editori: filtroEditori(), p_ean: an.ean }).catch(e => { console.warn('Sellout:', e); return null; });
 async function caricaSellout(eans, date){
   const [righe] = await Promise.all([
-    eans.length && date.length ? rpcDb('msg_sellout_titoli', { p_eans: eans, p_date: date }).catch(e => { console.warn('Sellout:', e); return null; }) : [],
+    !eans.length || !date.length ? []
+      : filtroClienti() ? soClienti(date, 'ean', { eans, ean: null }).then(r => r && r.map(x => ({ ean: x.k, copie: x.copie })))
+      : rpcDb('msg_sellout_titoli', { p_eans: eans, p_date: date }).catch(e => { console.warn('Sellout:', e); return null; }),
     caricaSoCopertura()]);
   an.sellout = righe ? new Map(righe.map(r => [r.ean, Number(r.copie)])) : null;
 }
@@ -2035,26 +2165,46 @@ function kpiSellout(date, soPrima, tot, annoK, annoKp){
   const coperto = date.some(d => d >= c.dal), copertoPrima = soPrima && [...datePrima(date).keys()].some(d => d >= c.dal);
   const pr = copertoPrima && soPrima.length ? somma(soPrima) : null;
   const vend = Number(tot.copie_f || 0) - Number(tot.copie_r || 0);
-  const filtriAltri = filtroClienti() || filtroTipi();
+  const filtriAltri = filtroTipi();
   const sotto = coperto ? [`<b>${fmtN(ora.copie)} copie</b>${pr ? ' ' + varFreccia(ora.copie, pr.copie) : ''}${pr ? ` <span class="muto">(${annoKp}: ${fmtN(pr.copie)})</span>` : ''}`, vend > 0 ? `${(ora.copie / vend * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 })}% del venduto in copie` : '',
-    filtriAltri ? 'non segue i filtri su clienti e tipi' : ''].filter(Boolean).join(' · ') : `dati dal ${fmtGiorno(c.dal)}`;
+    filtriAltri ? 'non segue il filtro sui tipi' : '', filtroClienti() ? 'solo i clienti filtrati' : ''].filter(Boolean).join(' · ') : `dati dal ${fmtGiorno(c.dal)}`;
   return `<div class="kpi so"><div class="kpi-l">${etiSo()}</div>
     <div class="kpi-cc"><div class="kpi-v">
       <div class="kpi-r1"><span class="kpi-anno">${esc(annoK)}</span><span class="kpi-n">${coperto ? fmtEuro0(ora.valore) : '—'}</span></div>
       <div class="kpi-r2"><span class="kpi-anno">${esc(annoKp)}</span><span>${pr ? fmtEuro0(pr.valore) : 'nessun dato'}</span></div>
     </div><div class="kpi-var">${coperto && pr ? varFreccia(ora.valore, pr.valore) : ''}</div></div><div class="kpi-s">${sotto}</div></div>`;
 }
-function colonneSellout(){
+// Sellout in due colonne separate, valore (a prezzo di copertina) e copie. dato(r) → { v, c } oppure null
+function colonneSoDue(dato){
   if (!an.soCop) return [];
-  const copie = t => an.sellout?.get(t.ean) ?? null;
-  return [{ col: 'so', titolo: 'Sellout', cls: 'so', info: true,
-    th: 'Sellout nel periodo scelto: dati Arianna + Amazon (clic sulla ⓘ). A prezzo di copertina',
-    val: t => { const c = copie(t); return c == null ? null : c * (Number(t.prezzo) || 0); },
-    html: t => { const c = copie(t); return c == null ? '<span class="muto">—</span>' : `${fmtEuro0(c * (Number(t.prezzo) || 0))}<div class="st">${fmtN(c)} copie</div>`; } }];
+  const vuoto = '<span class="muto">—</span>';
+  return [
+    { col: 'so_v', titolo: 'Sellout valore', cls: 'so', info: true,
+      th: 'Sellout nel periodo scelto, in euro a prezzo di copertina: dati Arianna + Amazon (clic sulla ⓘ)',
+      val: r => dato(r)?.v ?? null, html: r => { const x = dato(r); return x ? fmtEuro0(x.v) : vuoto; } },
+    { col: 'so_c', titolo: 'Sellout copie', cls: 'so',
+      th: 'Sellout nel periodo scelto, in copie vendute in cassa: dati Arianna + Amazon',
+      val: r => dato(r)?.c ?? null, html: r => { const x = dato(r); return x ? fmtN(x.c) : vuoto; } },
+  ];
+}
+function colonneSellout(){
+  return colonneSoDue(t => { const c = an.sellout?.get(t.ean); return c == null ? null : { c, v: c * (Number(t.prezzo) || 0) }; });
+}
+// Sellout per editore (gruppo di nomi con i suoi codici Messaggerie) nelle date scelte: Map codice → { c, v }
+const caricaSoEditori = date => !date.length ? Promise.resolve(null)
+  : filtroClienti() ? soClienti(date, 'codice_editore', { ean: null }).then(r => r && new Map(r.map(x => [x.k, { c: x.copie, v: x.valore }])))
+  : rpcDb('msg_sellout_editori', { p_date: date }).then(r => new Map((r || []).map(x => [x.codice_editore, { c: Number(x.copie), v: Number(x.valore) }])))
+    .catch(e => { console.warn('Sellout editori:', e); return null; });
+function soDiEditore(e){
+  const m = an.soEditori; if (!m || !e.codici) return null;
+  let t = null;
+  e.codici.split(', ').forEach(k => { const x = m.get(k); if (x) { t = t || { c: 0, v: 0 }; t.c += x.c; t.v += x.v; } });
+  return t;
 }
 function notaSellout(){
   const c = an.soCop; if (!c) return '';
-  return ` Sellout: dati Arianna + Amazon, copie vendute in cassa nel periodo (dal ${fmtGiorno(c.dal)} al ${fmtGiorno(c.al)}, "—" = nessuna copia).`;
+  return ` Sellout: dati Arianna + Amazon, copie vendute in cassa nel periodo (dal ${fmtGiorno(c.dal)} al ${fmtGiorno(c.al)}, "—" = nessuna copia).`
+    + (filtroClienti() ? ' Con i filtri sui clienti: solo il sellout di quei clienti' + (SOC.parziale ? ` (${fmtN(SOC.parziale)} giorni del periodo non ancora scaricati per cliente)` : '') + '.' : '');
 }
 
 /* Scelte della sola classifica Titoli (non toccano il resto della pagina):
@@ -2795,6 +2945,15 @@ async function preparaParquet(date){
       PQ.file.set(chiave(f), nome);
     }));
   }
+  await tabellaTitoliPQ(con);
+  // Regole di esclusione (docs/sql/2026-11-13-esclusioni.sql): i Parquet sono grezzi, qui si tolgono le stesse
+  // righe che i riepiloghi del database non contano (editori nuovi prima dell'ingresso, clienti esclusi per editore)
+  await regoleEsclusioniPQ(con);
+  const nomi = elenco.filter(f => f.percorso).map(f => PQ.file.get(chiave(f)));
+  return { con, giorni, sorgente: nomi.length ? `read_parquet([${nomi.map(sqlTesto).join(',')}])` : null };
+}
+// Tabella dei titoli (EAN → editore, codice editore, uscita) in DuckDB, una volta per sessione
+async function tabellaTitoliPQ(con){
   if (!PQ.titoli) {
     PQ.titoli = (async () => {
       await PQ.db.registerFileText('titoli.tsv', await rpcDb('msg_parquet_titoli', {}) || 'ean\teditore\tcodice_editore\tdata_uscita\n');
@@ -2803,8 +2962,8 @@ async function preparaParquet(date){
     })();
   }
   await PQ.titoli;
-  // Regole di esclusione (docs/sql/2026-11-13-esclusioni.sql): i Parquet sono grezzi, qui si tolgono le stesse
-  // righe che i riepiloghi del database non contano (editori nuovi prima dell'ingresso, clienti esclusi per editore)
+}
+async function regoleEsclusioniPQ(con){
   if (!PQ.regole) {
     PQ.regole = (async () => {
       const r = await rpcDb('msg_esclusioni_regole', {}).catch(e => { console.warn('Esclusioni:', e); return null; }) || {};
@@ -2819,8 +2978,77 @@ async function preparaParquet(date){
     })();
   }
   await PQ.regole;
-  const nomi = elenco.filter(f => f.percorso).map(f => PQ.file.get(chiave(f)));
-  return { con, giorni, sorgente: nomi.length ? `read_parquet([${nomi.map(sqlTesto).join(',')}])` : null };
+}
+
+/* ── Sellout per cliente (docs/sql/2026-12-09-sellout-clienti.sql) ──
+   Copie vendute in cassa (dati Arianna + Amazon) per giorno, EAN e cliente: un Parquet per mese nel bucket
+   msg-parquet (sellout_clienti/AAAA-MM.parquet), riempito dal robot serale. Si legge qui con DuckDB quando ci sono
+   filtri sui clienti (indicatore, grafico, Editori e Titoli) e per le colonne Sellout della tabella Clienti.
+   Valore = copie × prezzo di copertina attuale (come il riepilogo del database). */
+const SOC = { file: new Map(), prezzi: null, parziale: null };
+async function preparaSoClienti(date){
+  const giorni = date.filter(g => /^\d{4}-\d{2}-\d{2}$/.test(g)).sort();
+  if (!giorni.length) return null;
+  const el = await rpcDb('msg_sellout_clienti_file', { p_dal: giorni[0], p_al: giorni[giorni.length - 1] });
+  if (!el || !el.length) return null;
+  const con = await duckdb();
+  const chiave = f => `${f.percorso}@${f.caricato}`;
+  const nuovi = el.filter(f => !SOC.file.has(chiave(f)));
+  if (nuovi.length) {
+    const { data: url, error } = await sb.storage.from('msg-parquet').createSignedUrls(nuovi.map(f => f.percorso), 600);
+    if (error) throw new Error('Sellout clienti: ' + error.message);
+    await Promise.all(nuovi.map(async (f, i) => {
+      const r = await fetch(url[i].signedUrl);
+      if (!r.ok) throw new Error(`Sellout clienti ${f.mese}: ${r.status}`);
+      const nome = `so_${String(f.mese).slice(0, 7)}_${Date.parse(f.caricato)}.parquet`;
+      await PQ.db.registerFileBuffer(nome, new Uint8Array(await r.arrayBuffer()));
+      SOC.file.set(chiave(f), nome);
+    }));
+  }
+  await tabellaTitoliPQ(con);
+  if (!SOC.prezzi) {
+    SOC.prezzi = (async () => {
+      await PQ.db.registerFileText('so_prezzi.tsv', await rpcDb('msg_sellout_prezzi', {}) || 'ean\tprezzo\n');
+      await con.query(`create or replace table so_prezzi as select * from read_csv('so_prezzi.tsv', delim='\t', header=true, quote='', escape='',
+        columns={'ean':'VARCHAR','prezzo':'DOUBLE'})`);
+    })().catch(e => { SOC.prezzi = null; throw e; });
+  }
+  await SOC.prezzi;
+  const coperti = new Set(el.flatMap(f => f.giorni || []));
+  return { con, giorni: giorni.filter(g => coperti.has(g)), mancano: giorni.filter(g => !coperti.has(g)).length,
+    sorgente: `read_parquet([${el.map(f => sqlTesto(SOC.file.get(chiave(f)))).join(',')}])` };
+}
+// Sellout per cliente sommato per 'data' | 'ean' | 'codice_editore' | 'codice_cliente', con i filtri della pagina
+// (clienti, editori, titolo) o quelli passati. null = dati non disponibili
+async function soClienti(date, per, f = {}){
+  const p = await preparaSoClienti(date).catch(e => { console.warn('Sellout clienti:', e); return null; });
+  if (!p) return null;
+  SOC.parziale = p.mancano;
+  if (!p.giorni.length) return [];
+  const clienti = f.clienti !== undefined ? f.clienti : filtroClienti(), editori = f.editori !== undefined ? f.editori : filtroEditori(),
+    ean = f.ean !== undefined ? f.ean : an.ean;
+  const w = [`s.data in (${p.giorni.map(g => `date ${sqlTesto(g)}`).join(',')})`];
+  if (clienti) w.push(sqlIn('s.codice_cliente', clienti));
+  if (editori) w.push(sqlIn('t.editore', editori));
+  if (ean) w.push(`s.ean = ${sqlTesto(ean)}`);
+  if (f.eans) w.push(sqlIn('s.ean', f.eans));
+  const col = per === 'data' ? `strftime(s.data, '%Y-%m-%d')` : per === 'codice_editore' ? 't.codice_editore' : `s.${per}`;
+  const r = await p.con.query(`select ${col} k, sum(s.copie)::double copie, sum(s.copie * coalesce(pr.prezzo, 0))::double valore
+    from ${p.sorgente} s left join titoli t using (ean) left join so_prezzi pr using (ean) where ${w.join(' and ')} group by 1`);
+  return r.toArray().map(x => ({ k: x.k, copie: Number(x.copie), valore: Number(x.valore) }));
+}
+// Sellout per riga della tabella Clienti (canale, categoria, gruppo o cliente): Map chiave → { c, v }
+async function caricaSoPerCliente(date){
+  const r = await soClienti(date, 'codice_cliente');
+  if (!r) return null;
+  const per = new Map(r.map(x => [x.k, x])), liv = an.livello, out = new Map();
+  an.tuttiClienti.forEach(c => {
+    const x = per.get(c.codice_cliente); if (!x) return;
+    const ch = liv === 'cliente' ? c.codice_cliente : liv === 'gruppo' ? c.gruppo : liv === 'categoria' ? c.categoria : c.canale_gruppo;
+    const t = out.get(ch) || { c: 0, v: 0 };
+    t.c += x.copie; t.v += x.valore; out.set(ch, t);
+  });
+  return out;
 }
 
 const SOMME_PQ = `coalesce(sum(copie) filter (where movimento = 'F'), 0)::double copie_f, coalesce(sum(copie) filter (where movimento = 'R'), 0)::double copie_r,

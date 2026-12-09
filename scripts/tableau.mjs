@@ -11,7 +11,12 @@
 // Ogni sera: gli ultimi GIORNI_RECENTI giorni (Tableau li aggiorna anche dopo) più, finché non è finito,
 // un pezzo dello storico dal 1/1/2025 (al massimo MAX_STORICO giorni per passaggio, dal più recente).
 // Nei messaggi solo date e conteggi.
+//
+// Dal 9/12/2026 anche il sellout per cliente: foglio "PDE ANALISI sellout clienti" (stesso foglio con il codice
+// destinatario merci). Troppo grande per il database: i giorni scaricati vanno in CARTELLA_CLI (un JSON per
+// giorno) e scripts/sellout_clienti_parquet.py li mette nei Parquet mensili del bucket msg-parquet.
 import { chromium } from "playwright";
+import { mkdirSync, writeFileSync } from "node:fs";
 
 const FN_URL = "https://tdflwenlylhctxssatax.supabase.co/functions/v1/msg-import-automatico";
 const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRkZmx3ZW5seWxoY3R4c3NhdGF4Iiwi" +
@@ -23,6 +28,10 @@ const GIORNI_RECENTI = 7;
 const MAX_STORICO = Number(process.env.MAX_STORICO || 150);
 const PARALLELI = 2;
 const BLOCCO = 5000;
+const VISTA_CLI = "/t/gruppoemmelibri/views/Alberto_daRPP/PDEANALISIselloutclienti";
+const MAX_STORICO_CLI = Number(process.env.MAX_STORICO_CLI || 120);
+const BUDGET_CLI_MS = Number(process.env.BUDGET_CLI_MIN || 75) * 60000;   // il job ha 120 minuti in tutto
+const CARTELLA_CLI = "sellout_clienti_out";
 
 if (!process.env.MSG_IMPORT_CRON_KEY) { console.error("Manca la variabile MSG_IMPORT_CRON_KEY"); process.exit(1); }
 let UTENZA = null;   // { utente, password }: dal Vault di Supabase (azione "tableau-accesso")
@@ -125,8 +134,8 @@ async function entra(page) {
   if (!prova.ok) throw new Error(`Accesso a Tableau non riuscito (CSV: ${prova.stato})`);
 }
 
-async function scaricaGiorno(page, giorno) {
-  const url = `${VISTA}.csv?` + new URLSearchParams({ "Data di riferimento": giorno });
+async function scaricaGiorno(page, giorno, vista = VISTA) {
+  const url = `${vista}.csv?` + new URLSearchParams({ "Data di riferimento": giorno });
   return page.evaluate(async (u) => {
     const r = await fetch(u, { credentials: "include" });
     const t = await r.text();
@@ -148,6 +157,25 @@ function convertiGiorno(giorno, testo) {
     somma.set(ean, x);
   }
   return [...somma.values()];
+}
+
+// Sellout per cliente di un giorno: [ean, codice cliente (8 cifre), copie], solo le righe con copie ≠ 0
+function convertiClienti(testo) {
+  const [testa, ...dati] = righeCsv(testo);
+  const i = Object.fromEntries(testa.map((k, n) => [k.trim(), n]));
+  const cEan = i["EAN13 anagrafica"], cCli = i["Dest. Merci (cod.)"], cSo = i["a.Q.tà Sellout Arianna+Amazon"];
+  if ([cEan, cCli, cSo].some((x) => x === undefined)) throw new Error(`Colonne del foglio clienti cambiate: ${testa.join(" | ")}`);
+  const somma = new Map();
+  for (const r of dati) {
+    const ean = (r[cEan] || "").trim(), so = numero(r[cSo]);
+    let cli = (r[cCli] || "").trim();
+    if (!/^\d{8,14}$/.test(ean) || !so) continue;
+    // Tableau dà il codice a 10 cifre ("00" + codice): l'anagrafica di PDE Analisi usa le ultime 8
+    if (/^\d+$/.test(cli)) cli = cli.padStart(10, "0").slice(-8);
+    const k = ean + "|" + cli;
+    somma.set(k, (somma.get(k) || 0) + so);
+  }
+  return [...somma].map(([k, so]) => [...k.split("|"), so]);
 }
 
 async function main() {
@@ -186,6 +214,42 @@ async function main() {
       }
     };
     await Promise.all(Array.from({ length: PARALLELI }, lavora));
+
+    // Sellout per cliente: ultimi giorni e un pezzo di storico, finché c'è tempo
+    try {
+      const fattiCli = new Set(((await job("sellout-clienti-giorni")).giorni || []).map((g) => g.data));
+      const recentiCli = giorniTra(iso(new Date(Date.now() - GIORNI_RECENTI * 86400000)), ieri).reverse();
+      const storicoCli = giorniTra(INIZIO_STORICO, ieri).filter((g) => !fattiCli.has(g) && !recentiCli.includes(g)).reverse().slice(0, MAX_STORICO_CLI);
+      const codaCli = [...recentiCli, ...storicoCli];
+      console.log(`Sell-out per cliente: ${recentiCli.length} giorni recenti, ${storicoCli.length} dello storico (già salvati ${fattiCli.size})`);
+      mkdirSync(CARTELLA_CLI, { recursive: true });
+      const t0 = Date.now();
+      let kc = 0, okCli = 0;
+      // Foglio non (ancora) pubblicato in Tableau: si salta questa parte senza segnare la serata come fallita
+      const prova = codaCli.length ? await scaricaGiorno(page, codaCli[0], VISTA_CLI) : { ok: true };
+      if (prova.stato === 404) { console.log("Sell-out per cliente: foglio PDE ANALISI sellout clienti non trovato, saltato"); kc = codaCli.length; }
+      const lavoraCli = async () => {
+        while (kc < codaCli.length && Date.now() - t0 < BUDGET_CLI_MS) {
+          const giorno = codaCli[kc++];
+          try {
+            const r = await scaricaGiorno(page, giorno, VISTA_CLI);
+            if (!r.ok) throw new Error(`CSV ${r.stato}`);
+            const righe = convertiClienti(r.testo);
+            writeFileSync(`${CARTELLA_CLI}/${giorno}.json`, JSON.stringify(righe));
+            okCli++;
+            console.log(`${giorno} clienti: ${righe.length} righe, ${righe.reduce((s, x) => s + x[2], 0)} copie`);
+          } catch (e) {
+            errori++;
+            console.log(`${giorno} clienti: ERRORE ${String(e.message || e).slice(0, 200)}`);
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: PARALLELI }, lavoraCli));
+      console.log(`Sell-out per cliente: ${okCli} giorni scaricati`);
+    } catch (e) {
+      errori++;
+      console.log(`Sell-out per cliente: ERRORE ${String(e.message || e).slice(0, 200)}`);
+    }
   } finally {
     await browser.close();
   }
