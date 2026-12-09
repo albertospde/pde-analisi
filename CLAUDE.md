@@ -21,7 +21,11 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
 - Situazione rese (dal 9/12/2026): dashboard Tableau Messaggerie `12_Dashboard Rese`, letta ogni sera da
   `scripts/tableau.mjs` con `PARTE=rese` (job `rese` del workflow Tableau e mensili): totale e ogni editore (filtro
   Editore "codice - nome"), 3 stati × ultimi 1-4 mesi più i dettagli per tipo di cliente, in `msg_rese_tableau`.
-  La pagina legge `msg_rese_tableau(p_codici)`. Rese Digital (`rese-sync`, job `rese-avvio` / `rese-prosegui`) non si usa più.
+  La pagina legge `msg_rese_tableau(p_codici)` solo per "in libreria". Dal 10/12/2026 lo stesso job scarica anche i fogli
+  nascosti "Titoli/Cliente" (export Campi incrociati, ultimi 6 mesi, tutti gli editori) in `msg_rese_titoli`
+  (azione `rese-titoli` di msg-import-automatico): rese aperte in viaggio (senza protocollo), in magazzino e in
+  approvazione, per EAN, cliente e data DDT. La pagina legge `msg_rese_titoli_riepilogo` ed `msg_rese_titoli_elenco`;
+  le lavorate vengono dal reso dei movimenti (`msg_analisi_andamento`, `msg_analisi_titoli`). Rese Digital (`rese-sync`, job `rese-avvio` / `rese-prosegui`) non si usa più.
 
 ## Database (Supabase tdflwenlylhctxssatax)
 

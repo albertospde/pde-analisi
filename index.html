@@ -293,12 +293,19 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .rese-stato .kpi-n{font-size:24px;font-weight:700;}
 .rese-stato .rese-num{font-size:13px;color:var(--muted);margin-top:2px;}
 .rese-stato .rese-avviso{font-size:12px;color:var(--muted);margin-top:4px;font-style:italic;}
-.rese-mesi{display:flex;align-items:flex-end;gap:8px;height:120px;margin-top:12px;}
-.rese-mese{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;}
-.rese-mese .bar{width:100%;max-width:46px;background:var(--c,#1f6fe5);border-radius:4px 4px 0 0;min-height:2px;}
-.rese-mese .v{margin-bottom:3px;font-weight:600;white-space:nowrap;}
-.rese-mese .m{margin-top:4px;color:var(--muted);}
-.rese-dett{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:6px;}
+.rese-stati{grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));}
+.rese-stato .rese-poco{font-size:12px;color:var(--muted);margin-top:6px;}
+.rese-per{display:flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+.rese-per button{border:0;background:transparent;color:var(--muted);padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;}
+.rese-per button.attivo{background:var(--blu);color:#fff;}
+.rese-giorni{display:flex;align-items:flex-end;gap:2px;height:180px;padding-top:8px;}
+.rese-g{flex:1;min-width:0;display:flex;align-items:flex-end;justify-content:center;gap:1px;height:100%;position:relative;}
+.rese-g .pila{display:flex;flex-direction:column-reverse;width:48%;max-width:18px;height:100%;justify-content:flex-start;}
+.rese-g .pila i{display:block;width:100%;}
+.rese-g:hover{background:rgba(127,127,127,.08);}
+.rese-asse{display:flex;gap:2px;font-size:10px;color:var(--muted);margin-top:4px;}
+.rese-asse span{flex:1;min-width:0;text-align:center;overflow:hidden;white-space:nowrap;}
+.rese-tbl td.num small{color:var(--muted);}
 .imp-barra{display:inline-block;width:60px;height:6px;border-radius:3px;background:var(--border);margin-right:6px;vertical-align:middle;overflow:hidden;}
 .imp-barra i{display:block;height:100%;background:var(--serie-1);}
 /* Tabella avanzamento ordini: blocchi Novità / Rifornimento / Totale separati e colorati */
@@ -543,15 +550,15 @@ td.muto{color:var(--muted);}
       <div class="f-griglia">
         <!-- Ogni filtro è una tendina: chiusa mostra cosa è scelto, aperta le scelte.
              data-fogli = in quali fogli si vede (senza: solo in Dati) -->
-        <details class="f-box" data-fogli="evasioni" id="f-box-ean" open><summary class="f-testa"><span class="f-nome">EAN</span><span class="f-val" id="f-ean-val"></span></summary>
+        <details class="f-box" data-fogli="evasioni rese" id="f-box-ean" open><summary class="f-testa"><span class="f-nome">EAN</span><span class="f-val" id="f-ean-val"></span></summary>
           <div class="f-corpo"><input type="text" id="f-ean" inputmode="numeric" maxlength="13" placeholder="EAN del titolo (13 cifre)" aria-label="EAN del titolo">
           <p class="nota" style="margin:6px 0 0;">Vuoto = tutti i titoli.</p></div></details>
-        <details class="f-box"><summary class="f-testa"><span class="f-nome">Periodo</span><span class="f-val" id="f-periodo-val"></span></summary>
+        <details class="f-box" data-fogli="dati rese"><summary class="f-testa"><span class="f-nome">Periodo</span><span class="f-val" id="f-periodo-val"></span></summary>
           <div class="f-corpo"><div class="f-rapidi" id="f-rapidi"></div>
           <div class="f-dalal"><label>Dal <input type="date" id="a-da"></label><label>Al <input type="date" id="a-a"></label></div></div></details>
-        <details class="f-box"><summary class="f-testa"><span class="f-nome">Mesi</span><span class="f-val" id="f-mesi-conta"></span></summary>
+        <details class="f-box" data-fogli="dati rese"><summary class="f-testa"><span class="f-nome">Mesi</span><span class="f-val" id="f-mesi-conta"></span></summary>
           <div class="f-corpo"><div class="f-lista" id="f-mesi"></div></div></details>
-        <details class="f-box"><summary class="f-testa"><span class="f-nome">Giorni</span><span class="f-val" id="f-giorni-conta"></span></summary>
+        <details class="f-box" data-fogli="dati rese"><summary class="f-testa"><span class="f-nome">Giorni</span><span class="f-val" id="f-giorni-conta"></span></summary>
           <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="giorni">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="giorni">Nessuno</button></span>
           <div class="f-lista f-alta f-colonne" id="f-giorni"></div></div></details>
         <details class="f-box"><summary class="f-testa"><span class="f-nome">Movimento</span><span class="f-val" id="f-mov-val"></span></summary>
@@ -570,16 +577,16 @@ td.muto{color:var(--muted);}
           <input type="text" id="f-editori-cerca" placeholder="Cerca editore…" aria-label="Cerca editore">
           <div class="f-lista f-alta f-colonne" id="f-editori"></div></div></details>
         <!-- Clienti: canale (ONLINE, CATENE, INDIE, GROSSISTI, ALTRO) → categoria → gruppo cliente → cliente -->
-        <details class="f-box"><summary class="f-testa"><span class="f-nome">Canali</span><span class="f-val" id="f-canali-conta"></span></summary>
+        <details class="f-box" data-fogli="dati rese"><summary class="f-testa"><span class="f-nome">Canali</span><span class="f-val" id="f-canali-conta"></span></summary>
           <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="canali">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="canali">Nessuno</button></span>
           <div class="f-lista f-alta" id="f-canali"></div></div></details>
-        <details class="f-box"><summary class="f-testa"><span class="f-nome">Categorie</span><span class="f-val" id="f-categorie-conta"></span></summary>
+        <details class="f-box" data-fogli="dati rese"><summary class="f-testa"><span class="f-nome">Categorie</span><span class="f-val" id="f-categorie-conta"></span></summary>
           <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="categorie">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="categorie">Nessuno</button></span>
           <div class="f-lista f-alta" id="f-categorie"></div></div></details>
-        <details class="f-box"><summary class="f-testa"><span class="f-nome">Gruppi clienti</span><span class="f-val" id="f-gruppi-conta"></span></summary>
+        <details class="f-box" data-fogli="dati rese"><summary class="f-testa"><span class="f-nome">Gruppi clienti</span><span class="f-val" id="f-gruppi-conta"></span></summary>
           <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="gruppi">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="gruppi">Nessuno</button></span>
           <div class="f-lista f-alta" id="f-gruppi"></div></div></details>
-        <details class="f-box"><summary class="f-testa"><span class="f-nome">Clienti</span><span class="f-val" id="f-clienti-conta"></span></summary>
+        <details class="f-box" data-fogli="dati rese"><summary class="f-testa"><span class="f-nome">Clienti</span><span class="f-val" id="f-clienti-conta"></span></summary>
           <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="clienti">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="clienti">Nessuno</button></span>
           <input type="text" id="f-clienti-cerca" placeholder="Cerca cliente o città…" aria-label="Cerca cliente">
           <div class="f-lista f-alta" id="f-clienti"></div></div></details>
@@ -649,15 +656,27 @@ td.muto{color:var(--muted);}
         <div id="a-prenotato"></div>
       </div>
      </div>
-     <!-- Foglio Situazione rese: segue solo il filtro editori -->
+     <!-- Foglio Situazione rese: rese aperte dalla dashboard Tableau "12_Dashboard Rese" (lette ogni sera dal robot),
+          lavorate dal reso dei file Messaggerie. Segue EAN, periodo, editori e clienti -->
      <div id="foglio-rese" data-foglio="rese" class="hidden">
-      <p class="nota hidden" id="a-rese-vuoto" style="padding:30px 0;">Nessun dato sulle rese per gli editori scelti.</p>
-      <!-- Situazione rese: dashboard Tableau Messaggerie "12_Dashboard Rese", letta ogni sera dal robot -->
-      <div class="card hidden" id="a-card-rese">
+      <div class="card" id="a-card-rese">
         <div class="viz-testa"><h2 id="a-titolo-rese">Situazione rese</h2></div>
         <p class="sub" id="a-sub-rese"></p>
         <div class="rese-stati" id="a-rese"></div>
-        <div class="rese-dett" id="a-rese-elenco"></div>
+      </div>
+      <div class="card">
+        <div class="viz-testa"><h2 id="a-titolo-rese-giorni">Rese giorno per giorno</h2>
+          <div class="legenda" id="a-rese-legenda"></div></div>
+        <p class="sub" id="a-sub-rese-giorni"></p>
+        <div id="a-rese-giorni"></div>
+      </div>
+      <div class="card">
+        <div class="viz-testa"><h2 id="a-titolo-rese-elenco">Rese per titolo</h2>
+          <div class="rese-per" id="a-rese-per" role="tablist">
+            <button type="button" data-per="titolo" class="attivo">Titoli</button><button type="button" data-per="cliente">Clienti</button><button type="button" data-per="resa">Rese</button>
+          </div></div>
+        <p class="sub" id="a-sub-rese-elenco"></p>
+        <div class="tbl-wrap" id="a-rese-elenco"></div>
       </div>
      </div>
     </div>
@@ -1003,7 +1022,7 @@ function mostraFoglio(f){
   document.querySelectorAll('.foglio-btn').forEach(b => { b.classList.toggle('attivo', b.dataset.foglio === f); b.setAttribute('aria-selected', b.dataset.foglio === f); });
   FOGLI.forEach(x => $('foglio-' + x).classList.toggle('hidden', x !== f));
   // Filtri a sinistra: solo quelli che valgono nel foglio (Avanzamento evasioni: EAN, account ed editori;
-  // Situazione rese: account ed editori). Il riepilogo in alto (periodo, movimento…) solo nei Dati
+  // Situazione rese: EAN, periodo, account, editori e clienti). Il riepilogo in alto (periodo, movimento…) solo nei Dati
   document.querySelectorAll('#f-pannello .f-box').forEach(b => b.classList.toggle('hidden', !(b.dataset.fogli || 'dati').split(' ').includes(f)));
   $('f-riepilogo').classList.toggle('hidden', f !== 'dati');
   // Filtri cambiati in un altro foglio: i Dati si rileggono quando si torna lì
@@ -1022,6 +1041,11 @@ async function avviaAnalisi(){
     $('a-vai-sftp').onclick = e => { e.preventDefault(); mostraVista('sftp'); };
     window.addEventListener('resize', () => { if (an.serie) disegnaGrafico(an.serie); });
     document.querySelectorAll('.foglio-btn').forEach(b => b.onclick = () => mostraFoglio(b.dataset.foglio));
+    document.querySelectorAll('#a-rese-per button').forEach(b => b.onclick = () => {
+      an.resePer = b.dataset.per;
+      document.querySelectorAll('#a-rese-per button').forEach(x => x.classList.toggle('attivo', x === b));
+      caricaReseElenco();
+    });
     // Aggiorna: dimentica i dati già letti (sellout, impegnato, rese, GfK) e rilegge tutto con i filtri applicati
     $('a-aggiorna').onclick = async () => {
       const btn = $('a-aggiorna');
@@ -1075,9 +1099,10 @@ function preparaPannello(){
     if (ean === false) return;
     an.evEan = ean;
     if (an.foglio !== 'dati') {
-      // Evasioni o rese: cambiano solo account ed editori (e l'EAN delle evasioni); si rileggono solo questi fogli,
-      // i Dati alla prossima apertura
+      // Evasioni: cambiano account ed editori (e l'EAN); rese: anche periodo e clienti. Si rileggono solo questi
+      // fogli, i Dati alla prossima apertura
       an.f = { ...an.f, account: b.account, editori: b.editori };
+      if (an.foglio === 'rese') { an.f.date = b.date; an.f.regola = b.regola; LIVELLI.forEach(l => an.f[l.k] = b[l.k]); }
       an.datiVecchi = true;
       caricaBozza(); caricaImpegnato(); caricaRese();
       return;
@@ -1494,73 +1519,152 @@ async function aggiornaDettaglio(n = ++an.richiesta){
 const codiciEditoriFiltro = () => !an.f.account && !an.f.editori ? null
   : [...new Set(an.tuttiEditori.filter(e => editoreAmmesso(an.f, e)).flatMap(e => e.codici ? e.codici.split(', ') : []))];
 
-/* Situazione rese (docs/sql/2026-12-09-rese-tableau.sql): la dashboard Tableau di Messaggerie "12_Dashboard Rese",
-   letta ogni sera dal robot (scripts/tableau.mjs, PARTE=rese) per il totale PDE e per ogni editore. Tre stati della
-   resa, ultimi 4 mesi per mese di creazione; sotto, spedite e in approvazione per tipo di cliente.
-   Segue solo il filtro editori: copie e valore si sommano sugli editori, rese e clienti no (una resa può avere titoli
-   di più editori), quindi con più editori si mostrano come somma ("fino a"). */
-const STATI_RESA = [
-  { s: 'In lavorazione in libreria', c: '#2c5585', nota: 'Dichiarate dalla libreria, non ancora spedite.' },
-  { s: 'Spedita o in magazzino MeLi', c: '#5b8fc0', nota: 'I due mesi più recenti sono in verifica: i dati non sono definitivi.' },
-  { s: 'Lavorata', c: '#9fcbe6', nota: 'Lavorate nel magazzino Messaggerie.' },
+/* Situazione rese. Rese aperte dalla dashboard Tableau di Messaggerie "12_Dashboard Rese", lette ogni sera dal robot
+   (scripts/tableau.mjs, PARTE=rese):
+   - titolo per titolo (docs/sql/2026-12-10-rese-titoli.sql, msg_rese_titoli_*): in viaggio (spedite dalla libreria,
+     senza protocollo di magazzino), in magazzino MeLi da lavorare, in approvazione; il giorno è la data del DDT
+     (le rese in approvazione non hanno DDT: sono sempre tutte). Tableau dà al massimo gli ultimi 6 mesi;
+   - in lavorazione in libreria (dichiarate, non spedite) solo come totale degli ultimi 4 mesi per editore
+     (docs/sql/2026-12-09-rese-tableau.sql): non segue EAN, periodo e clienti.
+   Lavorate = reso dei file Messaggerie (msg_analisi_*), per giorno e per EAN, su tutto il periodo scelto.
+   Segue EAN, periodo, account, editori e clienti. */
+const RESE_STATI = [
+  { k: 'libreria', s: 'In libreria', c: '#2c5585', nota: 'Dichiarate dalla libreria, non ancora spedite (ultimi 4 mesi, solo filtro editori).' },
+  { k: 'viaggio', s: 'In viaggio', c: '#3f73ad', nota: 'Spedite dalla libreria, non ancora arrivate in magazzino.' },
+  { k: 'magazzino', s: 'In magazzino da lavorare', c: '#5b8fc0', nota: 'Arrivate nel magazzino MeLi, da lavorare.' },
+  { k: 'approvazione', s: 'In approvazione', c: '#c58a2b', nota: 'In attesa di autorizzazione: tutte, senza data.' },
+  { k: 'lavorate', s: 'Lavorate nel periodo', c: '#9fcbe6', nota: 'Reso dei file Messaggerie nel periodo scelto.' },
 ];
-async function caricaRese(){
-  const codici = codiciEditoriFiltro(), chiave = JSON.stringify(codici);
-  if (an.reseChiave === chiave && an.reseDati) return disegnaRese(an.reseDati, codici);
-  an.reseChiave = chiave;
-  let dati;
-  try { dati = await rpc('msg_rese_tableau', { p_codici: codici }); }
-  catch (e) { console.warn(e); dati = null; }
-  if (an.reseChiave !== chiave) return;
-  an.reseDati = dati;
-  disegnaRese(dati, codici);
+const coloreRese = k => RESE_STATI.find(x => x.k === k).c;
+an.resePer = 'titolo';
+// Periodo delle rese aperte sulla data del DDT: dal primo giorno scelto all'ultimo; se l'ultimo è l'ultimo file
+// disponibile, fino a oggi (le librerie spediscono anche dopo l'ultimo file)
+function periodoRese(){
+  const d = dateScelte(), ultimo = an.giorni[an.giorni.length - 1];
+  return { dal: d[0] || null, al: !d.length || d[d.length - 1] >= ultimo ? null : d[d.length - 1] };
 }
-function disegnaRese(dati, codici){
-  const card = $('a-card-rese');
-  const vuoto = !dati || !dati.length;
-  $('a-rese-vuoto').textContent = !dati ? 'Situazione rese non disponibile: i dati dalla dashboard Tableau arrivano con il robot serale.'
-    : 'Nessuna resa per gli editori scelti nella dashboard Tableau.';
-  $('a-rese-vuoto').classList.toggle('hidden', !vuoto);
-  if (vuoto) { card.classList.add('hidden'); return; }
-  card.classList.remove('hidden');
-  const nomeEd = descrizioneEditori();
-  $('a-titolo-rese').textContent = 'Situazione rese' + (nomeEd ? ' · ' + nomeEd : '');
-  const d = dati[0].data, editori = Math.max(...dati.map(x => Number(x.editori) || 0)), somma = editori > 1;
-  $('a-sub-rese').textContent = `Dashboard Rese di Messaggerie (Tableau), letta il ${fmtGiorno(d)}: rese degli ultimi 4 mesi per mese di creazione,`
-    + ' copie dichiarate e valore lordo a prezzo di copertina. Segue solo il filtro editori'
-    + (somma ? `: con ${editori} editori rese e clienti sono la somma degli editori (una resa con titoli di più editori conta più volte).` : '.');
-  // Mesi: "ultimi N mesi" = dal mese N-1 prima di quello della lettura; il mese per mese è la differenza tra N e N-1
-  const meseDi = n => { const x = new Date(d + 'T12:00:00'); x.setDate(1); x.setMonth(x.getMonth() - (n - 1)); return x.toISOString().slice(0, 7); };
-  const riga = (s, n) => dati.find(x => x.vista === 'stato' && x.stato === s && Number(x.n_mesi) === n) || { rese: 0, clienti: 0, copie: 0, valore: 0 };
-  const num = (x, k) => Number(x[k]) || 0;
-  $('a-rese').innerHTML = STATI_RESA.map(({ s, c, nota }) => {
-    const tot = riga(s, 4);
-    const mesi = [4, 3, 2, 1].map(n => { const a = riga(s, n), b = n > 1 ? riga(s, n - 1) : null;
-      return { m: meseDi(n), v: num(a, 'valore') - (b ? num(b, 'valore') : 0), c: num(a, 'copie') - (b ? num(b, 'copie') : 0), r: num(a, 'rese') - (b ? num(b, 'rese') : 0) }; });
-    const max = Math.max(...mesi.map(x => x.v), 1);
-    const breve = v => v >= 1e6 ? (v / 1e6).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' mln' : v >= 1e3 ? Math.round(v / 1e3).toLocaleString('it-IT') + 'k' : fmtN(Math.round(v));
-    return `<div class="rese-stato" style="--c:${c}"><h3>${esc(s)}</h3>
-      <div class="kpi-n">${fmtEuro0(num(tot, 'valore'))}</div>
-      <div class="rese-num">${fmtN(num(tot, 'copie'))} copie · ${somma ? 'fino a ' : ''}${fmtN(num(tot, 'rese'))} rese · ${somma ? 'fino a ' : ''}${fmtN(num(tot, 'clienti'))} clienti</div>
-      <div class="rese-avviso">${esc(nota)}</div>
-      <div class="rese-mesi">${mesi.map(x => `<div class="rese-mese" title="${esc(nomeMese(x.m))}: ${fmtEuro0(x.v)}, ${fmtN(x.c)} copie, ${somma ? 'fino a ' : ''}${fmtN(x.r)} rese">
-        <span class="v">${x.v ? breve(x.v) + ' €' : ''}</span><div class="bar" style="height:${Math.max(2, Math.round(x.v / max * 80))}%"></div>
-        <span class="m">${esc(nomeMese(x.m).slice(0, 3))} ${x.m.slice(2, 4)}</span></div>`).join('')}</div></div>`;
-  }).join('');
-  // Dettagli per tipo di cliente: spedite o in magazzino MeLi e in approvazione (come le due schede della dashboard)
-  const dett = (vista, titolo) => {
-    const r = dati.filter(x => x.vista === vista && x.dettaglio !== 'Tutti').sort((a, b) => num(b, 'valore') - num(a, 'valore'));
-    const t = dati.find(x => x.vista === vista && x.dettaglio === 'Tutti');
-    if (!r.length) return '';
-    return `<div><h3 class="rese-h">${esc(titolo)}</h3><div class="tbl-wrap"><table class="classifica"><thead><tr><th>Tipo di cliente</th>
-      <th class="num">Rese</th><th class="num">Clienti</th><th class="num">Copie</th><th class="num">Valore</th></tr></thead><tbody>`
-      + r.map(x => `<tr><td>${esc(x.dettaglio)}</td><td class="num">${fmtN(num(x, 'rese'))}</td><td class="num">${fmtN(num(x, 'clienti'))}</td>
-        <td class="num">${fmtN(num(x, 'copie'))}</td><td class="num">${fmtEuro0(num(x, 'valore'))}</td></tr>`).join('')
-      + (t ? `<tr class="tot"><td><b>Totale</b></td><td class="num"><b>${fmtN(num(t, 'rese'))}</b></td><td class="num"><b>${fmtN(num(t, 'clienti'))}</b></td>
-        <td class="num"><b>${fmtN(num(t, 'copie'))}</b></td><td class="num"><b>${fmtEuro0(num(t, 'valore'))}</b></td></tr>` : '')
-      + '</tbody></table></div></div>';
-  };
-  $('a-rese-elenco').innerHTML = dett('dett_sped', 'Spedite o in magazzino MeLi, per tipo di cliente') + dett('dett_appr', 'In approvazione, per tipo di cliente');
+const filtriRese = () => { const p = periodoRese();
+  return { p_codici: codiciEditoriFiltro(), p_ean: an.evEan || null, p_clienti: filtroClienti(), p_dal: p.dal, p_al: p.al }; };
+const filtriLavorate = () => ({ p_date: dateScelte(), p_editori: filtroEditori(), p_ean: an.evEan || null, p_clienti: filtroClienti() });
+
+async function caricaRese(){
+  if (!an.f || !an.giorni) return;
+  const fr = filtriRese(), fl = filtriLavorate(), chiave = JSON.stringify([fr, fl]);
+  if (an.reseChiave === chiave && an.reseDati) return disegnaRese(an.reseDati);
+  an.reseChiave = chiave;
+  $('a-sub-rese').textContent = 'Carico…';
+  const [riep, libreria, lavGiorni] = await Promise.all([
+    rpc('msg_rese_titoli_riepilogo', fr).catch(e => { console.warn(e); return null; }),
+    rpc('msg_rese_tableau', { p_codici: fr.p_codici }).catch(e => { console.warn(e); return null; }),
+    fl.p_date.length ? rpc('msg_analisi_andamento', { ...fl, p_grana: 'giorno' }).catch(e => { console.warn(e); return null; }) : [],
+  ]);
+  if (an.reseChiave !== chiave) return;
+  an.reseDati = { riep, libreria, lavGiorni, elenco: {} };
+  disegnaRese(an.reseDati);
+}
+async function caricaReseElenco(){
+  const d = an.reseDati, per = an.resePer, chiave = an.reseChiave;
+  if (!d) return;
+  if (!d.elenco[per]) {
+    $('a-rese-elenco').innerHTML = '<p class="nota">Carico…</p>';
+    const fr = filtriRese(), fl = filtriLavorate();
+    const [aperte, lavorate] = await Promise.all([
+      rpc('msg_rese_titoli_elenco', { p_per: per, ...fr, p_limite: 300 }).catch(e => { console.warn(e); return null; }),
+      per === 'titolo' && fl.p_date.length
+        ? rpc('msg_analisi_titoli', { p_date: fl.p_date, p_editori: fl.p_editori, p_cerca: fl.p_ean, p_clienti: fl.p_clienti, p_ordine: 'lordo_r', p_limite: 300 })
+          .catch(e => { console.warn(e); return null; }) : null,
+    ]);
+    if (an.reseChiave !== chiave) return;
+    d.elenco[per] = { aperte, lavorate };
+  }
+  disegnaReseElenco(d.elenco[per], per);
+}
+
+function disegnaRese(d){
+  const num = (x, k) => Number(x?.[k]) || 0;
+  const nomeEd = descrizioneEditori(), p = periodoRese();
+  $('a-titolo-rese').textContent = 'Situazione rese' + (an.evEan ? ' · EAN ' + an.evEan : nomeEd ? ' · ' + nomeEd : '');
+  const tot = k => (d.riep || []).find(x => x.stato === k && x.totale) || null;
+  const letto = (d.riep || []).map(x => x.letto_il).filter(Boolean).sort().pop();
+  const lavC = (d.lavGiorni || []).reduce((s, x) => s + num(x, 'copie_r'), 0), lavV = (d.lavGiorni || []).reduce((s, x) => s + num(x, 'lordo_r'), 0);
+  const lib = (d.libreria || []).find(x => x.vista === 'stato' && x.stato === 'In lavorazione in libreria' && Number(x.n_mesi) === 4);
+  const quando = `${p.dal ? 'dal ' + fmtGiorno(p.dal) : ''}${p.al ? ' al ' + fmtGiorno(p.al) : ' a oggi'}`;
+  $('a-sub-rese').textContent = (d.riep === null ? 'Rese aperte titolo per titolo non disponibili: arrivano con il robot serale (dashboard Tableau Messaggerie). '
+    : `Rese aperte dalla dashboard Tableau di Messaggerie${letto ? ', lette il ' + fmtGiorno(letto) : ''}: spedite con DDT ${quando} (Tableau arriva a 6 mesi). `)
+    + 'Copie dichiarate e valore lordo a prezzo di copertina. Lavorate: reso dei file Messaggerie nei giorni scelti.';
+  const tile = (st, valore, copie, righe) => `<div class="rese-stato" style="--c:${st.c}"><h3>${esc(st.s)}</h3>
+    <div class="kpi-n">${valore === null ? '—' : fmtEuro0(valore)}</div>
+    <div class="rese-num">${valore === null ? '' : `${fmtN(copie)} copie${righe ? ' · ' + righe : ''}`}</div>
+    <div class="rese-avviso">${esc(st.nota)}</div></div>`;
+  const aperta = k => { const t = tot(k); return t ? [num(t, 'valore'), num(t, 'copie'), `${fmtN(num(t, 'rese'))} rese · ${fmtN(num(t, 'titoli'))} titoli`] : d.riep ? [0, 0, ''] : [null, 0, '']; };
+  $('a-rese').innerHTML = [
+    tile(RESE_STATI[0], lib ? num(lib, 'valore') : null, lib ? num(lib, 'copie') : 0, lib ? `${fmtN(num(lib, 'rese'))} rese` : ''),
+    ...['viaggio', 'magazzino', 'approvazione'].map(k => tile(RESE_STATI.find(x => x.k === k), ...aperta(k))),
+    tile(RESE_STATI[4], d.lavGiorni === null ? null : lavV, lavC, ''),
+  ].join('');
+  disegnaReseGiorni(d);
+  caricaReseElenco();
+}
+
+// Giorno per giorno: spedite (data DDT, in viaggio + in magazzino) accanto alle lavorate. Con periodi lunghi per
+// settimana o per mese
+function disegnaReseGiorni(d){
+  const num = (x, k) => Number(x?.[k]) || 0;
+  const per = new Map(), giorni = [];
+  (d.riep || []).filter(x => !x.totale && x.giorno && x.stato !== 'approvazione').forEach(x => giorni.push(x.giorno));
+  (d.lavGiorni || []).forEach(x => giorni.push(x.periodo));
+  if (!giorni.length) { $('a-rese-giorni').innerHTML = '<p class="nota">Nessuna resa spedita o lavorata nel periodo con questi filtri.</p>'; $('a-rese-legenda').innerHTML = ''; $('a-sub-rese-giorni').textContent = ''; return; }
+  giorni.sort();
+  const giorniTot = (new Date(giorni[giorni.length - 1]) - new Date(giorni[0])) / 864e5 + 1;
+  const grana = giorniTot <= 62 ? 'giorno' : giorniTot <= 220 ? 'settimana' : 'mese';
+  const chiave = g => grana === 'mese' ? g.slice(0, 7) : grana === 'settimana' ? piuGiorni(g, -((new Date(g + 'T12:00:00').getDay() + 6) % 7)) : g;
+  const metti = (g, k, v, c) => { const x = per.get(chiave(g)) || { viaggio: 0, magazzino: 0, lavorate: 0, cv: 0, cm: 0, cl: 0 }; x[k] += v; x['c' + k[0]] += c; per.set(chiave(g), x); };
+  (d.riep || []).filter(x => !x.totale && x.giorno && x.stato !== 'approvazione').forEach(x => metti(x.giorno, x.stato, num(x, 'valore'), num(x, 'copie')));
+  (d.lavGiorni || []).forEach(x => metti(x.periodo, 'lavorate', num(x, 'lordo_r'), num(x, 'copie_r')));
+  // tutti i periodi tra il primo e l'ultimo, anche quelli vuoti
+  const chiavi = []; for (let g = giorni[0]; g <= giorni[giorni.length - 1]; g = piuGiorni(g, 1)) { const k = chiave(g); if (chiavi[chiavi.length - 1] !== k) chiavi.push(k); }
+  const max = Math.max(1, ...chiavi.map(k => { const x = per.get(k) || {}; return Math.max((x.viaggio || 0) + (x.magazzino || 0), x.lavorate || 0); }));
+  const eti = k => grana === 'mese' ? nomeMese(k).slice(0, 3) + ' ' + k.slice(2, 4) : fmtGiorno(k).slice(0, 5);
+  const h = v => (v / max * 100).toFixed(1) + '%';
+  const passo = Math.ceil(chiavi.length / 16);
+  $('a-rese-legenda').innerHTML = `<span><i style="background:${coloreRese('viaggio')}"></i>In viaggio</span><span><i style="background:${coloreRese('magazzino')}"></i>In magazzino</span><span><i style="background:${coloreRese('lavorate')}"></i>Lavorate</span>`;
+  $('a-sub-rese-giorni').textContent = `Valore lordo per ${grana === 'giorno' ? 'giorno' : grana === 'settimana' ? 'settimana (dal lunedì)' : 'mese'}: a sinistra le rese ancora aperte per data del DDT della libreria, a destra le lavorate per data del file Messaggerie.`;
+  $('a-rese-giorni').innerHTML = `<div class="rese-giorni">${chiavi.map(k => { const x = per.get(k) || { viaggio: 0, magazzino: 0, lavorate: 0, cv: 0, cm: 0, cl: 0 };
+      const tit = `${grana === 'mese' ? nomeMese(k) : (grana === 'settimana' ? 'Settimana dal ' : '') + fmtGiorno(k)}\nIn viaggio: ${fmtEuro0(x.viaggio)} (${fmtN(x.cv)} copie)\nIn magazzino: ${fmtEuro0(x.magazzino)} (${fmtN(x.cm)} copie)\nLavorate: ${fmtEuro0(x.lavorate)} (${fmtN(x.cl)} copie)`;
+      return `<div class="rese-g" title="${esc(tit)}"><div class="pila"><i style="height:${h(x.viaggio)};background:${coloreRese('viaggio')}"></i><i style="height:${h(x.magazzino)};background:${coloreRese('magazzino')}"></i></div>`
+        + `<div class="pila"><i style="height:${h(x.lavorate)};background:${coloreRese('lavorate')}"></i></div></div>`; }).join('')}</div>
+    <div class="rese-asse">${chiavi.map((k, i) => `<span>${i % passo ? '' : esc(eti(k))}</span>`).join('')}</div>`;
+}
+
+// Elenco per titolo (con le lavorate del periodo), per cliente o per resa
+function disegnaReseElenco(e, per){
+  const num = (x, k) => Number(x?.[k]) || 0;
+  $('a-titolo-rese-elenco').textContent = { titolo: 'Rese per titolo', cliente: 'Rese per cliente', resa: 'Rese una per una' }[per];
+  if (!e.aperte && !e.lavorate) { $('a-rese-elenco').innerHTML = '<p class="nota">Elenco non disponibile.</p>'; return; }
+  const righe = new Map();
+  (e.aperte || []).forEach(x => righe.set(x.chiave, { ...x, lav_c: 0, lav_v: 0 }));
+  (e.lavorate || []).forEach(t => { const x = righe.get(t.ean) || { chiave: t.ean, nome: t.titolo, sotto: [t.ean, t.editore].filter(Boolean).join(' · '), rese: 0,
+    copie_viaggio: 0, copie_magazzino: 0, copie_approvazione: 0, valore_viaggio: 0, valore_magazzino: 0, valore_approvazione: 0 };
+    x.lav_c = num(t, 'copie_r'); x.lav_v = num(t, 'lordo_r'); righe.set(t.ean, x); });
+  const aperto = x => num(x, 'copie_viaggio') + num(x, 'copie_magazzino') + num(x, 'copie_approvazione');
+  const elenco = [...righe.values()].sort((a, b) => (aperto(b) + b.lav_c) - (aperto(a) + a.lav_c)).slice(0, 300);
+  const conLav = per === 'titolo';
+  $('a-sub-rese-elenco').textContent = (per === 'titolo' ? 'Copie per stato; i primi 300 titoli per copie aperte più lavorate. Clic su un titolo per filtrare il suo EAN.'
+    : per === 'cliente' ? 'Copie aperte per destinatario merci; le lavorate per cliente sono nel foglio Dati.' : 'Ogni resa aperta con cliente e DDT, le più grandi prima.')
+    + (an.evEan ? ` Solo l'EAN ${an.evEan}.` : '');
+  if (!elenco.length) { $('a-rese-elenco').innerHTML = '<p class="nota">Nessuna resa con questi filtri.</p>'; return; }
+  const c = (v, val) => v ? `${fmtN(v)}<br><small>${fmtEuro0(val)}</small>` : '';
+  $('a-rese-elenco').innerHTML = `<table class="classifica rese-tbl"><thead><tr><th>${{ titolo: 'Titolo', cliente: 'Cliente', resa: 'Resa' }[per]}</th>
+    ${per !== 'titolo' ? '<th class="num">Rese</th>' : ''}<th class="num">In viaggio</th><th class="num">In magazzino</th><th class="num">In approvazione</th>
+    ${conLav ? '<th class="num">Lavorate</th>' : ''}${per === 'resa' ? '<th>DDT</th>' : ''}</tr></thead><tbody>`
+    + elenco.map(x => `<tr${per === 'titolo' ? ` data-ean="${esc(x.chiave)}" style="cursor:pointer"` : ''}><td><b>${esc(x.nome || x.chiave)}</b><br><small class="nota">${esc(x.sotto || '')}</small></td>
+      ${per !== 'titolo' ? `<td class="num">${fmtN(num(x, 'rese'))}</td>` : ''}
+      <td class="num">${c(num(x, 'copie_viaggio'), num(x, 'valore_viaggio'))}</td><td class="num">${c(num(x, 'copie_magazzino'), num(x, 'valore_magazzino'))}</td>
+      <td class="num">${c(num(x, 'copie_approvazione'), num(x, 'valore_approvazione'))}</td>
+      ${conLav ? `<td class="num">${c(x.lav_c, x.lav_v)}</td>` : ''}${per === 'resa' ? `<td>${x.data_ddt ? fmtGiorno(x.data_ddt) : ''}</td>` : ''}</tr>`).join('')
+    + '</tbody></table>';
+  if (per === 'titolo') $('a-rese-elenco').querySelectorAll('tr[data-ean]').forEach(tr => tr.onclick = () => {
+    an.evEan = tr.dataset.ean; $('f-ean').value = an.evEan; caricaRese(); caricaImpegnato(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 }
 
 // Filtri dell'impegnato: codici editore (null = tutti) ed EAN (p_ean si manda solo se c'è)

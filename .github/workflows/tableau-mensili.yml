@@ -40,10 +40,11 @@ jobs:
         env:
           MSG_IMPORT_CRON_KEY: ${{ secrets.MSG_IMPORT_CRON_KEY }}
 
-  # Situazione rese dalla dashboard Tableau 12_Dashboard Rese (scripts/tableau.mjs con PARTE=rese, ~30 minuti)
+  # Situazione rese dalla dashboard Tableau 12_Dashboard Rese (scripts/tableau.mjs con PARTE=rese, ~30 minuti):
+  # rese aperte titolo per titolo (msg_rese_titoli) e totali per editore (msg_rese_tableau)
   rese:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

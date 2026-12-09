@@ -57,15 +57,15 @@ function giorniTra(dal, al) {
   return out;
 }
 
-function righeCsv(testo) {
+function righeCsv(testo, sep = ",") {
   const righe = [];
   let campo = "", riga = [], q = false;
   for (let i = 0; i < testo.length; i++) {
     const c = testo[i];
     if (q) {
       if (c === '"' && testo[i + 1] === '"') { campo += '"'; i++; } else if (c === '"') q = false; else campo += c;
-    } else if (c === '"') q = true;
-    else if (c === ",") { riga.push(campo); campo = ""; }
+    } else if (c === '"' && campo === "") q = true;
+    else if (c === sep) { riga.push(campo); campo = ""; }
     else if (c === "\n" || c === "\r") {
       if (c === "\r" && testo[i + 1] === "\n") i++;
       riga.push(campo); campo = "";
@@ -182,7 +182,10 @@ function convertiClienti(testo) {
    Dashboard Messaggerie "12_Dashboard Rese": il CSV della dashboard dà un riepilogo (rese, clienti, copie dichiarate,
    valore lordo) per lo stato scelto con il filtro "Stato Resa " (con lo spazio) e il periodo "Ultimi N mesi"; le due
    viste di dettaglio danno spedite / in approvazione per tipo di cliente. Tutto per il totale e per ogni editore
-   (filtro Editore "codice - nome", letto dalla tendina della dashboard). Circa 15 CSV per editore, ~30 minuti. */
+   (filtro Editore "codice - nome", letto dalla tendina della dashboard). Circa 15 CSV per editore, ~30 minuti.
+   Prima, dal 10/12/2026 (docs/sql/2026-12-10-rese-titoli.sql): i fogli nascosti "Titoli/Cliente" delle due viste
+   di dettaglio, scaricati come "Campi incrociati" (il .csv dell'indirizzo dà solo il primo foglio), ultimi 6 mesi,
+   tutti gli editori in un file: rese aperte titolo per titolo, in msg_rese_titoli. */
 const RESE = "/t/gruppoemmelibri/views/12_DashboardRese";
 const STATI_RESA = ["In lavorazione in libreria", "Spedita o in magazzino MeLi", "Lavorata"];
 const PARALLELI_RESE = 3;
@@ -213,14 +216,19 @@ async function csvRese(page, vista, filtri) {
   return righeCsv(r.testo);
 }
 
-// Tutte le righe di un editore (editore = "codice - nome", null = totale)
+// Codice editore come in msg_titoli: Tableau scrive "058", il database "58"
+const codEditore = (s) => String(s || "").trim().replace(/^0+(?=.)/, "");
+
+// Tutte le righe di un editore (editore = "codice - nome", null = totale).
+// Un editore senza rese in uno stato dà un CSV vuoto (nessuna testata): conta zero.
 async function righeRese(page, editore) {
-  const cod = editore ? editore.split(" - ")[0].trim() : "";
+  const cod = editore ? codEditore(editore.split(" - ")[0]) : "";
   const f = editore ? { Editore: editore } : {};
   const out = [];
   for (const stato of STATI_RESA) {
     for (const n of [1, 2, 3, 4]) {
       const [testa, ...dati] = await csvRese(page, "DashboardRese", { ...f, "Stato Resa ": stato, "Ultimi N mesi": String(n) });
+      if (!testa) { out.push({ editore_cod: cod, vista: "stato", stato, n_mesi: n, rese: 0, clienti: 0, copie: 0, valore: 0 }); continue; }
       const i = Object.fromEntries(testa.map((k, j) => [k.trim(), j]));
       if (i["Num. Rese"] === undefined) throw new Error(`Colonne della dashboard rese cambiate: ${testa.join(" | ")}`);
       const x = dati.find((r) => (r[i["Stato Resa"]] || "").trim() === stato);
@@ -231,6 +239,7 @@ async function righeRese(page, editore) {
   }
   for (const [vista, nome, stato] of [["dett_sped", "Dettaglioresespediteoinmag_MeLi", "Spedita o in magazzino MeLi"], ["dett_appr", "Dettaglioreseinapprovazione", "In approvazione"]]) {
     const [testa, ...dati] = await csvRese(page, nome, f);
+    if (!testa) continue;
     if (testa.join("|") !== "Dettaglio|Nomi misure|Valori misure") throw new Error(`Colonne del dettaglio rese cambiate: ${testa.join(" | ")}`);
     const per = new Map();
     for (const [det, misura, val] of dati) {
@@ -245,14 +254,88 @@ async function righeRese(page, editore) {
   return out;
 }
 
+/* Rese aperte titolo per titolo (docs/sql/2026-12-10-rese-titoli.sql): foglio "Titoli/Cliente" delle due viste di
+   dettaglio, che si riempie con il parametro On-Off = On. Non ha un indirizzo .csv: si scarica come farebbe una
+   persona (Scarica → Campi incrociati → foglio → CSV). Tutti gli editori PDE insieme, ultimi 6 mesi (il massimo).
+   Il file è separato da tabulazioni, spesso UTF-16; la seconda riga è il totale complessivo. */
+const TITOLI_RESE = [
+  { vista: "sped", nome: "Dettaglioresespediteoinmag_MeLi", foglio: "Titoli/Cliente" },
+  { vista: "appr", nome: "Dettaglioreseinapprovazione", foglio: "Titoli/Cliente (In approvazione)" },
+];
+const BLOCCO_RESE = 3000;
+
+function testoScaricato(buf) {
+  if (buf[0] === 0xff && buf[1] === 0xfe) return buf.subarray(2).toString("utf16le");
+  if (buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) return buf.subarray(3).toString("utf8");
+  return buf.toString("utf8");
+}
+const dataIso = (s) => { const m = String(s || "").trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
+
+async function scaricaTitoliRese(page, t) {
+  const q = new URLSearchParams({ ":embed": "y", ":toolbar": "top", "On-Off": "On", "Ultimi N mesi": "6" });
+  await page.goto(`${SITO}${RESE}/${t.nome}?${q}`, { waitUntil: "domcontentloaded", timeout: 120000 });
+  await page.locator("h3.FilterTitle").first().waitFor({ timeout: 120000 });
+  await page.waitForTimeout(5000);
+  await page.locator('[data-tb-test-id="viz-viewer-toolbar-button-download"]').click({ timeout: 60000 });
+  await page.getByRole("menuitem", { name: /Campi incrociati|Crosstab/i }).click({ timeout: 30000 });
+  const dlg = page.getByRole("dialog");
+  await dlg.getByRole("option", { name: t.foglio, exact: true }).click({ timeout: 30000 });
+  await dlg.locator('[data-tb-test-id="crosstab-options-dialog-radio-csv-RadioButton"]').check({ force: true });
+  const [dl] = await Promise.all([
+    page.waitForEvent("download", { timeout: 300000 }),
+    dlg.locator("button").filter({ hasText: /^\s*Scarica\s*$/ }).last().click(),
+  ]);
+  const chunks = [];
+  for await (const c of await dl.createReadStream()) chunks.push(c);
+  const [testa, ...dati] = righeCsv(testoScaricato(Buffer.concat(chunks)), "\t");
+  if (!testa) throw new Error(`${t.foglio}: file vuoto`);
+  const i = Object.fromEntries(testa.map((k, n) => [k.trim(), n]));
+  for (const c of ["Dest Merci (cod.)", "Ean13", "Resa Num", "Qta Dichiarata (posizione)", "Valore Resa Lordo"])
+    if (i[c] === undefined) throw new Error(`Colonne di ${t.foglio} cambiate: ${testa.join(" | ")}`);
+  const v = (r, c) => (i[c] === undefined ? "" : String(r[i[c]] ?? "").trim());
+  let totale = null;
+  const righe = [];
+  for (const r of dati) {
+    if (v(r, "Gruppo Clienti Cod") === "Totale complessivo" || v(r, "Ean13") === "Totale") { totale = importo(v(r, "Qta Dichiarata (posizione)")); continue; }
+    let cli = v(r, "Dest Merci (cod.)");
+    if (/^\d+$/.test(cli)) cli = cli.padStart(10, "0").slice(-8);
+    righe.push({ resa_num: v(r, "Resa Num"), cliente_cod: cli, cliente_des: v(r, "Dest. Merci"), gruppo_des: v(r, "Gruppo Clienti Des"),
+      committente: v(r, "Committente"), editore_cod: codEditore(v(r, "Editore Cod")), ean: v(r, "Ean13"), titolo: v(r, "Titolo"),
+      autore: v(r, "Autore"), protocollo: v(r, "Protocollo Magazzino Num"), ddt_num: v(r, "Ddt Num"), data_ddt: dataIso(v(r, "Data Ddt")),
+      copie: Math.round(importo(v(r, "Qta Dichiarata (posizione)"))), valore: importo(v(r, "Valore Resa Lordo")) });
+  }
+  const copie = righe.reduce((s, r) => s + r.copie, 0);
+  if (totale !== null && Math.abs(totale - copie) > 0) console.log(`${t.foglio}: copie ${copie} contro il totale Tableau ${totale}`);
+  return righe;
+}
+
+async function caricaTitoliRese(page, oggi) {
+  let esito = [];
+  for (const t of TITOLI_RESE) {
+    try {
+      const righe = await scaricaTitoliRese(page, t);
+      for (let s = 0; s < righe.length || s === 0; s += BLOCCO_RESE) {
+        const fine = s + BLOCCO_RESE >= righe.length;
+        await job("rese-titoli", { data: oggi, vista: t.vista, righe: righe.slice(s, s + BLOCCO_RESE), inizio: s === 0, fine });
+      }
+      esito.push(`${t.vista} ${righe.length} righe`);
+    } catch (e) {
+      esito.push(`${t.vista} ERRORE ${String(e.message || e).split("\n")[0].slice(0, 200)}`);
+    }
+  }
+  console.log("Titoli/Cliente: " + esito.join(", "));
+  return esito;
+}
+
 async function mainRese() {
   const oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ locale: "it-IT", viewport: { width: 1600, height: 1000 } });
+  const ctx = await browser.newContext({ locale: "it-IT", viewport: { width: 1600, height: 1000 }, acceptDownloads: true });
   const page = await ctx.newPage();
-  let errori = 0, ok = 0, editori = [];
+  let errori = 0, ok = 0, editori = [], titoli = [];
   try {
     await entra(page);
+    titoli = await caricaTitoliRese(page, oggi);
     editori = await editoriRese(page).catch((e) => { console.log(`Elenco editori non letto: ${String(e.message || e).slice(0, 200)}`); return []; });
     console.log(`Rese: totale e ${editori.length} editori`);
     // Prima il totale (se non riesce, inutile andare avanti)
@@ -275,10 +358,11 @@ async function mainRese() {
   } finally {
     await browser.close();
   }
-  const msg = `Rese Tableau: totale e ${ok} editori su ${editori.length}, ${errori} con errori`;
+  const erroriTitoli = titoli.filter((x) => x.includes("ERRORE")).length;
+  const msg = `Rese Tableau: totale e ${ok} editori su ${editori.length}, ${errori} con errori; titoli: ${titoli.join(", ")}`;
   console.log(msg);
-  await job("registra", { ok: errori === 0 && editori.length > 0, messaggio: msg });
-  process.exit(errori ? 1 : 0);
+  await job("registra", { ok: errori === 0 && erroriTitoli === 0 && editori.length > 0, messaggio: msg });
+  process.exit(errori || erroriTitoli ? 1 : 0);
 }
 
 async function main() {
