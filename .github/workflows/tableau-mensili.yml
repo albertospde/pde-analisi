@@ -13,6 +13,11 @@ on:
   schedule:
     - cron: "30 19 * * *"
   workflow_dispatch:
+    inputs:
+      solo_rese:
+        description: "Solo la situazione rese (niente mensili e sell-out: si può lanciare anche di giorno)"
+        type: boolean
+        default: false
 
 concurrency:
   group: tableau-mensili
@@ -20,6 +25,7 @@ concurrency:
 
 jobs:
   mensili:
+    if: ${{ !inputs.solo_rese }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -53,6 +59,7 @@ jobs:
           MSG_IMPORT_CRON_KEY: ${{ secrets.MSG_IMPORT_CRON_KEY }}
 
   sellout:
+    if: ${{ !inputs.solo_rese }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
