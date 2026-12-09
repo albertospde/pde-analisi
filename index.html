@@ -78,6 +78,10 @@ html[data-theme="light"] .dropdown{background:#fff;box-shadow:0 16px 40px rgba(2
 .home-welcome{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:360px;margin:0 auto 18px;background:#fff;border:1px solid var(--border);border-radius:16px;padding:14px 20px 16px;}
 .home-welcome .hw-txt{font-family:Montserrat,'DM Sans',sans-serif;font-size:13px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:#1f6fe5;}
 .home-welcome .pde-logo{font-size:26px;}
+/* Nella colonna dei filtri: senza bordo proprio, separato dai filtri da una riga */
+.f-lato .home-welcome{max-width:none;margin:0;border:0;border-radius:0;padding:14px 0 12px;border-bottom:1px solid var(--border);}
+.f-lato .home-welcome .hw-txt{font-size:11px;}
+.f-lato .home-welcome .pde-logo{font-size:19px;}
 /* cambio password */
 .pwd-dlg{margin:auto;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:24px;width:380px;max-width:calc(100vw - 32px);box-shadow:var(--shadow);}
 .pwd-dlg::backdrop{background:rgba(0,0,0,.45);}
@@ -433,6 +437,7 @@ td.muto{color:var(--muted);}
   #user-short{display:none;}
   main{padding:16px;}
   .home-welcome .pde-logo{font-size:21px;}
+  .f-lato .home-welcome .pde-logo{font-size:15px;}
 }
 </style>
 <script>/* Dentro il PDE Hub (iframe) il menu utente lo ha già la barra del Hub (stesso account, stesso tema) */try{if(window.self!==window.top)document.documentElement.classList.add('pde-in-hub')}catch(e){document.documentElement.classList.add('pde-in-hub')}</script>
@@ -508,14 +513,14 @@ td.muto{color:var(--muted);}
 <main>
   <!-- Schermata vuota: qui arriveranno le analisi sui dati Messaggerie -->
   <section id="view-analisi">
-    <!-- Benvenuto con il logo (PDE Analisi non ha una home: la vista Analisi è la pagina d'arrivo) -->
-    <div class="home-welcome"><span class="hw-txt">Benvenuto in</span>
-      <div class="pde-logo" role="img" aria-label="PDE Analisi — Raccogli. Analizza. Decidi."><div class="pl-text"><div class="pl-name"><b>PDE</b><span>ANALISI</span></div><div class="pl-tag"><i class="c0">RACCOGLI.</i><em>I</em><i class="c1">ANALIZZA.</i><em>I</em><i class="c2">DECIDI.</i></div></div><div class="pl-wing"></div></div>
-    </div>
     <!-- Filtri sempre aperti nella colonna di sinistra: le scelte valgono solo con "Applica" (in alto),
          "Annulla modifiche" torna ai filtri applicati. A destra i tre fogli. -->
     <div class="analisi-layout">
     <aside class="f-lato" id="f-pannello" aria-label="Filtri">
+      <!-- Benvenuto con il logo in cima alla colonna dei filtri (PDE Analisi non ha una home) -->
+      <div class="home-welcome"><span class="hw-txt">Benvenuto in</span>
+        <div class="pde-logo" role="img" aria-label="PDE Analisi — Raccogli. Analizza. Decidi."><div class="pl-text"><div class="pl-name"><b>PDE</b><span>ANALISI</span></div><div class="pl-tag"><i class="c0">RACCOGLI.</i><em>I</em><i class="c1">ANALIZZA.</i><em>I</em><i class="c2">DECIDI.</i></div></div><div class="pl-wing"></div></div>
+      </div>
       <div class="f-lato-testa">
         <div class="f-lato-riga"><h2>Filtri</h2><button type="button" class="btn btn-primary" id="f-applica">Applica</button></div>
         <div class="f-lato-riga"><button type="button" class="btn btn-sec btn-sm" id="f-annulla">Annulla modifiche</button>
