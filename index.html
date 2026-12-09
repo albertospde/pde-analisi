@@ -574,6 +574,7 @@ td.muto{color:var(--muted);}
       </div>
       <div class="filtri-barra">
         <div id="f-riepilogo" class="f-riepilogo"></div>
+        <button type="button" class="btn btn-sec btn-sm" id="a-aggiorna" title="Rilegge dal database tutti i dati della pagina (anche sellout, impegnato e rese)">⟳ Aggiorna</button>
       </div>
     </div>
     <div id="a-vuoto" class="empty hidden"><div class="big">📊</div><p>Nessun dato importato. Importa i file PPSVMAGG da <a href="#sftp" id="a-vai-sftp">SFTP Messaggerie</a>.</p></div>
@@ -993,6 +994,15 @@ async function avviaAnalisi(){
     $('a-vai-sftp').onclick = e => { e.preventDefault(); mostraVista('sftp'); };
     window.addEventListener('resize', () => { if (an.serie) disegnaGrafico(an.serie); });
     document.querySelectorAll('.foglio-btn').forEach(b => b.onclick = () => mostraFoglio(b.dataset.foglio));
+    // Aggiorna: dimentica i dati già letti (sellout, impegnato, rese, GfK) e rilegge tutto con i filtri applicati
+    $('a-aggiorna').onclick = async () => {
+      const btn = $('a-aggiorna');
+      btn.disabled = true; btn.innerHTML = '<span class="gira">⟳</span> Aggiorno…';
+      Object.assign(an, { soCopertura: null, soCop: null, impChiave: null, impRighe: null, impStati: null,
+        reseChiave: null, reseDati: null, gfkPromessa: null, gfk: null });
+      try { await avviaAnalisi(); } catch (e) { console.warn(e); }
+      btn.disabled = false; btn.textContent = '⟳ Aggiorna';
+    };
     let ultimo = null; try { ultimo = localStorage.getItem('pde-analisi-foglio'); } catch (e) {}
     mostraFoglio(FOGLI.includes(ultimo) ? ultimo : 'dati');
   }
