@@ -336,6 +336,15 @@ async function mainRese() {
   try {
     await entra(page);
     titoli = await caricaTitoliRese(page, oggi);
+    // A mezzogiorno (SOLO_TITOLI=1) solo le rese titolo per titolo: pochi secondi, per vedere quanto è stato lavorato
+    if (process.env.SOLO_TITOLI) {
+      const ko = titoli.filter((x) => x.includes("ERRORE")).length;
+      const msg = `Rese Tableau (solo titoli): ${titoli.join(", ")}`;
+      console.log(msg);
+      await job("registra", { ok: ko === 0, messaggio: msg });
+      process.exitCode = ko ? 1 : 0;
+      return;
+    }
     editori = await editoriRese(page).catch((e) => { console.log(`Elenco editori non letto: ${String(e.message || e).slice(0, 200)}`); return []; });
     console.log(`Rese: totale e ${editori.length} editori`);
     // Prima il totale (se non riesce, inutile andare avanti)

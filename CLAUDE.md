@@ -19,6 +19,13 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   `impegnato-mattino`. La pagina legge `msg_impegnato_riepilogo(p_codici)` e `msg_impegnato_stati(p_codici)` (avanzamento per STATUS_CONSEGNA, spediti esclusi), `msg_prenotato_stati` e `msg_prenotato_titoli_elenco`
   (prenotato titolo per titolo per stato vendita - risposta editore, tabella `msg_prenotato_titoli`, 7 giorni): dato fisso per la giornata. Segue EAN, editori e clienti (canale, categoria, gruppo, cliente: `p_clienti`,
   dal 10/12/2026): con EAN o clienti le funzioni leggono il dettaglio per cliente `msg_impegnato_righe` (2 giorni).
+- Avanzamento giornata (dal 10/12/2026, `docs/sql/2026-12-10-fornito-oggi.sql`): `impegnato-sync` con `{foto: true}`
+  fotografa ogni 15 minuti (job pg_cron `portafoglio-foto`, 5-20 UTC) i totali del portafoglio ordini in
+  `msg_portafoglio_foto`. Il portale non dà la data di evasione: fornito di oggi = ultima foto − prima foto del giorno
+  (righe con `QTA_EVASO` > 0; `VAL_FR_LORDO_DEF_TOT` è il fornito lordo a prezzo di copertina, non il fatturato).
+  Solo totale PDE. Reso: ultimo giorno lavorato dai movimenti e rese in magazzino da `msg_rese_titoli_storico`
+  (le letture Tableau, anche a mezzogiorno: workflow con `SOLO_TITOLI`). Netto stimato = fornito oggi − reso
+  dell'ultimo giorno lavorato.
 - Situazione rese (dal 9/12/2026): dashboard Tableau Messaggerie `12_Dashboard Rese`, letta ogni sera da
   `scripts/tableau.mjs` con `PARTE=rese` (job `rese` del workflow Tableau e mensili): totale e ogni editore (filtro
   Editore "codice - nome"), 3 stati × ultimi 1-4 mesi più i dettagli per tipo di cliente, in `msg_rese_tableau`.

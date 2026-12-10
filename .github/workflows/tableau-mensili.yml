@@ -12,10 +12,16 @@ name: Tableau e mensili
 on:
   schedule:
     - cron: "30 19 * * *"
+    # A mezzogiorno (11 UTC, dal lunedì al sabato) solo le rese titolo per titolo (SOLO_TITOLI), pochi secondi
+    - cron: "0 11 * * 1-6"
   workflow_dispatch:
     inputs:
       solo_rese:
         description: "Solo la situazione rese (niente mensili e sell-out: si può lanciare anche di giorno)"
+        type: boolean
+        default: false
+      solo_titoli:
+        description: "Solo le rese titolo per titolo (pochi secondi)"
         type: boolean
         default: false
 
@@ -25,7 +31,7 @@ concurrency:
 
 jobs:
   mensili:
-    if: ${{ !inputs.solo_rese }}
+    if: ${{ !inputs.solo_rese && !inputs.solo_titoli && github.event.schedule != '0 11 * * 1-6' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -57,10 +63,11 @@ jobs:
           node scripts/tableau.mjs
         env:
           PARTE: rese
+          SOLO_TITOLI: ${{ (inputs.solo_titoli || github.event.schedule == '0 11 * * 1-6') && '1' || '' }}
           MSG_IMPORT_CRON_KEY: ${{ secrets.MSG_IMPORT_CRON_KEY }}
 
   sellout:
-    if: ${{ !inputs.solo_rese }}
+    if: ${{ !inputs.solo_rese && !inputs.solo_titoli && github.event.schedule != '0 11 * * 1-6' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:

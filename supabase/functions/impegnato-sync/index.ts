@@ -6,6 +6,8 @@
 // per distinguere i titoli non ancora usciti (0-0) da quelli in vendita senza giacenza (da far rifornire all'editore).
 // v8: ogni riga si salva anche sommata per fase, tipo, editore, stato, EAN e cliente in msg_impegnato_righe
 // (filtro per EAN e spacchettato per canale, gruppo e cliente nel foglio Avanzamento evasioni). Si tengono 2 giorni.
+// v9: { foto: true } fotografa i totali del portafoglio (evaso, fornito lordo, ordini di oggi) in msg_portafoglio_foto,
+// ogni 15 minuti di giorno (job portafoglio-foto): fornito della giornata nel foglio "Avanzamento giornata".
 // Lavora a pezzi: ogni chiamata riprende da msg_impegnato_stato finché il giro del giorno è fatto.
 // Chiamata solo da pg_cron con header x-cron-key = app_secrets.impegnato_cron.
 // Login SAML e CookieJar ripresi da rpn-inevasi / rpn-sync (con il login a due passi).
@@ -139,6 +141,32 @@ Deno.serve(async (req) => {
 
     const { data: cred } = await sb.from("meli_shared_credentials").select("username,password").limit(1).maybeSingle();
     if (!cred?.username) return json({ error: "utenza condivisa mancante" }, 500);
+
+    // Foto dei totali del portafoglio (job pg_cron portafoglio-foto, ogni 15 minuti di giorno; docs/sql/2026-12-10-fornito-oggi.sql):
+    // evaso e fornito lordo delle righe con copie evase, ordini arrivati oggi. Finestra ordini fissa per tutta la giornata
+    // (i 100 giorni prima di oggi), così la differenza tra due foto dello stesso giorno è il fornito nel frattempo.
+    if (body.foto) {
+      // Errori della foto: solo nella risposta, senza toccare lo stato del giro dell'impegnato
+      try {
+        const giorno = oggiRoma();
+        const da = new Date(new Date(giorno + "T12:00:00Z").getTime() - 100 * 86400000).toISOString().slice(0, 10);
+        const fin = { DATA_E_ORA: { filterType: "date", type: "inRange", dateFrom: da + " 00:00:00", dateTo: giorno + " 23:59:59" } };
+        const postFoto = await poster(cred.username, cred.password);
+        const tot = (filterModel: Record<string, unknown>) =>
+          postFoto("/api/riepilogo-totali", { filterModel, periodPreset: "all", pubPreset: "all", searchMode: false })
+            .then((r: { totals?: Record<string, unknown> }) => r.totals || {});
+        const [tutti, evaso, entrati] = await Promise.all([
+          tot(fin),
+          tot({ ...fin, QTA_EVASO: { filterType: "number", type: "greaterThan", filter: 0 } }),
+          tot({ DATA_E_ORA: { filterType: "date", type: "inRange", dateFrom: giorno + " 00:00:00", dateTo: giorno + " 23:59:59" } }),
+        ]);
+        const { error } = await sb.rpc("msg_portafoglio_foto_salva", { p_data: giorno, p_dal: da, p_tutti: tutti, p_evaso: evaso, p_oggi: entrati });
+        if (error) throw new Error("msg_portafoglio_foto_salva: " + error.message);
+        return json({ ok: true, foto: { evaso: evaso.EVASO_TOT, valore: evaso.VAL_FR_LORDO_DEF_TOT, ordini_oggi: entrati.ORDINI } });
+      } catch (e) {
+        return json({ error: "foto: " + (e as Error).message }, 502);
+      }
+    }
 
     if (body.probe) {
       const post = await poster(cred.username, cred.password);
