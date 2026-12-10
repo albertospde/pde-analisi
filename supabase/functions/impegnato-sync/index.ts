@@ -8,6 +8,8 @@
 // (filtro per EAN e spacchettato per canale, gruppo e cliente nel foglio Avanzamento evasioni). Si tengono 2 giorni.
 // v9: { foto: true } fotografa i totali del portafoglio (evaso, fornito lordo, ordini di oggi) in msg_portafoglio_foto,
 // ogni 15 minuti di giorno (job portafoglio-foto): fornito della giornata nel foglio "Avanzamento giornata".
+// v10: finestra della foto a un anno; { coda: true } (job evasioni-coda) segue riga per riga le righe pronte a partire e
+// segna quelle spedite (msg_evasioni_coda): evaso di oggi per editore, canale e cliente.
 // Lavora a pezzi: ogni chiamata riprende da msg_impegnato_stato finché il giro del giorno è fatto.
 // Chiamata solo da pg_cron con header x-cron-key = app_secrets.impegnato_cron.
 // Login SAML e CookieJar ripresi da rpn-inevasi / rpn-sync (con il login a due passi).
@@ -123,6 +125,90 @@ const FASI: Record<string, { campo: string; next: string }> = {
 type Tit = Record<string, { ti: string; au: string; ec: string; ed: string; svc: string; svd: string; rec: string; red: string; dp: string | null; c: number; v: number; r: number; cl: string[]; po: string | null }>;
 type Agg = Record<string, { td: string; ec: string; ed: string; sc: string; ci: number; vi: number; cp: number; vp: number; ri: number; rp: number }>;
 
+// Coda delle righe pronte a partire (docs/sql/2026-12-10-evasioni-coda.sql): un giro all'ora, a pezzi (job evasioni-coda
+// ogni 3 minuti). Prima si rileggono le righe in coda stato per stato (il portale ignora i filtri "set": uno stato per volta),
+// poi le righe che non erano più in coda si cercano per numero d'ordine (nOrdini) per sapere se sono state spedite.
+const CODA_FASI: Record<string, unknown>[] = [
+  { STATUS_CONSEGNA: { filterType: "text", type: "equals", filter: "1-Inserito" } },
+  { STATUS_CONSEGNA: { filterType: "text", type: "equals", filter: "2-Pianificato" } },
+  { STATUS_CONSEGNA: { filterType: "text", type: "equals", filter: "3-Completo" } },
+  { STATUS_CONSEGNA: { filterType: "text", type: "equals", filter: "4-Pallettizzato" } },
+  { STATUS_CONSEGNA: { filterType: "text", type: "equals", filter: "0-In trasmissione" }, QTA_IMPEGNATO_CALC: { filterType: "number", type: "greaterThan", filter: 0 } },
+];
+// deno-lint-ignore no-explicit-any
+async function giroCoda(sb: any, cred: { username: string; password: string }, t0: number) {
+  const ora = Number(new Date().toLocaleString("en-GB", { timeZone: "Europe/Rome", hour: "2-digit", hour12: false }));
+  let { data: g } = await sb.from("msg_evasioni_giro").select("*").order("id", { ascending: false }).limit(1).maybeSingle();
+  // Giro rimasto a metà da più di 2 ore: si chiude e se ne fa uno nuovo
+  if (g && !g.fine && Date.now() - new Date(g.inizio).getTime() > 2 * 3600000) {
+    await sb.from("msg_evasioni_giro").update({ fine: new Date().toISOString(), errore: g.errore || "interrotto" }).eq("id", g.id);
+    g = { ...g, fine: new Date().toISOString() };
+  }
+  if (!g || g.fine) {
+    if (g && Date.now() - new Date(g.inizio).getTime() < 55 * 60000) return { ok: true, attesa: true };
+    if (ora < 6 || ora > 21) return { ok: true, fuori_orario: true };
+    const { data: nuovo, error } = await sb.from("msg_evasioni_giro").insert({}).select().single();
+    if (error) throw new Error("msg_evasioni_giro: " + error.message);
+    g = nuovo;
+  }
+  const post = await poster(cred.username, cred.password);
+  const giorno = oggiRoma();
+  const da = new Date(new Date(giorno + "T12:00:00Z").getTime() - 365 * 86400000).toISOString().slice(0, 10);
+  const win = { DATA_E_ORA: { filterType: "date", type: "inRange", dateFrom: da + " 00:00:00", dateTo: giorno + " 23:59:59" } };
+  const sort = [{ colId: "CHIAVE_ORDINE_VENDITA", sort: "asc" }];
+  let fase: number = g.fase, row: number = g.next_row, letti: number = g.letti, usciti: number = g.usciti, fine: string | null = null;
+  while (fase < CODA_FASI.length && Date.now() - t0 < BUDGET_MS) {
+    const d = await post("/api/dettaglio", {
+      nOrdini: [], allSelected: true, excludedNOrdini: [], filterModel: { ...win, ...CODA_FASI[fase] },
+      searchMode: false, periodPreset: "all", pubPreset: "all", startRow: row, endRow: row + RIGHE_PER_PAGINA, sortModel: sort,
+    });
+    const righe: Record<string, unknown>[] = d.rows || [];
+    const viste = righe.filter((r) => r.CHIAVE_ORDINE_VENDITA && r.N_ORDINE).map((r) => {
+      const td = String(r.TIPO_DOCUMENTO_LABEL || "");
+      return {
+        chiave: r.CHIAVE_ORDINE_VENDITA, n_ordine: String(r.N_ORDINE), stato: String(r.STATUS_CONSEGNA || ""),
+        tipo: /novit/i.test(td) ? "Novità" : "Rifornimento", editore_cod: String(r.EDITORE_COD || ""), editore_des: String(r.EDITORE_DES || "").trim(),
+        cliente: String(r.DEST_MERCI_COD || "").trim(), ean: String(r.EAN13 || ""),
+        copie: Number(r.QTA_IMPEGNATO_CALC) || Number(r.COPIE) || 0, prezzo: Number(r.PREZZO_ATTUALE) || 0,
+      };
+    });
+    if (viste.length) {
+      const { error } = await sb.rpc("msg_evasioni_coda_viste", { p_giro: g.id, p_righe: viste });
+      if (error) throw new Error("msg_evasioni_coda_viste: " + error.message);
+    }
+    letti += viste.length;
+    row += righe.length;
+    const lastRow = typeof d.lastRow === "number" && d.lastRow >= 0 ? d.lastRow : null;
+    if (righe.length < RIGHE_PER_PAGINA || (lastRow !== null && row >= lastRow)) { fase++; row = 0; }
+  }
+  // Verifica: righe ancora aperte che in questo giro non erano in coda, cercate per numero d'ordine (50 ordini per volta)
+  while (fase >= CODA_FASI.length && Date.now() - t0 < BUDGET_MS) {
+    const { data: manc, error: em } = await sb.from("msg_evasioni_coda").select("chiave,n_ordine").is("uscita", null).lt("giro", g.id).limit(1000);
+    if (em) throw new Error("msg_evasioni_coda: " + em.message);
+    if (!manc?.length) { fine = new Date().toISOString(); break; }
+    const ordini = [...new Set(manc.map((m: { n_ordine: string }) => m.n_ordine))].slice(0, 50) as string[];
+    const chiavi = manc.filter((m: { n_ordine: string }) => ordini.includes(m.n_ordine)).map((m: { chiave: number }) => m.chiave);
+    const cerco = new Set(chiavi.map(String));
+    const trovate: { chiave: unknown; stato: string; evaso: number }[] = [];
+    for (let s = 0; s < 50000; s += RIGHE_PER_PAGINA) {
+      const d = await post("/api/dettaglio", {
+        nOrdini: ordini, allSelected: false, excludedNOrdini: [], filterModel: win,
+        searchMode: false, periodPreset: "all", pubPreset: "all", startRow: s, endRow: s + RIGHE_PER_PAGINA, sortModel: sort,
+      });
+      const righe: Record<string, unknown>[] = d.rows || [];
+      for (const r of righe) {
+        if (cerco.has(String(r.CHIAVE_ORDINE_VENDITA))) trovate.push({ chiave: r.CHIAVE_ORDINE_VENDITA, stato: String(r.STATUS_CONSEGNA || ""), evaso: Number(r.QTA_EVASO) || 0 });
+      }
+      if (righe.length < RIGHE_PER_PAGINA) break;
+    }
+    const { error } = await sb.rpc("msg_evasioni_coda_esiti", { p_giro: g.id, p_righe: trovate, p_chiavi: chiavi });
+    if (error) throw new Error("msg_evasioni_coda_esiti: " + error.message);
+    usciti += trovate.filter((t) => !/^[0-4]-/.test(t.stato)).length;
+  }
+  await sb.from("msg_evasioni_giro").update({ fase, next_row: row, letti, usciti, fine, errore: null }).eq("id", g.id);
+  return { ok: true, giro: g.id, fase, letti, usciti, finito: !!fine };
+}
+
 Deno.serve(async (req) => {
   const t0 = Date.now();
   try {
@@ -144,12 +230,13 @@ Deno.serve(async (req) => {
 
     // Foto dei totali del portafoglio (job pg_cron portafoglio-foto, ogni 15 minuti di giorno; docs/sql/2026-12-10-fornito-oggi.sql):
     // evaso e fornito lordo delle righe con copie evase, ordini arrivati oggi. Finestra ordini fissa per tutta la giornata
-    // (i 100 giorni prima di oggi), così la differenza tra due foto dello stesso giorno è il fornito nel frattempo.
+    // (l'anno prima di oggi), così la differenza tra due foto dello stesso giorno è il fornito nel frattempo.
     if (body.foto) {
       // Errori della foto: solo nella risposta, senza toccare lo stato del giro dell'impegnato
       try {
         const giorno = oggiRoma();
-        const da = new Date(new Date(giorno + "T12:00:00Z").getTime() - 100 * 86400000).toISOString().slice(0, 10);
+        // Un anno di ordini (dal 10/12/2026, prima 100 giorni): anche un ordine vecchio evaso oggi entra nel conto
+        const da = new Date(new Date(giorno + "T12:00:00Z").getTime() - 365 * 86400000).toISOString().slice(0, 10);
         const fin = { DATA_E_ORA: { filterType: "date", type: "inRange", dateFrom: da + " 00:00:00", dateTo: giorno + " 23:59:59" } };
         const postFoto = await poster(cred.username, cred.password);
         const tot = (filterModel: Record<string, unknown>) =>
@@ -165,6 +252,19 @@ Deno.serve(async (req) => {
         return json({ ok: true, foto: { evaso: evaso.EVASO_TOT, valore: evaso.VAL_FR_LORDO_DEF_TOT, ordini_oggi: entrati.ORDINI } });
       } catch (e) {
         return json({ error: "foto: " + (e as Error).message }, 502);
+      }
+    }
+
+    if (body.coda) {
+      try {
+        return json(await giroCoda(sb, cred, t0));
+      } catch (e) {
+        const msg = (e as Error).message;
+        try {
+          const { data: g } = await sb.from("msg_evasioni_giro").select("id").is("fine", null).order("id", { ascending: false }).limit(1).maybeSingle();
+          if (g) await sb.from("msg_evasioni_giro").update({ errore: msg.slice(0, 1000) }).eq("id", g.id);
+        } catch (_e) { /* niente */ }
+        return json({ error: "coda: " + msg }, 502);
       }
     }
 

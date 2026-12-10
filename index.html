@@ -552,7 +552,7 @@ td.muto{color:var(--muted);}
       <div class="f-griglia">
         <!-- Ogni filtro è una tendina: chiusa mostra cosa è scelto, aperta le scelte.
              data-fogli = in quali fogli si vede (senza: solo in Dati) -->
-        <p class="f-box nota" data-fogli="giornata" style="padding:10px 12px;margin:0;">Avanzamento giornata è il totale PDE: i filtri qui non valgono.</p>
+        <p class="f-box nota" data-fogli="giornata" style="padding:10px 12px;margin:0;">Avanzamento giornata: il fornito di oggi in alto è il totale PDE; account, editori e clienti filtrano il dettaglio delle righe evase.</p>
         <details class="f-box" data-fogli="evasioni rese" id="f-box-ean" open><summary class="f-testa"><span class="f-nome">EAN</span><span class="f-val" id="f-ean-val"></span></summary>
           <div class="f-corpo"><input type="text" id="f-ean" inputmode="numeric" maxlength="13" placeholder="EAN del titolo (13 cifre)" aria-label="EAN del titolo">
           <p class="nota" style="margin:6px 0 0;">Vuoto = tutti i titoli.</p></div></details>
@@ -572,24 +572,24 @@ td.muto{color:var(--muted);}
           <div class="f-corpo"><div class="f-scelte f-colonna" id="f-tipi"></div></div></details>
         <details class="f-box"><summary class="f-testa"><span class="f-nome">Raggruppa per</span><span class="f-val" id="f-grana-val"></span></summary>
           <div class="f-corpo"><div class="f-scelte" id="f-grana"></div></div></details>
-        <details class="f-box" data-fogli="dati evasioni rese"><summary class="f-testa"><span class="f-nome">Account editore</span><span class="f-val" id="f-account-conta"></span></summary>
+        <details class="f-box" data-fogli="dati evasioni rese giornata"><summary class="f-testa"><span class="f-nome">Account editore</span><span class="f-val" id="f-account-conta"></span></summary>
           <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="account">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="account">Nessuno</button></span>
           <div class="f-lista f-alta" id="f-account"></div></div></details>
-        <details class="f-box" data-fogli="dati evasioni rese"><summary class="f-testa"><span class="f-nome">Editori</span><span class="f-val" id="f-editori-conta"></span></summary>
+        <details class="f-box" data-fogli="dati evasioni rese giornata"><summary class="f-testa"><span class="f-nome">Editori</span><span class="f-val" id="f-editori-conta"></span></summary>
           <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="editori">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="editori">Nessuno</button></span>
           <input type="text" id="f-editori-cerca" placeholder="Cerca editore…" aria-label="Cerca editore">
           <div class="f-lista f-alta f-colonne" id="f-editori"></div></div></details>
         <!-- Clienti: canale (ONLINE, CATENE, INDIE, GROSSISTI, ALTRO) → categoria → gruppo cliente → cliente -->
-        <details class="f-box" data-fogli="dati evasioni rese"><summary class="f-testa"><span class="f-nome">Canali</span><span class="f-val" id="f-canali-conta"></span></summary>
+        <details class="f-box" data-fogli="dati evasioni rese giornata"><summary class="f-testa"><span class="f-nome">Canali</span><span class="f-val" id="f-canali-conta"></span></summary>
           <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="canali">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="canali">Nessuno</button></span>
           <div class="f-lista f-alta" id="f-canali"></div></div></details>
-        <details class="f-box" data-fogli="dati evasioni rese"><summary class="f-testa"><span class="f-nome">Categorie</span><span class="f-val" id="f-categorie-conta"></span></summary>
+        <details class="f-box" data-fogli="dati evasioni rese giornata"><summary class="f-testa"><span class="f-nome">Categorie</span><span class="f-val" id="f-categorie-conta"></span></summary>
           <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="categorie">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="categorie">Nessuno</button></span>
           <div class="f-lista f-alta" id="f-categorie"></div></div></details>
-        <details class="f-box" data-fogli="dati evasioni rese"><summary class="f-testa"><span class="f-nome">Gruppi clienti</span><span class="f-val" id="f-gruppi-conta"></span></summary>
+        <details class="f-box" data-fogli="dati evasioni rese giornata"><summary class="f-testa"><span class="f-nome">Gruppi clienti</span><span class="f-val" id="f-gruppi-conta"></span></summary>
           <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="gruppi">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="gruppi">Nessuno</button></span>
           <div class="f-lista f-alta" id="f-gruppi"></div></div></details>
-        <details class="f-box" data-fogli="dati evasioni rese"><summary class="f-testa"><span class="f-nome">Clienti</span><span class="f-val" id="f-clienti-conta"></span></summary>
+        <details class="f-box" data-fogli="dati evasioni rese giornata"><summary class="f-testa"><span class="f-nome">Clienti</span><span class="f-val" id="f-clienti-conta"></span></summary>
           <div class="f-corpo"><span class="f-az"><button type="button" class="btn btn-sec btn-sm" data-tutti="clienti">Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno="clienti">Nessuno</button></span>
           <input type="text" id="f-clienti-cerca" placeholder="Cerca cliente o città…" aria-label="Cerca cliente">
           <div class="f-lista f-alta" id="f-clienti"></div></div></details>
@@ -693,6 +693,11 @@ td.muto{color:var(--muted);}
         <div class="kpi-riga" id="g-kpi"></div>
         <div class="viz-testa" style="margin-top:6px"><h3 class="rese-h" style="margin:0">Ora per ora</h3><div class="legenda" id="g-legenda"></div></div>
         <div id="g-grafico"></div>
+      </div>
+      <div class="card">
+        <div class="viz-testa"><h2>Chi c'è dentro: righe evase oggi</h2><span class="agg-ora hidden" id="g-ev-agg"></span></div>
+        <p class="sub" id="g-ev-sub"></p>
+        <div id="g-ev"></div>
       </div>
       <div class="card">
         <div class="viz-testa"><h2>Reso e netto stimato</h2></div>
@@ -1122,6 +1127,7 @@ function preparaPannello(){
       if (an.foglio === 'rese') { an.f.date = b.date; an.f.regola = b.regola; }
       an.datiVecchi = true;
       caricaBozza(); caricaImpegnato(); caricaRese();
+      if (an.foglio === 'giornata') caricaEvasioniGiorno();
       return;
     }
     an.f = b; an.ean = null; an.selGrafico = new Set();
@@ -1750,10 +1756,62 @@ async function caricaGiornata(){
     rpc('msg_rese_titoli_storico', { p_giorni: 3 }).catch(e => { console.warn(e); return null; }),
   ]);
   disegnaGiornata({ oggi, prima, ultimo, foto, reso: reso && reso[0], storico });
+  caricaEvasioniGiorno();
+}
+/* Righe evase oggi una per una (docs/sql/2026-12-10-evasioni-coda.sql): impegnato-sync segue ogni ora le righe pronte
+   a partire e segna quelle spedite. Segue account, editori e clienti del pannello. */
+const LIV_EV = [['editore', 'Editore'], ['canale', 'Canale'], ['gruppo', 'Gruppo cliente'], ['cliente', 'Cliente'], ['ora', 'Ora']];
+async function caricaEvasioniGiorno(){
+  const fi = filtriImp(), liv = an.evLiv || (an.evLiv = 'editore');
+  const args = { p_data: isoOggi(), p_livello: liv, p_codici: fi.p_codici, ...(fi.p_clienti ? { p_clienti: fi.p_clienti } : {}) };
+  const chiave = JSON.stringify(args);
+  an.evGiornoChiave = chiave;
+  const [righe, stato] = await Promise.all([
+    rpc('msg_evasioni_giorno', args).catch(e => { console.warn(e); return null; }),
+    rpc('msg_evasioni_stato', {}).catch(e => { console.warn(e); return null; }),
+  ]);
+  if (an.evGiornoChiave !== chiave) return;
+  disegnaEvasioniGiorno(righe, stato && stato[0], liv, !!(fi.p_codici || fi.p_clienti));
+}
+function disegnaEvasioniGiorno(righe, st, liv, filtrato){
+  const box = $('g-ev'), agg = $('g-ev-agg');
+  const fin = st && st.ultimo_finito;
+  if (fin) {
+    agg.textContent = 'Ultimo giro alle ' + oraDi(fin); agg.classList.remove('hidden');
+    agg.classList.toggle('vecchio', Date.now() - new Date(fin) > 90 * 60000);
+  } else agg.classList.add('hidden');
+  const fo = an.giornataFornito;
+  $('g-ev-sub').textContent = 'Ogni ora il robot rilegge le righe pronte a partire (inserite, pianificate, complete, pallettizzate) e cerca '
+    + 'per numero d\'ordine quelle che non ci sono più: le spedite entrano qui con le copie evase × prezzo di copertina, '
+    + 'qualunque sia la data dell\'ordine. ' + (filtrato ? 'Con i filtri del pannello.' : 'Senza filtri la somma va confrontata con il fornito di oggi in alto'
+    + (fo ? ` (${fmtEuro0(fo.v)})` : '') + ': la differenza sono le righe uscite dopo l\'ultimo giro o spedite senza passare dalla coda.');
+  const b = (v, t) => `<button type="button" class="btn btn-sec btn-sm${liv === v ? ' attivo' : ''}" data-ev-liv="${v}" aria-pressed="${liv === v}">${esc(t)}</button>`;
+  let h = `<div class="f-scelte" style="margin-bottom:10px">${LIV_EV.map(([v, t]) => b(v, t)).join('')}</div>`;
+  if (righe === null) h += '<p class="nota">Dettaglio non disponibile: manca la coda delle righe evase.</p>';
+  else if (!righe.length) h += `<p class="nota">${st ? 'Nessuna riga evasa trovata finora oggi' + (filtrato ? ' con questi filtri' : '') + '.' : 'Il primo giro della coda non è ancora finito: le righe evase si vedono dal secondo giro, un\'ora dopo.'}</p>`;
+  else {
+    const tot = k => righe.reduce((s, x) => s + Number(x[k] || 0), 0), totV = tot('valore');
+    const nomeLiv = LIV_EV.find(x => x[0] === liv)[1];
+    const ord = liv === 'ora' ? righe : [...righe].sort((x, y) => Number(y.valore) - Number(x.valore));
+    h += `<div class="tbl-wrap" style="max-height:520px;"><table class="classifica"><thead><tr><th></th><th>${esc(nomeLiv)}</th>
+      ${liv === 'cliente' ? '' : '<th class="num">Clienti</th>'}<th class="num">Righe</th><th class="num">Copie evase</th><th class="num">Valore</th><th class="num">Quota</th></tr></thead><tbody>`
+      + ord.map((x, i) => { const q = totV ? Number(x.valore) / totV * 100 : 0;
+        const nome = liv === 'ora' ? `${x.chiave}:00 - ${String(Number(x.chiave) + 1).padStart(2, '0')}:00` : (x.nome || '—');
+        return `<tr><td class="rk">${i + 1}</td><td><div class="nm">${esc(nome)}</div>${x.dettaglio ? `<div class="kpi-s">${esc(x.dettaglio)}</div>` : ''}${liv === 'cliente' || liv === 'editore' ? `<div class="kpi-s">cod. ${esc(x.chiave)}</div>` : ''}</td>
+          ${liv === 'cliente' ? '' : `<td class="num">${fmtN(Number(x.clienti))}</td>`}<td class="num">${fmtN(Number(x.righe))}</td>
+          <td class="num">${fmtN(Number(x.copie))}</td><td class="num">${fmtEuro0(x.valore)}</td>
+          <td class="num"><div class="imp-barra"><i style="width:${q.toFixed(1)}%"></i></div>${q.toLocaleString('it-IT', { maximumFractionDigits: 1 })}%</td></tr>`; }).join('')
+      + `</tbody><tfoot><tr><td></td><td>Totale${righe.length >= 2000 ? ' (primi 2.000)' : ''}</td>${liv === 'cliente' ? '' : '<td></td>'}
+        <td class="num">${fmtN(tot('righe'))}</td><td class="num">${fmtN(tot('copie'))}</td><td class="num">${fmtEuro0(totV)}</td><td class="num">100%</td></tr></tfoot></table></div>`;
+  }
+  box.innerHTML = h;
+  box.querySelectorAll('[data-ev-liv]').forEach(x => x.onclick = () => { an.evLiv = x.dataset.evLiv; caricaEvasioniGiorno(); });
 }
 function disegnaGiornata({ oggi, prima, ultimo, foto, reso, storico }){
   const n = v => Number(v) || 0;
-  const fo = (foto || []).filter(x => x.data === oggi), fp = (foto || []).filter(x => x.data === prima);
+  // Solo foto con la stessa finestra ordini dell'ultima del giorno (il 10/12/2026 è passata da 100 giorni a un anno)
+  const stessaFinestra = l => { const d = l.length ? l[l.length - 1].dal : null; return d ? l.filter(x => x.dal === d) : l; };
+  const fo = stessaFinestra((foto || []).filter(x => x.data === oggi)), fp = stessaFinestra((foto || []).filter(x => x.data === prima));
   const agg = $('g-agg');
   // Fornito dalla prima foto del giorno fino a una foto (la differenza dei totali)
   const delta = (lista, x) => ({ c: n(x.evaso_copie) - n(lista[0].evaso_copie), v: n(x.evaso_valore) - n(lista[0].evaso_valore) });
@@ -1761,6 +1819,7 @@ function disegnaGiornata({ oggi, prima, ultimo, foto, reso, storico }){
   if (fo.length) {
     const ult = fo[fo.length - 1];
     fornito = delta(fo, ult);
+    an.giornataFornito = fornito;
     agg.textContent = 'Aggiornato alle ' + oraDi(ult.quando); agg.classList.remove('hidden');
     agg.classList.toggle('vecchio', Date.now() - new Date(ult.quando) > 40 * 60000);
     // Settimana prima alla stessa ora
@@ -1779,7 +1838,7 @@ function disegnaGiornata({ oggi, prima, ultimo, foto, reso, storico }){
         <div class="kpi-s">stamattina ${fmtN(n(fo[0].impegnato_copie))} · prenotato in attesa ${fmtN(n(ult.prenotato_copie))} copie</div></div>`;
     disegnaGraficoGiornata(fo, fp, delta, nomeG);
   } else {
-    agg.classList.add('hidden');
+    agg.classList.add('hidden'); an.giornataFornito = null;
     $('g-sub').textContent = foto === null ? 'Fornito di oggi non disponibile: manca la lettura del portafoglio ordini.'
       : 'Nessuna lettura del portafoglio ordini oggi: la prima arriva alle 6 e poi ogni 15 minuti.';
     $('g-kpi').innerHTML = ''; $('g-grafico').innerHTML = ''; $('g-legenda').innerHTML = '';

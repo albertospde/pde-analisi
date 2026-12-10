@@ -25,7 +25,14 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   (righe con `QTA_EVASO` > 0; `VAL_FR_LORDO_DEF_TOT` è il fornito lordo a prezzo di copertina, non il fatturato).
   Solo totale PDE. Reso: ultimo giorno lavorato dai movimenti e rese in magazzino da `msg_rese_titoli_storico`
   (le letture Tableau, anche a mezzogiorno: workflow con `SOLO_TITOLI`). Netto stimato = fornito oggi − reso
-  dell'ultimo giorno lavorato.
+  dell'ultimo giorno lavorato. Dal 10/12 la finestra della foto è di un anno (`dal` nella foto: la pagina confronta
+  solo foto con la stessa finestra).
+- Righe evase oggi (`docs/sql/2026-12-10-evasioni-coda.sql`): il portale ignora i filtri di testo su `DOCUMENTI_USCITA`
+  e il filtro numerico sulla chiave; i filtri "equals" sullo stato e `nOrdini` con `allSelected: false` funzionano.
+  `impegnato-sync` con `{coda: true}` (job `evasioni-coda` ogni 3 minuti, un giro all'ora) rilegge le righe negli
+  stati 1-4 (e 0 con impegnato) in `msg_evasioni_coda`, poi cerca per numero d'ordine quelle non più in coda e segna
+  le spedite (copie evase × prezzo). La pagina legge `msg_evasioni_giorno(p_data, p_livello, p_codici, p_clienti)`
+  e `msg_evasioni_stato()`. Una riga diventa evasa quando passa a 5-Spedito (negli stati 1-4 l'evaso è vuoto).
 - Situazione rese (dal 9/12/2026): dashboard Tableau Messaggerie `12_Dashboard Rese`, letta ogni sera da
   `scripts/tableau.mjs` con `PARTE=rese` (job `rese` del workflow Tableau e mensili): totale e ogni editore (filtro
   Editore "codice - nome"), 3 stati × ultimi 1-4 mesi più i dettagli per tipo di cliente, in `msg_rese_tableau`.
