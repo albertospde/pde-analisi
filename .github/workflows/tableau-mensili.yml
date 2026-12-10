@@ -12,7 +12,8 @@ name: Tableau e mensili
 on:
   schedule:
     - cron: "30 19 * * *"
-    # A mezzogiorno (11 UTC, dal lunedì al sabato) solo le rese titolo per titolo (SOLO_TITOLI), pochi secondi
+    # A mezzogiorno (11 UTC, dal lunedì al sabato) solo le rese titolo per titolo (SOLO_TITOLI, pochi secondi)
+    # e il sellout degli ultimi 7 giorni (SOLO_RECENTI, ~3 minuti): recupera la sera saltata da GitHub
     - cron: "0 11 * * 1-6"
   workflow_dispatch:
     inputs:
@@ -67,7 +68,7 @@ jobs:
           MSG_IMPORT_CRON_KEY: ${{ secrets.MSG_IMPORT_CRON_KEY }}
 
   sellout:
-    if: ${{ !inputs.solo_rese && !inputs.solo_titoli && github.event.schedule != '0 11 * * 1-6' }}
+    if: ${{ !inputs.solo_rese && !inputs.solo_titoli }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -81,14 +82,16 @@ jobs:
           npx playwright install --with-deps chromium
           node scripts/tableau.mjs
         env:
+          SOLO_RECENTI: ${{ github.event.schedule == '0 11 * * 1-6' && '1' || '' }}
           MSG_IMPORT_CRON_KEY: ${{ secrets.MSG_IMPORT_CRON_KEY }}
-      # Sellout per cliente: i giorni scaricati da tableau.mjs nei Parquet mensili (anche se qualche giorno è fallito)
+      # Sellout per cliente: i giorni scaricati da tableau.mjs nei Parquet mensili (anche se qualche giorno è fallito);
+      # non a mezzogiorno, dove il sellout per cliente non si scarica
       - uses: actions/setup-python@v6
-        if: always()
+        if: ${{ always() && github.event.schedule != '0 11 * * 1-6' }}
         with:
           python-version: "3.13"
       - name: Sell-out per cliente in Parquet
-        if: always()
+        if: ${{ always() && github.event.schedule != '0 11 * * 1-6' }}
         run: |
           pip install --quiet pyarrow==26.0.0
           python scripts/sellout_clienti_parquet.py

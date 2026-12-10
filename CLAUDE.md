@@ -27,6 +27,10 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   (le letture Tableau, anche a mezzogiorno: workflow con `SOLO_TITOLI`). Netto stimato = fornito oggi − reso
   dell'ultimo giorno lavorato. Dal 10/12 la finestra della foto è di un anno (`dal` nella foto: la pagina confronta
   solo foto con la stessa finestra).
+- Sellout Arianna + Amazon da Tableau (`scripts/tableau.mjs`, job `sellout` del workflow Tableau e mensili): la sera
+  ultimi 7 giorni + storico + sellout per cliente in Parquet; a mezzogiorno (dal lunedì al sabato, `SOLO_RECENTI`)
+  solo gli ultimi 7 giorni. Tableau completa i giorni recenti in ritardo e GitHub a volte salta il lancio serale:
+  prima di spiegare un sellout strano guardare `msg_sellout_caricati` (copie e ora di caricamento per giorno).
 - Righe evase oggi (`docs/sql/2026-12-10-evasioni-coda.sql`): il portale ignora i filtri di testo su `DOCUMENTI_USCITA`
   e il filtro numerico sulla chiave; i filtri "equals" sullo stato e `nOrdini` con `allSelected: false` funzionano.
   `impegnato-sync` con `{coda: true}` (job `evasioni-coda` ogni 3 minuti, un giro all'ora) rilegge le righe negli

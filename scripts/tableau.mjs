@@ -381,7 +381,10 @@ async function main() {
   const ieri = iso(new Date(Date.now() - 86400000));
   const giaFatti = new Set(((await job("sellout-giorni")).giorni || []).map((g) => g.data));
   const recenti = giorniTra(iso(new Date(Date.now() - GIORNI_RECENTI * 86400000)), ieri);
-  const storico = giorniTra(INIZIO_STORICO, ieri).filter((g) => !giaFatti.has(g) && !recenti.includes(g)).reverse().slice(0, MAX_STORICO);
+  // A mezzogiorno (SOLO_RECENTI=1, dal 10/12/2026) solo gli ultimi 7 giorni, senza storico né sellout per cliente:
+  // recupera i giorni che Tableau completa in ritardo e le sere in cui GitHub salta il lancio a orario
+  const soloRecenti = !!process.env.SOLO_RECENTI;
+  const storico = soloRecenti ? [] : giorniTra(INIZIO_STORICO, ieri).filter((g) => !giaFatti.has(g) && !recenti.includes(g)).reverse().slice(0, MAX_STORICO);
   const coda = [...recenti.reverse(), ...storico];
   console.log(`Sell-out: ${recenti.length} giorni recenti, ${storico.length} dello storico (già caricati ${giaFatti.size})`);
 
@@ -412,8 +415,8 @@ async function main() {
     };
     await Promise.all(Array.from({ length: PARALLELI }, lavora));
 
-    // Sellout per cliente: ultimi giorni e un pezzo di storico, finché c'è tempo
-    try {
+    // Sellout per cliente: ultimi giorni e un pezzo di storico, finché c'è tempo (non a mezzogiorno)
+    if (!soloRecenti) try {
       const fattiCli = new Set(((await job("sellout-clienti-giorni")).giorni || []).map((g) => g.data));
       const recentiCli = giorniTra(iso(new Date(Date.now() - GIORNI_RECENTI * 86400000)), ieri).reverse();
       const storicoCli = giorniTra(INIZIO_STORICO, ieri).filter((g) => !fattiCli.has(g) && !recentiCli.includes(g)).reverse().slice(0, MAX_STORICO_CLI);
@@ -450,7 +453,7 @@ async function main() {
   } finally {
     await browser.close();
   }
-  const msg = `Sell-out Tableau: ${coda.length - errori} giorni caricati (${righeTot} righe), ${errori} con errori`;
+  const msg = `Sell-out Tableau${soloRecenti ? " (mezzogiorno, ultimi 7 giorni)" : ""}: ${coda.length - errori} giorni caricati (${righeTot} righe), ${errori} con errori`;
   console.log(msg);
   await job("registra", { ok: errori === 0, messaggio: msg });
   process.exit(errori ? 1 : 0);
