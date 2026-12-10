@@ -257,6 +257,8 @@ th.ord .fr{font-size:10px;margin-left:3px;}
 .compo.evid .seg:not(.on){opacity:.3;}
 /* Tipo scelto come filtro di tutta la pagina: gli altri restano attenuati, lo scelto ha il bordo */
 .torte tr[data-i]{cursor:pointer;}
+#g-giorni tr[data-d]{cursor:pointer;}
+#g-giorni tr.sel td{background:color-mix(in srgb,var(--blu) 12%,transparent);}
 .compo.filtrato .seg:not(.scelto),.torte table.filtrato tr[data-i]:not(.scelto){opacity:.3;}
 .compo.filtrato.evid .seg.on,.torte table.filtrato.evid tr[data-i].on{opacity:.75;}
 .compo .seg.scelto{box-shadow:inset 0 0 0 3px rgba(255,255,255,.85);}
@@ -552,7 +554,7 @@ td.muto{color:var(--muted);}
       <div class="f-griglia">
         <!-- Ogni filtro è una tendina: chiusa mostra cosa è scelto, aperta le scelte.
              data-fogli = in quali fogli si vede (senza: solo in Dati) -->
-        <p class="f-box nota" data-fogli="giornata" style="padding:10px 12px;margin:0;">Avanzamento giornata: il fornito di oggi in alto è il totale PDE; account, editori e clienti filtrano il dettaglio delle righe evase.</p>
+        <p class="f-box nota" data-fogli="giornata" style="padding:10px 12px;margin:0;">Avanzamento giornata: account, editori e clienti filtrano il fornito per data del DDT e le righe evase; ordini arrivati, impegnato e reso restano il totale PDE.</p>
         <details class="f-box" data-fogli="evasioni rese" id="f-box-ean" open><summary class="f-testa"><span class="f-nome">EAN</span><span class="f-val" id="f-ean-val"></span></summary>
           <div class="f-corpo"><input type="text" id="f-ean" inputmode="numeric" maxlength="13" placeholder="EAN del titolo (13 cifre)" aria-label="EAN del titolo">
           <p class="nota" style="margin:6px 0 0;">Vuoto = tutti i titoli.</p></div></details>
@@ -684,15 +686,17 @@ td.muto{color:var(--muted);}
         <div class="tbl-wrap" id="a-rese-elenco"></div>
       </div>
      </div>
-     <!-- Foglio Avanzamento giornata: fornito di oggi dalle foto del portafoglio ordini ogni 15 minuti
-          (docs/sql/2026-12-10-fornito-oggi.sql), reso dall'ultimo file e dalle letture Tableau. Totale PDE, senza filtri -->
+     <!-- Foglio Avanzamento giornata: fornito per data del DDT dal portafoglio ordini (docs/sql/2026-12-10-fornito-ddt.sql),
+          ordini e impegnato dalle foto ogni 15 minuti, reso dall'ultimo file e dalle letture Tableau -->
      <div id="foglio-giornata" data-foglio="giornata" class="hidden">
       <div class="card">
-        <div class="viz-testa"><h2>Fornito di oggi</h2><span class="agg-ora hidden" id="g-agg"></span></div>
+        <div class="viz-testa"><h2>Fornito per data del DDT</h2><span class="agg-ora hidden" id="g-agg"></span></div>
         <p class="sub" id="g-sub"></p>
         <div class="kpi-riga" id="g-kpi"></div>
-        <div class="viz-testa" style="margin-top:6px"><h3 class="rese-h" style="margin:0">Ora per ora</h3><div class="legenda" id="g-legenda"></div></div>
-        <div id="g-grafico"></div>
+        <h3 class="rese-h" style="margin:10px 0 6px">Giorno per giorno</h3>
+        <div class="tbl-wrap" id="g-giorni"></div>
+        <h3 class="rese-h" style="margin:14px 0 6px" id="g-det-tit"></h3>
+        <div id="g-det"></div>
       </div>
       <div class="card">
         <div class="viz-testa"><h2>Chi c'è dentro: righe evase oggi</h2><span class="agg-ora hidden" id="g-ev-agg"></span></div>
@@ -700,7 +704,7 @@ td.muto{color:var(--muted);}
         <div id="g-ev"></div>
       </div>
       <div class="card">
-        <div class="viz-testa"><h2>Reso e netto stimato</h2></div>
+        <div class="viz-testa"><h2>Reso</h2></div>
         <p class="sub" id="g-sub-reso"></p>
         <div class="kpi-riga" id="g-reso"></div>
       </div>
@@ -1127,7 +1131,7 @@ function preparaPannello(){
       if (an.foglio === 'rese') { an.f.date = b.date; an.f.regola = b.regola; }
       an.datiVecchi = true;
       caricaBozza(); caricaImpegnato(); caricaRese();
-      if (an.foglio === 'giornata') caricaEvasioniGiorno();
+      if (an.foglio === 'giornata') caricaGiornata();
       return;
     }
     an.f = b; an.ean = null; an.selGrafico = new Set();
@@ -1740,23 +1744,61 @@ function disegnaReseElenco(e, per){
     an.evEan = tr.dataset.ean; $('f-ean').value = an.evEan; caricaRese(); caricaImpegnato(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 }
 
-/* Avanzamento giornata (docs/sql/2026-12-10-fornito-oggi.sql). Il portale ordini Messaggerie non dice quando una riga è
-   stata evasa: impegnato-sync ne fotografa i totali ogni 15 minuti (msg_portafoglio_foto). Fornito di oggi = ultima foto
-   − prima foto della giornata (copie evase e fornito lordo a prezzo di copertina), accanto allo stesso giorno della
-   settimana prima alla stessa ora. Reso: l'ultimo giorno lavorato dai file Messaggerie (arriva la mattina dopo) e le rese
-   in magazzino dalle letture Tableau (stanotte e a mezzogiorno, msg_rese_titoli_storico). Totale PDE: niente filtri. */
+/* Avanzamento giornata (docs/sql/2026-12-10-fornito-ddt.sql). Fornito per data del DDT: impegnato-sync legge ogni ora le
+   righe evase degli ultimi 100 giorni dal DDT più recente all'indietro (msg_fornito_ddt, ultimi 7 giorni riletti a ogni
+   giro). Il portale riceve i DDT di un giorno nei giorni successivi: gli ultimi 3 giorni sono "in arrivo".
+   Segue editori e clienti del pannello (non l'EAN). Ordini arrivati e impegnato dalle foto ogni 15 minuti
+   (msg_portafoglio_foto, totale PDE). Reso: l'ultimo giorno lavorato dai file Messaggerie e le rese in magazzino dalle
+   letture Tableau (msg_rese_titoli_storico). */
 const isoOggi = () => new Date().toLocaleDateString('sv-SE');
-const minutiDi = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
 const oraDi = t => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+const nomeGiorno = iso => new Date(iso + 'T12:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'numeric' });
+const LIV_DDT = [['editore', 'Editore'], ['canale', 'Canale'], ['gruppo', 'Gruppo cliente'], ['cliente', 'Cliente'], ['tipo', 'Novità / rifornimento']];
 async function caricaGiornata(){
-  const oggi = isoOggi(), prima = piuGiorni(oggi, -7), ultimo = an.giorni[an.giorni.length - 1];
-  const [foto, reso, storico] = await Promise.all([
-    rpc('msg_portafoglio_foto', { p_date: [oggi, prima] }).catch(e => { console.warn(e); return null; }),
+  const oggi = isoOggi(), ultimo = an.giorni[an.giorni.length - 1];
+  const fi = filtriImp(), filtri = { p_codici: fi.p_codici, ...(fi.p_clienti ? { p_clienti: fi.p_clienti } : {}) };
+  const chiave = JSON.stringify(filtri);
+  an.ddtChiave = chiave;
+  const [giorni, stato, foto, reso, storico] = await Promise.all([
+    rpc('msg_fornito_ddt_giorni', { p_dal: piuGiorni(oggi, -21), p_al: oggi, ...filtri }).catch(e => { console.warn(e); return null; }),
+    rpc('msg_fornito_ddt_stato', {}).catch(e => { console.warn(e); return null; }),
+    rpc('msg_portafoglio_foto', { p_date: [oggi] }).catch(e => { console.warn(e); return null; }),
     ultimo ? rpc('msg_analisi_andamento', { p_date: [ultimo], p_editori: null, p_ean: null, p_grana: 'giorno', p_clienti: null }).catch(e => { console.warn(e); return null; }) : null,
     rpc('msg_rese_titoli_storico', { p_giorni: 3 }).catch(e => { console.warn(e); return null; }),
   ]);
-  disegnaGiornata({ oggi, prima, ultimo, foto, reso: reso && reso[0], storico });
+  if (an.ddtChiave !== chiave) return;
+  disegnaGiornata({ oggi, ultimo, giorni, stato: stato && stato[0], foto, reso: reso && reso[0], storico, filtrato: !!(fi.p_codici || fi.p_clienti) });
   caricaEvasioniGiorno();
+}
+// Un giorno del DDT per editore, canale, gruppo, cliente o tipo (con i filtri del pannello)
+async function caricaDettaglioDdt(){
+  const d = an.ddtGiorno; if (!d) { $('g-det-tit').textContent = ''; $('g-det').innerHTML = ''; return; }
+  const fi = filtriImp(), liv = an.ddtLiv || (an.ddtLiv = 'editore');
+  const args = { p_data: d, p_livello: liv, p_codici: fi.p_codici, ...(fi.p_clienti ? { p_clienti: fi.p_clienti } : {}) };
+  const chiave = JSON.stringify(args);
+  an.ddtDetChiave = chiave;
+  const righe = await rpc('msg_fornito_ddt_dettaglio', args).catch(e => { console.warn(e); return null; });
+  if (an.ddtDetChiave !== chiave) return;
+  $('g-det-tit').textContent = 'Chi c\'è dentro: DDT di ' + nomeGiorno(d) + (d === isoOggi() ? ' (finora)' : '');
+  const b = (v, t) => `<button type="button" class="btn btn-sec btn-sm${liv === v ? ' attivo' : ''}" data-ddt-liv="${v}" aria-pressed="${liv === v}">${esc(t)}</button>`;
+  let h = `<div class="f-scelte" style="margin-bottom:10px">${LIV_DDT.map(([v, t]) => b(v, t)).join('')}</div>`;
+  if (righe === null) h += '<p class="nota">Dettaglio non disponibile.</p>';
+  else if (!righe.length) h += '<p class="nota">Nessun DDT in questo giorno con questi filtri.</p>';
+  else {
+    const tot = k => righe.reduce((s, x) => s + Number(x[k] || 0), 0), totV = tot('valore');
+    const nomeLiv = LIV_DDT.find(x => x[0] === liv)[1];
+    h += `<div class="tbl-wrap" style="max-height:520px;"><table class="classifica"><thead><tr><th></th><th>${esc(nomeLiv)}</th>
+      ${liv === 'cliente' ? '' : '<th class="num">Clienti</th>'}<th class="num">Righe</th><th class="num">Copie</th><th class="num">Valore</th><th class="num">Quota</th></tr></thead><tbody>`
+      + righe.map((x, i) => { const q = totV ? Number(x.valore) / totV * 100 : 0;
+        return `<tr><td class="rk">${i + 1}</td><td><div class="nm">${esc(x.nome || '—')}</div>${x.dettaglio ? `<div class="kpi-s">${esc(x.dettaglio)}</div>` : ''}${liv === 'cliente' || liv === 'editore' ? `<div class="kpi-s">cod. ${esc(x.chiave)}</div>` : ''}</td>
+          ${liv === 'cliente' ? '' : `<td class="num">${fmtN(Number(x.clienti))}</td>`}<td class="num">${fmtN(Number(x.righe))}</td>
+          <td class="num">${fmtN(Number(x.copie))}</td><td class="num">${fmtEuro0(x.valore)}</td>
+          <td class="num"><div class="imp-barra"><i style="width:${q.toFixed(1)}%"></i></div>${q.toLocaleString('it-IT', { maximumFractionDigits: 1 })}%</td></tr>`; }).join('')
+      + `</tbody><tfoot><tr><td></td><td>Totale${righe.length >= 2000 ? ' (primi 2.000)' : ''}</td>${liv === 'cliente' ? '' : '<td></td>'}
+        <td class="num">${fmtN(tot('righe'))}</td><td class="num">${fmtN(tot('copie'))}</td><td class="num">${fmtEuro0(totV)}</td><td class="num">100%</td></tr></tfoot></table></div>`;
+  }
+  $('g-det').innerHTML = h;
+  $('g-det').querySelectorAll('[data-ddt-liv]').forEach(x => x.onclick = () => { an.ddtLiv = x.dataset.ddtLiv; caricaDettaglioDdt(); });
 }
 /* Righe evase oggi una per una (docs/sql/2026-12-10-evasioni-coda.sql): impegnato-sync segue ogni ora le righe pronte
    a partire e segna quelle spedite. Segue account, editori e clienti del pannello. */
@@ -1780,11 +1822,9 @@ function disegnaEvasioniGiorno(righe, st, liv, filtrato){
     agg.textContent = 'Ultimo giro alle ' + oraDi(fin); agg.classList.remove('hidden');
     agg.classList.toggle('vecchio', Date.now() - new Date(fin) > 90 * 60000);
   } else agg.classList.add('hidden');
-  const fo = an.giornataFornito;
   $('g-ev-sub').textContent = 'Ogni ora il robot rilegge le righe pronte a partire (inserite, pianificate, complete, pallettizzate) e cerca '
     + 'per numero d\'ordine quelle che non ci sono più: le spedite entrano qui con le copie evase × prezzo di copertina, '
-    + 'qualunque sia la data dell\'ordine. ' + (filtrato ? 'Con i filtri del pannello.' : 'Senza filtri la somma va confrontata con il fornito di oggi in alto'
-    + (fo ? ` (${fmtEuro0(fo.v)})` : '') + ': la differenza sono le righe uscite dopo l\'ultimo giro o spedite senza passare dalla coda.');
+    + 'nel giorno in cui il robot le vede uscire dalla coda (non per data del DDT, come sopra). ' + (filtrato ? 'Con i filtri del pannello.' : '');
   const b = (v, t) => `<button type="button" class="btn btn-sec btn-sm${liv === v ? ' attivo' : ''}" data-ev-liv="${v}" aria-pressed="${liv === v}">${esc(t)}</button>`;
   let h = `<div class="f-scelte" style="margin-bottom:10px">${LIV_EV.map(([v, t]) => b(v, t)).join('')}</div>`;
   if (righe === null) h += '<p class="nota">Dettaglio non disponibile: manca la coda delle righe evase.</p>';
@@ -1807,76 +1847,77 @@ function disegnaEvasioniGiorno(righe, st, liv, filtrato){
   box.innerHTML = h;
   box.querySelectorAll('[data-ev-liv]').forEach(x => x.onclick = () => { an.evLiv = x.dataset.evLiv; caricaEvasioniGiorno(); });
 }
-function disegnaGiornata({ oggi, prima, ultimo, foto, reso, storico }){
+function disegnaGiornata({ oggi, ultimo, giorni, stato, foto, reso, storico, filtrato }){
   const n = v => Number(v) || 0;
-  // Solo foto con la stessa finestra ordini dell'ultima del giorno (il 10/12/2026 è passata da 100 giorni a un anno)
-  const stessaFinestra = l => { const d = l.length ? l[l.length - 1].dal : null; return d ? l.filter(x => x.dal === d) : l; };
-  const fo = stessaFinestra((foto || []).filter(x => x.data === oggi)), fp = stessaFinestra((foto || []).filter(x => x.data === prima));
   const agg = $('g-agg');
-  // Fornito dalla prima foto del giorno fino a una foto (la differenza dei totali)
-  const delta = (lista, x) => ({ c: n(x.evaso_copie) - n(lista[0].evaso_copie), v: n(x.evaso_valore) - n(lista[0].evaso_valore) });
-  let fornito = null;
-  if (fo.length) {
-    const ult = fo[fo.length - 1];
-    fornito = delta(fo, ult);
-    an.giornataFornito = fornito;
-    agg.textContent = 'Aggiornato alle ' + oraDi(ult.quando); agg.classList.remove('hidden');
-    agg.classList.toggle('vecchio', Date.now() - new Date(ult.quando) > 40 * 60000);
-    // Settimana prima alla stessa ora
-    const ora = minutiDi(ult.quando), finoA = fp.filter(x => minutiDi(x.quando) <= ora);
-    const pr = finoA.length ? delta(fp, finoA[finoA.length - 1]) : null;
-    const var_ = (a, b) => !b ? '' : (() => { const p = (a - b) / Math.abs(b) * 100;
-      return ` <span class="${p >= 0 ? 'su' : 'giu'}">${p >= 0 ? '+' : ''}${p.toLocaleString('it-IT', { maximumFractionDigits: 0 })}%</span>`; })();
-    const nomeG = new Date(prima + 'T12:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'numeric' });
-    $('g-sub').textContent = `Copie evase oggi dal portafoglio ordini Messaggerie, dalla prima lettura (${oraDi(fo[0].quando)}) all'ultima, `
-      + `a prezzo di copertina (fornito lordo). Totale PDE, non segue i filtri. Si aggiorna ogni 15 minuti; la pagina lo rilegge ogni 5.`;
-    $('g-kpi').innerHTML = `<div class="kpi"><div class="kpi-l">Fornito oggi</div><div class="kpi-n">${fmtEuro0(fornito.v)}</div>
-        <div class="kpi-s">${fmtN(fornito.c)} copie evase${pr ? ` · ${esc(nomeG)} alla stessa ora: ${fmtEuro0(pr.v)}${var_(fornito.v, pr.v)}` : ''}</div></div>
-      <div class="kpi"><div class="kpi-l">Ordini arrivati oggi</div><div class="kpi-n">${fmtEuro0(n(ult.valore_oggi))}</div>
-        <div class="kpi-s">${fmtN(n(ult.ordini_oggi))} ordini · ${fmtN(n(ult.copie_oggi))} copie</div></div>
+  const fin = stato && stato.ultimo_finito;
+  if (fin) {
+    agg.textContent = 'Ultimo giro alle ' + oraDi(fin); agg.classList.remove('hidden');
+    agg.classList.toggle('vecchio', Date.now() - new Date(fin) > 90 * 60000);
+  } else agg.classList.add('hidden');
+  const var_ = (a, b) => !b ? '' : (() => { const p = (a - b) / Math.abs(b) * 100;
+    return ` <span class="${p >= 0 ? 'su' : 'giu'}">${p >= 0 ? '+' : ''}${p.toLocaleString('it-IT', { maximumFractionDigits: 0 })}%</span>`; })();
+  const perG = new Map((giorni || []).map(x => [x.data_ddt, x]));
+  const g = d => perG.get(d);
+  // Prova del 10/12/2026: il 7/12 cresceva ancora tre giorni dopo
+  const inArrivo = d => d >= piuGiorni(oggi, -3);
+  // Ultimo giorno con DDT prima di oggi (ieri, o venerdì il lunedì)
+  const prec = (giorni || []).map(x => x.data_ddt).filter(d => d < oggi).pop() || null;
+  const kpiGiorno = (titolo, d, nota) => {
+    // Oggi è parziale: niente confronto con un giorno intero
+    const x = g(d), p = d === oggi ? null : g(piuGiorni(d, -7));
+    return `<div class="kpi"><div class="kpi-l">${esc(titolo)}</div><div class="kpi-n">${fmtEuro0(x ? n(x.valore) : 0)}</div>
+      <div class="kpi-s">${fmtN(x ? n(x.copie) : 0)} copie · ${fmtN(x ? n(x.righe) : 0)} righe${nota ? ' · ' + esc(nota) : ''}`
+      + (p ? `<br>${esc(nomeGiorno(piuGiorni(d, -7)))}: ${fmtEuro0(n(p.valore))}${x ? var_(n(x.valore), n(p.valore)) : ''}` : '') + '</div></div>';
+  };
+  const fo = (foto || []).filter(x => x.data === oggi), ult = fo[fo.length - 1];
+  let kpi = '';
+  if (giorni === null) kpi = '';
+  else {
+    if (prec) kpi += kpiGiorno('DDT di ' + nomeGiorno(prec), prec, inArrivo(prec) ? 'ancora in arrivo' : '');
+    kpi += kpiGiorno('DDT di oggi, finora', oggi, 'parziale: arrivano nei prossimi giorni');
+  }
+  if (ult) kpi += `<div class="kpi"><div class="kpi-l">Ordini arrivati oggi</div><div class="kpi-n">${fmtEuro0(n(ult.valore_oggi))}</div>
+        <div class="kpi-s">${fmtN(n(ult.ordini_oggi))} ordini · ${fmtN(n(ult.copie_oggi))} copie · totale PDE alle ${oraDi(ult.quando)}</div></div>
       <div class="kpi"><div class="kpi-l">Impegnato adesso</div><div class="kpi-n">${fmtN(n(ult.impegnato_copie))} copie</div>
         <div class="kpi-s">stamattina ${fmtN(n(fo[0].impegnato_copie))} · prenotato in attesa ${fmtN(n(ult.prenotato_copie))} copie</div></div>`;
-    disegnaGraficoGiornata(fo, fp, delta, nomeG);
-  } else {
-    agg.classList.add('hidden'); an.giornataFornito = null;
-    $('g-sub').textContent = foto === null ? 'Fornito di oggi non disponibile: manca la lettura del portafoglio ordini.'
-      : 'Nessuna lettura del portafoglio ordini oggi: la prima arriva alle 6 e poi ogni 15 minuti.';
-    $('g-kpi').innerHTML = ''; $('g-grafico').innerHTML = ''; $('g-legenda').innerHTML = '';
-  }
+  $('g-kpi').innerHTML = kpi;
+  $('g-sub').textContent = giorni === null ? 'Fornito per data del DDT non disponibile.'
+    : 'Copie evase dal portafoglio ordini Messaggerie, nel giorno del DDT, a prezzo di copertina (fornito lordo). Il portale riceve i DDT '
+    + 'di un giorno nei giorni successivi: gli ultimi giorni sono ancora in arrivo e crescono. Ogni ora il robot rilegge gli ultimi '
+    + '7 giorni. ' + (filtrato ? 'Con i filtri del pannello. ' : '') + (an.evEan ? 'Il filtro EAN qui non vale. ' : '')
+    + 'Una riga evasa in più volte va tutta sull\'ultimo DDT.' + (stato && stato.in_corso_dal ? ` Giro in corso dalle ${oraDi(stato.in_corso_dal)}.` : '');
+  // Giorno per giorno: ultimi 14 giorni con DDT, con lo stesso giorno della settimana prima
+  const lista = (giorni || []).filter(x => x.data_ddt >= piuGiorni(oggi, -14)).reverse();
+  if (!an.ddtGiorno || !perG.has(an.ddtGiorno)) an.ddtGiorno = prec || (perG.has(oggi) ? oggi : null);
+  $('g-giorni').innerHTML = !lista.length ? `<p class="nota">${giorni === null ? 'Dati non disponibili.' : 'Ancora nessun giro finito: il primo riempie gli ultimi 14 giorni.'}</p>`
+    : `<table class="classifica"><thead><tr><th>Giorno del DDT</th><th class="num">Righe</th><th class="num">Clienti</th><th class="num">Copie</th>
+        <th class="num">Valore</th><th class="num">Settimana prima</th></tr></thead><tbody>`
+      + lista.map(x => { const p = x.data_ddt === oggi ? null : g(piuGiorni(x.data_ddt, -7));
+        return `<tr data-d="${x.data_ddt}" class="${x.data_ddt === an.ddtGiorno ? 'sel' : ''}"><td>${esc(nomeGiorno(x.data_ddt))}${x.data_ddt === oggi ? ' <span class="kpi-s">(finora)</span>' : inArrivo(x.data_ddt) ? ' <span class="kpi-s">(in arrivo)</span>' : ''}</td>
+          <td class="num">${fmtN(n(x.righe))}</td><td class="num">${fmtN(n(x.clienti))}</td><td class="num">${fmtN(n(x.copie))}</td>
+          <td class="num">${fmtEuro0(n(x.valore))}</td><td class="num">${p ? fmtEuro0(n(p.valore)) + var_(n(x.valore), n(p.valore)) : '—'}</td></tr>`; }).join('')
+      + '</tbody></table>';
+  $('g-giorni').querySelectorAll('tr[data-d]').forEach(tr => tr.onclick = () => {
+    an.ddtGiorno = tr.dataset.d;
+    $('g-giorni').querySelectorAll('tr[data-d]').forEach(t => t.classList.toggle('sel', t === tr));
+    caricaDettaglioDdt();
+  });
+  caricaDettaglioDdt();
   // Reso: ultimo giorno lavorato (file Messaggerie) e rese in magazzino dalle letture Tableau
   const st = (storico || []).filter(x => x.stato === 'magazzino');
   const mag = st[st.length - 1], magPrima = st.length > 1 ? st[st.length - 2] : null;
   const resoV = reso ? n(reso.lordo_r) : null;
-  $('g-sub-reso').textContent = 'Il reso lavorato arriva solo con il file Messaggerie della mattina dopo: il netto di oggi è una stima, '
-    + 'fornito di oggi meno il reso dell\'ultimo giorno lavorato. Le rese in magazzino (Tableau, lette stanotte e a mezzogiorno) dicono quanto reso sta per entrare.';
-  const giornoUlt = ultimo ? new Date(ultimo + 'T12:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'numeric' }) : '';
+  const giornoUlt = ultimo ? nomeGiorno(ultimo) : '';
+  $('g-sub-reso').textContent = 'Il reso lavorato arriva solo con il file Messaggerie della mattina dopo (totale PDE, senza filtri). '
+    + 'Niente netto stimato: il fornito per DDT degli ultimi giorni è ancora in arrivo. '
+    + 'Le rese in magazzino (Tableau, lette stanotte e a mezzogiorno) dicono quanto reso sta per entrare.';
   $('g-reso').innerHTML = (reso ? `<div class="kpi"><div class="kpi-l">Reso lavorato ${esc(giornoUlt)}</div><div class="kpi-n">${fmtEuro0(resoV)}</div>
         <div class="kpi-s">${fmtN(n(reso.copie_r))} copie · quel giorno fornito ${fmtEuro0(n(reso.lordo_f))}, netto ${fmtEuro0(n(reso.lordo_f) - resoV)}</div></div>` : '')
     + (mag ? `<div class="kpi"><div class="kpi-l">In magazzino da lavorare</div><div class="kpi-n">${fmtEuro0(n(mag.valore))}</div>
         <div class="kpi-s">${fmtN(n(mag.copie))} copie · ${fmtN(n(mag.rese))} rese · letto alle ${oraDi(mag.quando)} del ${fmtGiorno(new Date(mag.quando).toLocaleDateString('sv-SE'))}`
         + (magPrima ? ` · dalla lettura prima (${oraDi(magPrima.quando)}) ${n(mag.valore) - n(magPrima.valore) <= 0 ? '−' : '+'}${fmtEuro0(Math.abs(n(mag.valore) - n(magPrima.valore)))}` : '')
-        + '</div></div>' : '')
-    + (fornito && reso ? `<div class="kpi"><div class="kpi-l">Netto stimato oggi</div><div class="kpi-n">${fmtEuro0(fornito.v - resoV)}</div>
-        <div class="kpi-s">fornito di oggi ${fmtEuro0(fornito.v)} − reso di ${esc(giornoUlt)} ${fmtEuro0(resoV)}</div></div>` : '');
-}
-// Fornito progressivo durante la giornata: oggi (linea piena) e la settimana prima (tratteggiata), dalle 6 alle 21
-function disegnaGraficoGiornata(fo, fp, delta, nomeG){
-  const W = Math.max(320, $('g-grafico').clientWidth || 640), H = 200, L = 56, R = 26, T = 10, B = 24, da = 6 * 60, a = 21 * 60;
-  const pt = lista => lista.map(x => [minutiDi(x.quando), delta(lista, x).v]);
-  const po = pt(fo), pp = pt(fp);
-  const max = Math.max(1, ...po.map(p => p[1]), ...pp.map(p => p[1]));
-  const X = m => L + (Math.min(Math.max(m, da), a) - da) / (a - da) * (W - L - R), Y = v => T + (1 - v / max) * (H - T - B);
-  const linea = (p, stile) => p.length ? `<polyline fill="none" ${stile} points="${p.map(([m, v]) => X(m).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ')}"/>` : '';
-  const ore = []; for (let h = 6; h <= 21; h += 3) ore.push(h);
-  const tacche = [0, .5, 1].map(f => f * max);
-  $('g-legenda').innerHTML = `<span><i style="background:var(--blu)"></i>Oggi</span><span><i class="leg-prec"></i>${esc(nomeG)}</span>`;
-  $('g-grafico').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:100%;display:block" role="img" aria-label="Fornito progressivo di oggi">
-    ${tacche.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--griglia)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${v >= 1e3 ? Math.round(v / 1e3).toLocaleString('it-IT') + 'k' : Math.round(v)}</text>`).join('')}
-    ${ore.map(h => `<text x="${X(h * 60)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--muted)">${h}:00</text>`).join('')}
-    ${linea(pp, 'stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 4"')}
-    ${linea(po, 'stroke="var(--blu)" stroke-width="2.5"')}
-    ${po.length ? `<circle cx="${X(po[po.length - 1][0])}" cy="${Y(po[po.length - 1][1])}" r="4" fill="var(--blu)"/>` : ''}
-  </svg>`;
+        + '</div></div>' : '');
 }
 
 // Filtri dell'impegnato: codici editore (null = tutti), EAN e clienti (docs/sql/2026-12-10-impegnato-filtro-clienti.sql;

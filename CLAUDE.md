@@ -27,6 +27,16 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   (le letture Tableau, anche a mezzogiorno: workflow con `SOLO_TITOLI`). Netto stimato = fornito oggi − reso
   dell'ultimo giorno lavorato. Dal 10/12 la finestra della foto è di un anno (`dal` nella foto: la pagina confronta
   solo foto con la stessa finestra).
+- Fornito per data del DDT (dal 10/12/2026 pomeriggio, `docs/sql/2026-12-10-fornito-ddt.sql`): il blocco in alto di
+  Avanzamento giornata. Ogni riga evasa ha `DOCUMENTI_USCITA` = "numero DDT / riga - gg/mm/aaaa" (più DDT separati da
+  " · ", il più recente per primo) e il portale **ordina** per quel campo (`N_DOC_USCITA` invece dà errore).
+  `impegnato-sync` con `{ddt: true}` (job `fornito-ddt` ogni 3 minuti 5-21 UTC, un giro all'ora) legge le righe con
+  `QTA_EVASO` > 0 degli ultimi 100 giorni dal DDT più recente all'indietro fino al limite del giro (7 giorni;
+  `giorni_ddt: N` per un giro più lungo) e a fine giro sostituisce quei giorni in `msg_fornito_ddt`. Il portale riceve
+  i DDT di un giorno nei giorni dopo (il 10/12 il 7/12 cresceva ancora): la differenza tra le foto era in gran parte
+  merce dei giorni prima. Gli ultimi 3 giorni la pagina li segna "in arrivo"; niente più netto stimato.
+  La pagina legge `msg_fornito_ddt_giorni`, `msg_fornito_ddt_dettaglio` e `msg_fornito_ddt_stato`; segue editori e
+  clienti, non l'EAN. Le foto restano per ordini arrivati e impegnato.
 - Sellout Arianna + Amazon da Tableau (`scripts/tableau.mjs`, job `sellout` del workflow Tableau e mensili): la sera
   ultimi 7 giorni + storico + sellout per cliente in Parquet; a mezzogiorno (dal lunedì al sabato, `SOLO_RECENTI`)
   solo gli ultimi 7 giorni. Tableau completa i giorni recenti in ritardo e GitHub a volte salta il lancio serale:

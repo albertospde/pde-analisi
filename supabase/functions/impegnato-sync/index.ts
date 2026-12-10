@@ -10,6 +10,8 @@
 // ogni 15 minuti di giorno (job portafoglio-foto): fornito della giornata nel foglio "Avanzamento giornata".
 // v10: finestra della foto a un anno; { coda: true } (job evasioni-coda) segue riga per riga le righe pronte a partire e
 // segna quelle spedite (msg_evasioni_coda): evaso di oggi per editore, canale e cliente.
+// v11: { ddt: true } (job fornito-ddt) legge le righe evase per data del DDT (msg_fornito_ddt): fornito giorno per giorno.
+// { ddt: true, giorni_ddt: N } apre subito un giro che rilegge N giorni (primo riempimento).
 // Lavora a pezzi: ogni chiamata riprende da msg_impegnato_stato finché il giro del giorno è fatto.
 // Chiamata solo da pg_cron con header x-cron-key = app_secrets.impegnato_cron.
 // Login SAML e CookieJar ripresi da rpn-inevasi / rpn-sync (con il login a due passi).
@@ -209,6 +211,76 @@ async function giroCoda(sb: any, cred: { username: string; password: string }, t
   return { ok: true, giro: g.id, fase, letti, usciti, finito: !!fine };
 }
 
+// Fornito per data del DDT (docs/sql/2026-12-10-fornito-ddt.sql): un giro all'ora, a pezzi (job fornito-ddt ogni 3 minuti).
+// Righe con copie evase degli ultimi 100 giorni ordinate per DOCUMENTI_USCITA dal più recente ("numero DDT / riga - gg/mm/aaaa",
+// più DDT separati da " · ", il più recente per primo): si legge finché la data del DDT è prima del limite del giro.
+// Il portale riceve i DDT di un giorno nei giorni successivi (prova del 10/12: il 7/12 cresceva ancora): si rileggono 7 giorni.
+const dataDdt = (s: string) => {
+  const m = s.split(" · ")[0].match(/(\d{2})\/(\d{2})\/(\d{4})\s*$/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
+};
+// deno-lint-ignore no-explicit-any
+async function giroDdt(sb: any, cred: { username: string; password: string }, t0: number, giorniDdt: number | null) {
+  const ora = Number(new Date().toLocaleString("en-GB", { timeZone: "Europe/Rome", hour: "2-digit", hour12: false }));
+  const giorno = oggiRoma();
+  let { data: g } = await sb.from("msg_fornito_ddt_giro").select("*").order("id", { ascending: false }).limit(1).maybeSingle();
+  // Giro rimasto a metà da più di 3 ore: si chiude e se ne fa uno nuovo
+  if (g && !g.fine && Date.now() - new Date(g.inizio).getTime() > 3 * 3600000) {
+    await sb.from("msg_fornito_ddt_giro").update({ fine: new Date().toISOString(), errore: g.errore || "interrotto" }).eq("id", g.id);
+    g = { ...g, fine: new Date().toISOString() };
+  }
+  if (!g || g.fine) {
+    if (!giorniDdt && g && Date.now() - new Date(g.inizio).getTime() < 55 * 60000) return { ok: true, attesa: true };
+    if (!giorniDdt && (ora < 6 || ora > 22)) return { ok: true, fuori_orario: true };
+    const limite = new Date(new Date(giorno + "T12:00:00Z").getTime() - (giorniDdt || 7) * 86400000).toISOString().slice(0, 10);
+    const { data: nuovo, error } = await sb.from("msg_fornito_ddt_giro").insert({ limite }).select().single();
+    if (error) throw new Error("msg_fornito_ddt_giro: " + error.message);
+    g = nuovo;
+  }
+  const post = await poster(cred.username, cred.password);
+  const da = new Date(new Date(giorno + "T12:00:00Z").getTime() - 100 * 86400000).toISOString().slice(0, 10);
+  const filterModel = {
+    DATA_E_ORA: { filterType: "date", type: "inRange", dateFrom: da + " 00:00:00", dateTo: giorno + " 23:59:59" },
+    QTA_EVASO: { filterType: "number", type: "greaterThan", filter: 0 },
+  };
+  let row: number = g.next_row, letti: number = g.letti, senza: number = g.senza_ddt, ultima: string | null = g.ultima_data, fine = false;
+  while (!fine && Date.now() - t0 < BUDGET_MS) {
+    const d = await post("/api/dettaglio", {
+      nOrdini: [], allSelected: true, excludedNOrdini: [], filterModel,
+      searchMode: false, periodPreset: "all", pubPreset: "all", startRow: row, endRow: row + RIGHE_PER_PAGINA,
+      sortModel: [{ colId: "DOCUMENTI_USCITA", sort: "desc" }],
+    });
+    const righe: Record<string, unknown>[] = d.rows || [];
+    const viste = [];
+    for (const r of righe) {
+      const doc = String(r.DOCUMENTI_USCITA || ""), data = dataDdt(doc);
+      if (!data) { senza++; continue; }
+      if (data < g.limite) { fine = true; break; }
+      ultima = data;
+      const copie = Number(r.QTA_EVASO) || 0, td = String(r.TIPO_DOCUMENTO_LABEL || "");
+      if (!r.CHIAVE_ORDINE_VENDITA || copie <= 0) continue;
+      viste.push({
+        chiave: r.CHIAVE_ORDINE_VENDITA, data, ddt: doc.split(" · ")[0].split(" - ")[0].trim(),
+        tipo: /novit/i.test(td) ? "Novità" : "Rifornimento", editore_cod: String(r.EDITORE_COD || ""), editore_des: String(r.EDITORE_DES || "").trim(),
+        cliente: String(r.DEST_MERCI_COD || "").trim(), copie, valore: Math.round(copie * (Number(r.PREZZO_ATTUALE) || 0) * 100) / 100,
+      });
+    }
+    if (viste.length) {
+      const { error } = await sb.rpc("msg_fornito_ddt_viste", { p_giro: g.id, p_righe: viste });
+      if (error) throw new Error("msg_fornito_ddt_viste: " + error.message);
+    }
+    letti += viste.length;
+    row += righe.length;
+    if (righe.length < RIGHE_PER_PAGINA) fine = true;
+  }
+  await sb.from("msg_fornito_ddt_giro").update({ next_row: row, letti, senza_ddt: senza, ultima_data: ultima, errore: null }).eq("id", g.id);
+  if (fine) {
+    const { error } = await sb.rpc("msg_fornito_ddt_chiudi", { p_giro: g.id });
+    if (error) throw new Error("msg_fornito_ddt_chiudi: " + error.message);
+  }
+  return { ok: true, giro: g.id, limite: g.limite, next_row: row, letti, senza_ddt: senza, ultima_data: ultima, finito: fine };
+}
+
 Deno.serve(async (req) => {
   const t0 = Date.now();
   try {
@@ -265,6 +337,19 @@ Deno.serve(async (req) => {
           if (g) await sb.from("msg_evasioni_giro").update({ errore: msg.slice(0, 1000) }).eq("id", g.id);
         } catch (_e) { /* niente */ }
         return json({ error: "coda: " + msg }, 502);
+      }
+    }
+
+    if (body.ddt) {
+      try {
+        return json(await giroDdt(sb, cred, t0, Number(body.giorni_ddt) > 0 ? Number(body.giorni_ddt) : null));
+      } catch (e) {
+        const msg = (e as Error).message;
+        try {
+          const { data: g } = await sb.from("msg_fornito_ddt_giro").select("id").is("fine", null).order("id", { ascending: false }).limit(1).maybeSingle();
+          if (g) await sb.from("msg_fornito_ddt_giro").update({ errore: msg.slice(0, 1000) }).eq("id", g.id);
+        } catch (_e) { /* niente */ }
+        return json({ error: "ddt: " + msg }, 502);
       }
     }
 
