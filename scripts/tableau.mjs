@@ -208,10 +208,16 @@ async function editoriRese(page) {
 
 async function csvRese(page, vista, filtri) {
   const url = `${RESE}/${vista}.csv?` + new URLSearchParams(filtri);
-  const r = await page.evaluate(async (u) => {
-    const x = await fetch(u, { credentials: "include" });
-    return { stato: x.status, testo: await x.text() };
-  }, url);
+  // Tableau ogni tanto risponde 500 su un singolo editore: ritenta fino a 3 volte prima di dare errore
+  let r;
+  for (let tentativo = 1; tentativo <= 3; tentativo++) {
+    r = await page.evaluate(async (u) => {
+      const x = await fetch(u, { credentials: "include" });
+      return { stato: x.status, testo: await x.text() };
+    }, url);
+    if (r.stato === 200 || (r.stato < 500 && r.stato !== 429)) break;
+    if (tentativo < 3) await page.waitForTimeout(tentativo * 10000);
+  }
   if (r.stato !== 200) throw new Error(`${vista} ${r.stato}`);
   return righeCsv(r.testo);
 }
