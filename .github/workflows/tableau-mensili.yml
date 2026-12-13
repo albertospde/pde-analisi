@@ -7,7 +7,8 @@ name: Tableau e mensili
 #  - sell-out Arianna + Amazon da Tableau Cloud (scripts/tableau.mjs): ultimi 7 giorni e un pezzo di storico;
 #  - situazione rese dalla dashboard Tableau 12_Dashboard Rese (dal 9/12/2026, job "rese").
 # Alle 19:30 UTC (20:30 italiane, 21:30 con l'ora legale): dopo l'orario di lavoro, prima della chiusura
-# notturna (21-23 UTC). Secret: MSG_IMPORT_CRON_KEY (c'è già); l'utenza Tableau e l'accesso all'SFTP li
+# notturna (21-23 UTC). Dal 13/12/2026 lo avvia soprattutto Supabase (pg_cron tableau-mensili-avvio, 19:35 UTC,
+# workflow_dispatch): GitHub ritardava questo schedule anche di 7-15 ore, che resta come riserva. Secret: MSG_IMPORT_CRON_KEY (c'è già); l'utenza Tableau e l'accesso all'SFTP li
 # dà la edge function msg-import-automatico, dal Vault di Supabase.
 on:
   schedule:

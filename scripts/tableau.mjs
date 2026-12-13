@@ -397,6 +397,11 @@ async function main() {
   const browser = await chromium.launch();
   const page = await (await browser.newContext({ locale: "it-IT" })).newPage();
   let righeTot = 0, errori = 0;
+  // Ieri e l'altro ieri possono non essere ancora in Tableau (lo aggiorna in mattinata): se il CSV non ha i dati
+  // non è un errore, il giorno resta da caricare e lo riprende il giro successivo (dal 13/12/2026: GitHub lancia
+  // spesso il giro delle 19:30 UTC la mattina dopo, quando "ieri" è il giorno appena chiuso)
+  const recente = (g) => g >= iso(new Date(Date.now() - 2 * 86400000));
+  const nonPronti = new Set();
   try {
     await entra(page);
     console.log("Entrato in Tableau");
@@ -406,6 +411,7 @@ async function main() {
         const giorno = coda[k++];
         try {
           const r = await scaricaGiorno(page, giorno);
+          if (!r.ok && r.stato === 200 && recente(giorno)) { nonPronti.add(giorno); console.log(`${giorno}: non ancora in Tableau, si riprende al prossimo giro`); continue; }
           if (!r.ok) throw new Error(`CSV ${r.stato}`);
           const righe = convertiGiorno(giorno, r.testo);
           for (let j = 0; j < Math.max(righe.length, 1); j += BLOCCO) {
@@ -439,6 +445,7 @@ async function main() {
           const giorno = codaCli[kc++];
           try {
             const r = await scaricaGiorno(page, giorno, VISTA_CLI);
+            if (!r.ok && r.stato === 200 && recente(giorno)) { console.log(`${giorno} clienti: non ancora in Tableau, si riprende al prossimo giro`); continue; }
             if (!r.ok) throw new Error(`CSV ${r.stato}`);
             const righe = convertiClienti(r.testo);
             writeFileSync(`${CARTELLA_CLI}/${giorno}.json`, JSON.stringify(righe));
@@ -459,7 +466,8 @@ async function main() {
   } finally {
     await browser.close();
   }
-  const msg = `Sell-out Tableau${soloRecenti ? " (mezzogiorno, ultimi 7 giorni)" : ""}: ${coda.length - errori} giorni caricati (${righeTot} righe), ${errori} con errori`;
+  const attesa = nonPronti.size ? `, ${nonPronti.size} non ancora in Tableau (${[...nonPronti].sort().join(", ")})` : "";
+  const msg = `Sell-out Tableau${soloRecenti ? " (mezzogiorno, ultimi 7 giorni)" : ""}: ${coda.length - errori - nonPronti.size} giorni caricati (${righeTot} righe), ${errori} con errori${attesa}`;
   console.log(msg);
   await job("registra", { ok: errori === 0, messaggio: msg });
   process.exit(errori ? 1 : 0);

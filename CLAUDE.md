@@ -41,6 +41,9 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   ultimi 7 giorni + storico + sellout per cliente in Parquet; a mezzogiorno (dal lunedì al sabato, `SOLO_RECENTI`)
   solo gli ultimi 7 giorni. Tableau completa i giorni recenti in ritardo e GitHub a volte salta il lancio serale:
   prima di spiegare un sellout strano guardare `msg_sellout_caricati` (copie e ora di caricamento per giorno).
+  Dal 13/12/2026 il giro serale lo avvia Supabase (pg_cron `tableau-mensili-avvio` 19:35 UTC → `tableau_mensili_avvia`,
+  workflow_dispatch): lo schedule GitHub partiva con ore di ritardo. Ieri e l'altro ieri non ancora in Tableau non
+  sono errori (log "non ancora in Tableau"): si riprendono al giro successivo.
 - Righe evase oggi (`docs/sql/2026-12-10-evasioni-coda.sql`): il portale ignora i filtri di testo su `DOCUMENTI_USCITA`
   e il filtro numerico sulla chiave; i filtri "equals" sullo stato e `nOrdini` con `allSelected: false` funzionano.
   `impegnato-sync` con `{coda: true}` (job `evasioni-coda` ogni 3 minuti, un giro all'ora) rilegge le righe negli
