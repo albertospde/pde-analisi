@@ -44,6 +44,14 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   Dal 13/12/2026 il giro serale lo avvia Supabase (pg_cron `tableau-mensili-avvio` 19:35 UTC → `tableau_mensili_avvia`,
   workflow_dispatch): lo schedule GitHub partiva con ore di ritardo. Ieri e l'altro ieri non ancora in Tableau non
   sono errori (log "non ancora in Tableau"): si riprendono al giro successivo.
+- Esclusioni del sellout (dal 14/12/2026, `docs/sql/2026-12-14-sellout-esclusioni.sql`), **solo PDE Analisi**: regole
+  editore + gruppo clienti in `msg_sellout_esclusioni` (oggi Amazon per Mediterranee 58, Arkeios 934, Studio Tesi 992,
+  Amrita 995, Hermes 308). `msg_sellout_giorno` e i riepiloghi restano interi (li legge anche la Publisher Edition,
+  `ed_sellout_*`). `scripts/sellout_clienti_parquet.py` calcola ogni sera dal Parquet per cliente le copie da togliere
+  per giorno ed EAN in `msg_sellout_escluso` (giorni nuovi + quelli non calcolati con la versione attuale delle regole:
+  cambiando le regole, la sera dopo ricalcola tutto). Le `msg_sellout_editori/serie/titoli/titolo` le sottraggono; la
+  pagina le toglie dal sellout per cliente in DuckDB (`msg_sellout_esclusioni_pagina`). A mezzogiorno non si calcolano:
+  i giorni ricaricati a mezzogiorno restano con l'esclusione della sera prima fino al giro serale.
 - Righe evase oggi (`docs/sql/2026-12-10-evasioni-coda.sql`): il portale ignora i filtri di testo su `DOCUMENTI_USCITA`
   e il filtro numerico sulla chiave; i filtri "equals" sullo stato e `nOrdini` con `allSelected: false` funzionano.
   `impegnato-sync` con `{coda: true}` (job `evasioni-coda` ogni 3 minuti, un giro all'ora) rilegge le righe negli

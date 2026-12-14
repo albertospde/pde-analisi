@@ -3416,8 +3416,14 @@ async function preparaSoClienti(date){
     })().catch(e => { SOC.prezzi = null; throw e; });
   }
   await SOC.prezzi;
+  // Esclusioni del sellout (docs/sql/2026-12-14-sellout-esclusioni.sql): editore + clienti esclusi, come nel database
+  if (!SOC.esclusi) SOC.esclusi = rpcDb('msg_sellout_esclusioni_pagina', {}).then(r => (r || []).filter(x => x.clienti && x.clienti.length)
+    .map(x => `(t.codice_editore = ${sqlTesto(x.codice_editore)} and ${sqlIn('s.codice_cliente', x.clienti)}`
+      + (x.dal ? ` and s.data >= date ${sqlTesto(x.dal)}` : '') + (x.al ? ` and s.data <= date ${sqlTesto(x.al)}` : '') + ')').join(' or '))
+    .catch(e => { console.warn('Esclusioni sellout:', e); SOC.esclusi = null; return ''; });
+  const esclusi = await SOC.esclusi;
   const coperti = new Set(el.flatMap(f => f.giorni || []));
-  return { con, giorni: giorni.filter(g => coperti.has(g)), mancano: giorni.filter(g => !coperti.has(g)).length,
+  return { con, giorni: giorni.filter(g => coperti.has(g)), mancano: giorni.filter(g => !coperti.has(g)).length, esclusi,
     sorgente: `read_parquet([${el.map(f => sqlTesto(SOC.file.get(chiave(f)))).join(',')}])` };
 }
 // Sellout per cliente sommato per 'data' | 'ean' | 'codice_editore' | 'codice_cliente', con i filtri della pagina
@@ -3434,6 +3440,7 @@ async function soClienti(date, per, f = {}){
   if (editori) w.push(sqlIn('t.editore', editori));
   if (ean) w.push(`s.ean = ${sqlTesto(ean)}`);
   if (f.eans) w.push(sqlIn('s.ean', f.eans));
+  if (p.esclusi) w.push(`not coalesce(${p.esclusi}, false)`);
   const col = per === 'data' ? `strftime(s.data, '%Y-%m-%d')` : per === 'codice_editore' ? 't.codice_editore' : `s.${per}`;
   const r = await p.con.query(`select ${col} k, sum(s.copie)::double copie, sum(s.copie * coalesce(pr.prezzo, 0))::double valore
     from ${p.sorgente} s left join titoli t using (ean) left join so_prezzi pr using (ean) where ${w.join(' and ')} group by 1`);
