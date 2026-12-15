@@ -77,7 +77,9 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
 - Avanzamento giornata si apre su oggi (dal 15/12/2026): in alto "Evasioni di oggi" (evaso = ultima foto − prima foto del giorno, più
   le righe uscite dalla coda), sotto i DDT degli ultimi 7 giorni con la riga di oggi evidenziata. I DDT datati oggi nel portale
   quasi non ci sono (3-8 righe al giorno, gli altri arrivano dal giorno dopo): non è un errore del robot. Finestra di 100 giorni
-  verificata: le righe evase nuove sono le stesse della foto su un anno.
+  verificata: le righe evase nuove sono le stesse della foto su un anno. "In partenza adesso" = righe 3-Completo e 4-Pallettizzato
+  ancora in coda (`msg_evasioni_in_partenza`, `docs/sql/2026-12-15-evasioni-in-partenza.sql`): è una stima.
+  Istogramma lunedì-domenica (`disegnaSettimana`): evaso registrato nel giorno (foto, totale PDE, dal 10/12/2026) o per data del DDT.
 - Righe evase oggi (`docs/sql/2026-12-10-evasioni-coda.sql`): il portale ignora i filtri di testo su `DOCUMENTI_USCITA`
   e il filtro numerico sulla chiave; i filtri "equals" sullo stato e `nOrdini` con `allSelected: false` funzionano.
   `impegnato-sync` con `{coda: true}` (job `evasioni-coda` ogni 3 minuti, un giro all'ora) rilegge le righe negli
