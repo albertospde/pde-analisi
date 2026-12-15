@@ -72,6 +72,20 @@ function leggiPpsvmagg(testo) {
   return { dataFile, righeFile: lette, movimenti, titoli: [...titoli.values()], clienti: [...clienti.values()], tot };
 }
 
+// DDT delle librerie (posizioni 99-106 delle righe di reso, al massimo 8 caratteri), uno per giorno e cliente:
+// servono alla Situazione rese per riconoscere quelle già registrate (docs/sql/2026-12-15-rese-calcolo.sql)
+function ddtReso(testo) {
+  const m = new Map();
+  for (const r of testo.split(/\r?\n/)) {
+    if (!r.startsWith("MAMA") || r.charAt(265) !== "R") continue;
+    const ddt = campo(r, 99, 106);
+    if (!ddt) continue;
+    const k = `${data8(campo(r, 19, 26))}\t${campo(r, 39, 46)}\t${ddt}`;
+    m.set(k, (m.get(k) || 0) + intero(r, 47, 51));
+  }
+  return [...m].map(([k, copie]) => [...k.split("\t"), copie]);
+}
+
 const decodifica = buf => new TextDecoder("windows-1252").decode(buf);
 const euro = c => (c / 100).toFixed(2);
 const riepilogo = p => `${p.righeFile} righe del file → ${p.movimenti.length} movimenti · fornite ${p.tot.F.copie} copie (${euro(p.tot.F.netto)} €) · rese ${p.tot.R.copie} copie (${euro(p.tot.R.netto)} €)`;
@@ -97,7 +111,8 @@ async function importa(f) {
   const t0 = Date.now();
   const res = await fetch(f.url);
   if (!res.ok) throw new Error(`file non leggibile (${res.status})`);
-  const p = leggiPpsvmagg(decodifica(new Uint8Array(await res.arrayBuffer())));
+  const testoFile = decodifica(new Uint8Array(await res.arrayBuffer()));
+  const p = leggiPpsvmagg(testoFile);
 
   await job("inizia", { file: f.file, nome_file: f.nome_remoto, data_file: p.dataFile, righe_file: p.righeFile });
   for (let k = 0; k < Math.max(p.titoli.length, p.clienti.length); k += BLOCCO) {
@@ -119,6 +134,12 @@ async function importa(f) {
   await job("registra", { ok: uguali, messaggio: `Importato ${testo}` });
   // Nel log pubblico di GitHub solo i conteggi delle righe, niente copie né importi
   console.log(`${uguali ? "OK " : "KO "} ${f.nome_remoto}: ${p.righeFile} righe del file → ${db.righe_caricate} nel database, totali ${uguali ? "uguali al file" : "DIVERSI dal file"} (${Math.round((Date.now() - t0) / 1000)}s)`);
+  // In più, senza bloccare l'importazione se non riesce
+  try {
+    const ddt = ddtReso(testoFile);
+    for (let k = 0; k < ddt.length; k += BLOCCO) await job("reso-ddt", { righe: ddt.slice(k, k + BLOCCO) });
+    console.log(`    DDT dei resi: ${ddt.length}`);
+  } catch (e) { console.log(`    DDT dei resi non salvati: ${String(e.message || e).slice(0, 200)}`); }
   return uguali;
 }
 

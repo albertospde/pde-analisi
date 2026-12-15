@@ -38,7 +38,7 @@ Affidabilità: ✅ verificato con dati esterni o formule su tutte le righe · �
 | 85-87 | Codice | 006 | ❓ | |
 | 89-91 | Dilazione | 090 | 🟡 | 060/090/120/360: giorni di pagamento |
 | 98 | Tipo cliente | C | ❓ | C / R / A / spazio |
-| 99-106 | Codice destinatario | 7664699 | 🟡 | punto di consegna |
+| 99-106 | Fornito: codice destinatario · Reso: **numero di DDT della libreria** | 7664699 | 🟡 / ✅ | sul reso è il DDT (primi 8 caratteri), verificato il 15/12/2026 con le rese aperte di Tableau |
 | 107-112 | Data ordine | 261009 | 🟡 | AAMMGG, sempre ≤ data documento |
 | 113-142 | Ragione sociale | MF INGROSSO SPA | ✅ | |
 | 143-172 | Indirizzo | VIA DEL COMMERCIO, 1 | ✅ | |

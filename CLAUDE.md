@@ -36,6 +36,13 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   (le letture Tableau, anche a mezzogiorno: workflow con `SOLO_TITOLI`). Netto stimato = fornito oggi − reso
   dell'ultimo giorno lavorato. Dal 10/12 la finestra della foto è di un anno (`dal` nella foto: la pagina confronta
   solo foto con la stessa finestra).
+- Situazione rese, calcolo nostro (dal 15/12/2026, `docs/sql/2026-12-15-rese-calcolo.sql`; sostituisce la lettura per stati):
+  Messaggerie lascia aperte rese già registrate (il cliente spedisce senza il numero assegnato). La pagina legge le rese aperte riga
+  per riga (`msg_rese_aperte_dati`), le abbina copia per copia al reso dei Parquet (stesso cliente ed EAN dalla data del DDT) e
+  conta "in arrivo" solo le copie non registrate con DDT degli ultimi 30 giorni (`RESE_GIORNI`). Fuori dal totale: già registrate,
+  mai arrivate, ferme in magazzino. Il foglio non segue il periodo. "In libreria" resta di Tableau, a mesi interi.
+  Posizioni 99-106 delle righe di reso = DDT della libreria: l'importazione automatica lo salva in `msg_reso_ddt` (azione
+  `reso-ddt`); per ora serve solo a scrivere "stesso DDT" accanto alla resa. Il DDT spesso cambia: l'abbinamento resta su cliente ed EAN.
 - Fornito per data del DDT (dal 10/12/2026 pomeriggio, `docs/sql/2026-12-10-fornito-ddt.sql`): il blocco in alto di
   Avanzamento giornata. Ogni riga evasa ha `DOCUMENTI_USCITA` = "numero DDT / riga - gg/mm/aaaa" (più DDT separati da
   " · ", il più recente per primo) e il portale **ordina** per quel campo (`N_DOC_USCITA` invece dà errore).
@@ -73,8 +80,8 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   La pagina legge `msg_rese_tableau(p_codici)` solo per "in libreria". Dal 10/12/2026 lo stesso job scarica anche i fogli
   nascosti "Titoli/Cliente" (export Campi incrociati, ultimi 6 mesi, tutti gli editori) in `msg_rese_titoli`
   (azione `rese-titoli` di msg-import-automatico): rese aperte in viaggio (senza protocollo), in magazzino e in
-  approvazione, per EAN, cliente e data DDT. La pagina legge `msg_rese_titoli_riepilogo` ed `msg_rese_titoli_elenco`;
-  le lavorate vengono dal reso dei movimenti (`msg_analisi_andamento`, `msg_analisi_titoli`). Rese Digital (`rese-sync`, job `rese-avvio` / `rese-prosegui`) non si usa più.
+  approvazione, per EAN, cliente e data DDT. La pagina le legge con
+  `msg_rese_aperte_dati` (vedi sopra); `msg_rese_titoli_riepilogo` ed `_elenco` non le usa più. Rese Digital (`rese-sync`, job `rese-avvio` / `rese-prosegui`) non si usa più.
 
 ## Database (Supabase tdflwenlylhctxssatax)
 
