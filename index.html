@@ -984,6 +984,16 @@ function editoriBase(elenco, codici){
 }
 // Il portale Messaggerie scrive i codici a tre cifre (022), l'anagrafica dei titoli no (22): si passano in tutti e due i modi
 const codiciPortale = codici => [...new Set(codici.flatMap(c => /^\d{1,2}$/.test(c) ? [c, c.padStart(3, '0')] : [c]))];
+// Editori non ancora nei movimenti (New Entry: i dati prima dell'ingresso sono esclusi) ma già nel portafoglio ordini:
+// entrano nell'elenco con l'account di ranking_editori, altrimenti in evasioni risulterebbero senza account
+function aggiungiInArrivo(elenco, codici, ranking){
+  const senzaZeri = c => String(c || '').trim().replace(/^0+/, ''), visti = new Set(elenco.map(e => e.editore));
+  const account = new Map(ranking.filter(x => (x.account_editore || '').trim()).map(x => [senzaZeri(x.codice_editore), x.account_editore.trim()]));
+  codici.forEach(c => {
+    const a = account.get(senzaZeri(c.codice));
+    if (a && !visti.has(c.editore)) { visti.add(c.editore); elenco.push({ editore: c.editore, account: a }); }
+  });
+}
 const sceltaEditori = () => !!(an.soloAccount || an.f.account || an.f.editori);
 
 // Editori ammessi da account ed editori scelti (f = filtri applicati o bozza)
@@ -1174,7 +1184,9 @@ async function avviaAnalisi(){
   $('a-contenuto').classList.toggle('hidden', !an.giorni.length);
   if (!an.giorni.length) return;
   // Editori e account di tutto il periodo disponibile, per le liste del pannello
-  const [elencoEd, codiciEd, elencoCl] = await Promise.all([rpc('msg_analisi_elenco_editori', {}), rpc('msg_analisi_codici_editori', {}), rpc('msg_analisi_elenco_clienti', {})]);
+  const [elencoEd, codiciEd, elencoCl, ranking] = await Promise.all([rpc('msg_analisi_elenco_editori', {}), rpc('msg_analisi_codici_editori', {}), rpc('msg_analisi_elenco_clienti', {}),
+    sb.from('ranking_editori').select('codice_editore,account_editore').eq('attivo', true).then(({ data, error }) => { if (error) console.warn('Account editori:', error); return data || []; })]);
+  aggiungiInArrivo(elencoEd, codiciEd, ranking);
   an.base = editoriBase(elencoEd, codiciEd);
   an.tuttiEditori = gruppiEditori(elencoEd.filter(e => !an.base.fuori.has(e.editore)), codiciEd.filter(c => !EDITORI_ESCLUSI.has(c.codice))); an.tuttiClienti = elencoCl;
   if (an.soloAccount) { an.tuttiEditori = an.tuttiEditori.filter(e => accountDi(e) === an.soloAccount); an.avvAccount = an.soloAccount; }
