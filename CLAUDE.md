@@ -7,6 +7,9 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
 
 - `index.html`: tutta l'app (HTML, CSS, JS in un file), pubblicata su GitHub Pages (repo albertospde/pde-analisi).
   Accesso limitato da `UTENTI_AMMESSI`; la card in PDE Hub ha `data-solo-per` con gli stessi indirizzi.
+  Dal 15/12/2026 entrano anche gli 8 account editori (`UTENTI_ACCOUNT`, indirizzo → account): solo Avanzamento evasioni e solo i
+  loro editori (limite della pagina, non del database). Stessi indirizzi in `data-solo-per` e in `anche` di
+  `PDE HUB/assets/pde-accesso.js`. `?account=CALAVETTA` fa vedere ai gestori la pagina come quell'account.
 - `scripts/importa-ppsvmagg.mjs`: import automatico dei giornalieri, lanciato dal workflow `.github/workflows/importa-ppsvmagg.yml`.
 - `scripts/archivia_parquet.py`: archivia i movimenti in Parquet (bucket `msg-parquet`), passo del workflow del mattino.
 - `scripts/importa_storico.py`: import dei mensili dal PC (`--leggi`, `--solo-movimenti`, `--uscite`, `--giornalieri`).

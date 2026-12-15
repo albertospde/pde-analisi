@@ -340,6 +340,7 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .tab-gest .gg{font-weight:700;white-space:nowrap;} .tab-gest .gg.vecchio{color:var(--giu);}
 .tab-gest .st-ok{color:var(--su);font-weight:600;} .tab-gest .st-no{color:var(--giu);font-weight:600;}
 .avv-soglia{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;color:var(--muted);} .avv-soglia select{width:auto;padding:4px 8px;font-size:12px;}
+body.solo-account [data-view=sftp],body.solo-account .foglio-btn:not([data-foglio=evasioni]),body.solo-account .f-box:has(#f-account){display:none;}
 .foglio-num{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--ko);color:#fff;font-size:11px;line-height:18px;}
 .tab-pren tfoot td{font-weight:700;border-top:2px solid var(--border);}
 .tab-stati .st-nome{width:200px;}
@@ -671,13 +672,6 @@ td.muto{color:var(--muted);}
      </div>
      <!-- Foglio Avanzamento evasioni: segue solo il filtro editori -->
      <div id="foglio-evasioni" data-foglio="evasioni" class="hidden">
-      <!-- Avviso agli account: titoli senza copie con ordini in attesa, non ancora segnalati all'editore -->
-      <div class="card hidden" id="a-card-avviso">
-        <div class="viz-testa"><h2>⚠ Titoli da segnalare agli editori</h2><div class="avv-soglia" id="a-avv-soglia"></div></div>
-        <p class="sub" id="a-avv-sub"></p>
-        <div id="a-avv"></div>
-        <div id="a-avv-titoli"></div>
-      </div>
       <p class="nota hidden" id="a-imp-vuoto" style="padding:30px 0;">Nessun dato sull'impegnato per gli editori scelti.</p>
       <!-- Impegnato: fotografia del portafoglio ordini Messaggerie presa ogni mattina presto (edge function impegnato-sync) -->
       <div class="card hidden" id="a-card-impegnato">
@@ -688,6 +682,13 @@ td.muto{color:var(--muted);}
         <div id="a-impegnato-stati"></div>
         <div id="a-imp-clienti"></div>
         <div id="a-prenotato"></div>
+      </div>
+      <!-- Avviso agli account: titoli senza copie con ordini in attesa, non ancora segnalati all'editore -->
+      <div class="card hidden" id="a-card-avviso">
+        <div class="viz-testa"><h2>⚠ Titoli da segnalare agli editori</h2><div class="avv-soglia" id="a-avv-soglia"></div></div>
+        <p class="sub" id="a-avv-sub"></p>
+        <div id="a-avv"></div>
+        <div id="a-avv-titoli"></div>
       </div>
      </div>
      <!-- Foglio Situazione rese: rese aperte dalla dashboard Tableau "12_Dashboard Rese" (lette ogni sera dal robot),
@@ -802,6 +803,18 @@ const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 const HUB_URL = 'https://albertospde.github.io/pde-hub/';
 // Per ora l'app è visibile solo a questi utenti (come la card nel Hub: data-solo-per)
 const UTENTI_AMMESSI = ['alberto.simola@pde.it', 'elisa.ferrario@pde.it', 'emidio.portelli@pde.it'];
+// Account editori: entrano solo in Avanzamento evasioni, con i soli editori del loro account (ranking_editori.account_editore).
+// È un limite della pagina: nel database sono amministratori. Stessi indirizzi nella card del Hub e in pde-accesso.js
+const UTENTI_ACCOUNT = {
+  'claudia.brizzi@pde.it': 'BRIZZI',
+  'claudia.calavetta@pde.it': 'CALAVETTA',
+  'valeria.pallotta@pde.it': 'PALLOTTA',
+  'roberta.parrella@pde.it': 'PARRELLA',
+  'giulia.passarini@pde.it': 'PASSARINI',
+  'federica.sala@pde.it': 'SALA',
+  'amaranta.valzasina@pde.it': 'VALZASINA',
+  'gabriele.ventura@pde.it': 'VENTURA',
+};
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
@@ -812,7 +825,12 @@ async function avvia(){
   if (!session) { $('login').classList.remove('hidden'); return; }
   // Accesso riservato agli utenti in UTENTI_AMMESSI che sono anche amministratori PDE
   // (il secondo è lo stesso controllo delle policy RLS sui dati)
-  const ammesso = UTENTI_AMMESSI.includes((session.user.email || '').toLowerCase());
+  const email = (session.user.email || '').toLowerCase(), gestore = UTENTI_AMMESSI.includes(email);
+  // ?account=CALAVETTA: i tre gestori vedono la pagina come quell'account
+  const prova = gestore && new URLSearchParams(location.search).get('account');
+  an.soloAccount = gestore ? Object.values(UTENTI_ACCOUNT).find(a => a === (prova || '').toUpperCase()) || null : UTENTI_ACCOUNT[email] || null;
+  document.body.classList.toggle('solo-account', !!an.soloAccount);
+  const ammesso = gestore || !!an.soloAccount;
   const { data: admin } = ammesso ? await sb.rpc('_is_admin_pde') : { data: false };
   if (!ammesso || admin !== true) {
     document.body.innerHTML = `<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;">
@@ -831,11 +849,12 @@ async function avvia(){
 
 /* ═════════ NAVIGAZIONE ═════════ */
 function mostraVista(v){
+  if (an.soloAccount) v = 'analisi';
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === v));
   $('view-analisi').classList.toggle('hidden', v !== 'analisi');
   $('view-sftp').classList.toggle('hidden', v !== 'sftp');
   $('view-collane').classList.toggle('hidden', v !== 'collane');
-  history.replaceState(null, '', v === 'analisi' ? location.pathname : '#' + v);
+  history.replaceState(null, '', v === 'analisi' ? location.pathname + (an.soloAccount ? location.search : '') : '#' + v);
   if (v === 'collane') caricaCollane();
   if (v === 'sftp') caricaSftp();
   if (v === 'analisi') avviaAnalisi();
@@ -955,7 +974,7 @@ const descrizioneTipi = () => (filtroTipi() || []).map(k => TIPI.find(t => t[0] 
 // Editori ammessi da account ed editori scelti (f = filtri applicati o bozza)
 const editoreAmmesso = (f, e) => (!f.account || f.account.has(accountDi(e))) && (!f.editori || f.editori.has(e.editore));
 // Elenco da passare alle RPC: null = nessun filtro sugli editori
-const filtroEditori = () => !an.f.account && !an.f.editori ? null : an.tuttiEditori.filter(e => editoreAmmesso(an.f, e)).flatMap(e => e.nomi);
+const filtroEditori = () => !an.soloAccount && !an.f.account && !an.f.editori ? null : an.tuttiEditori.filter(e => editoreAmmesso(an.f, e)).flatMap(e => e.nomi);
 /* Editori per codice: stesso codice editore = una riga sola (Harper Collins, Harper Collins Ragazzi e Midnight HC);
    un editore con due codici li unisce. Nome = quello con più titoli. e.editore è il nome del gruppo, e.nomi quelli nel database */
 function gruppiEditori(elenco, codici){
@@ -1098,6 +1117,7 @@ function cambiaUnita(box, u){
    Situazione rese (rese in lavorazione). Gli ultimi due seguono solo il filtro editori. Si ricorda l'ultimo aperto. */
 const FOGLI = ['dati', 'evasioni', 'rese', 'giornata'];
 function mostraFoglio(f){
+  if (an.soloAccount) f = 'evasioni';
   an.foglio = f;
   document.querySelectorAll('.foglio-btn').forEach(b => { b.classList.toggle('attivo', b.dataset.foglio === f); b.setAttribute('aria-selected', b.dataset.foglio === f); });
   FOGLI.forEach(x => $('foglio-' + x).classList.toggle('hidden', x !== f));
@@ -1107,7 +1127,7 @@ function mostraFoglio(f){
   $('f-riepilogo').classList.toggle('hidden', f !== 'dati');
   // Filtri cambiati in un altro foglio: i Dati si rileggono quando si torna lì
   if (f === 'dati' && an.datiVecchi && an.f) { an.datiVecchi = false; aggiornaAnalisi(); }
-  try { localStorage.setItem('pde-analisi-foglio', f); } catch (e) {}
+  if (!an.soloAccount) try { localStorage.setItem('pde-analisi-foglio', f); } catch (e) {}
   // Il grafico disegnato mentre il foglio era nascosto non conosce la sua larghezza: si ridisegna
   if (f === 'dati' && an.serie) disegnaGrafico(an.serie);
   // Avanzamento giornata: si rilegge all'apertura e ogni 5 minuti finché il foglio è aperto
@@ -1141,6 +1161,7 @@ async function avviaAnalisi(){
   // Editori e account di tutto il periodo disponibile, per le liste del pannello
   const [elencoEd, codiciEd, elencoCl] = await Promise.all([rpc('msg_analisi_elenco_editori', {}), rpc('msg_analisi_codici_editori', {}), rpc('msg_analisi_elenco_clienti', {})]);
   an.tuttiEditori = gruppiEditori(elencoEd, codiciEd); an.tuttiClienti = elencoCl;
+  if (an.soloAccount) { an.tuttiEditori = an.tuttiEditori.filter(e => accountDi(e) === an.soloAccount); an.avvAccount = an.soloAccount; }
   if (!an.f) an.f = filtriIniziali();
   else {
     // Scorciatoia o mesi interi: i nuovi file importati allungano il periodo
@@ -1148,6 +1169,8 @@ async function avviaAnalisi(){
     an.f.date = nuovi || new Set([...an.f.date].filter(g => an.giorni.includes(g)));
   }
   if (!an.f.date.size) an.f = filtriIniziali();
+  // Account editore: solo il foglio Avanzamento evasioni, gli altri dati non si leggono
+  if (an.soloAccount) { caricaBozza(); await caricaImpegnato(); return; }
   await aggiornaAnalisi();
 }
 
@@ -1181,7 +1204,7 @@ function preparaPannello(){
       LIVELLI.forEach(l => an.f[l.k] = b[l.k]);
       if (an.foglio === 'rese') { an.f.date = b.date; an.f.regola = b.regola; }
       an.datiVecchi = true;
-      caricaBozza(); caricaImpegnato(); caricaRese();
+      caricaBozza(); caricaImpegnato(); if (!an.soloAccount) caricaRese();
       if (an.foglio === 'giornata') caricaGiornata();
       return;
     }
@@ -1599,7 +1622,7 @@ async function aggiornaDettaglio(n = ++an.richiesta){
    impegnato-sync e non cambia durante la giornata. Segue solo il filtro editori (per codice editore Messaggerie);
    periodo, clienti e titolo non si applicano al portafoglio. Sotto, in piccolo, il prenotato in attesa di disponibilità. */
 // Codici editore Messaggerie degli editori filtrati (null = tutti)
-const codiciEditoriFiltro = () => !an.f.account && !an.f.editori ? null
+const codiciEditoriFiltro = () => !an.soloAccount && !an.f.account && !an.f.editori ? null
   : [...new Set(an.tuttiEditori.filter(e => editoreAmmesso(an.f, e)).flatMap(e => e.codici ? e.codici.split(', ') : []))];
 
 /* Situazione rese. Rese aperte dalla dashboard Tableau di Messaggerie "12_Dashboard Rese", lette ogni sera dal robot
