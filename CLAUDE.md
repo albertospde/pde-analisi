@@ -39,8 +39,10 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
 - Situazione rese, calcolo nostro (dal 15/12/2026, `docs/sql/2026-12-15-rese-calcolo.sql`; sostituisce la lettura per stati):
   Messaggerie lascia aperte rese già registrate (il cliente spedisce senza il numero assegnato). La pagina legge le rese aperte riga
   per riga (`msg_rese_aperte_dati`), le abbina copia per copia al reso dei Parquet (stesso cliente ed EAN dalla data del DDT) e
-  conta "in arrivo" solo le copie non registrate con DDT degli ultimi 30 giorni (`RESE_GIORNI`). Fuori dal totale: già registrate,
-  mai arrivate, ferme in magazzino. Il foglio non segue il periodo. "In libreria" resta di Tableau, a mesi interi.
+  conta "da aspettarsi" (in viaggio + in magazzino) tutte le copie non registrate, di qualunque data: la regola dei 30 giorni è stata
+  tolta dall'utente lo stesso giorno. Fuori dal totale: già registrate, da autorizzare, in libreria (Tableau, ultimi 4 mesi interi).
+  Grafico "Reso lavorato giorno per giorno" (`disegnaReseGiorni`): reso dei file per data, con l'anno prima; il mese o l'anno si
+  sceglie nel riquadro, il foglio non segue il periodo del pannello.
   Posizioni 99-106 delle righe di reso = DDT della libreria: l'importazione automatica lo salva in `msg_reso_ddt` (azione
   `reso-ddt`); per ora serve solo a scrivere "stesso DDT" accanto alla resa. Il DDT spesso cambia: l'abbinamento resta su cliente ed EAN.
 - Fornito per data del DDT (dal 10/12/2026 pomeriggio, `docs/sql/2026-12-10-fornito-ddt.sql`): il blocco in alto di
