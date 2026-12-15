@@ -74,6 +74,10 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   cambiando le regole, la sera dopo ricalcola tutto). Le `msg_sellout_editori/serie/titoli/titolo` le sottraggono; la
   pagina le toglie dal sellout per cliente in DuckDB (`msg_sellout_esclusioni_pagina`). A mezzogiorno non si calcolano:
   i giorni ricaricati a mezzogiorno restano con l'esclusione della sera prima fino al giro serale.
+- Avanzamento giornata si apre su oggi (dal 15/12/2026): in alto "Evasioni di oggi" (evaso = ultima foto − prima foto del giorno, più
+  le righe uscite dalla coda), sotto i DDT degli ultimi 7 giorni con la riga di oggi evidenziata. I DDT datati oggi nel portale
+  quasi non ci sono (3-8 righe al giorno, gli altri arrivano dal giorno dopo): non è un errore del robot. Finestra di 100 giorni
+  verificata: le righe evase nuove sono le stesse della foto su un anno.
 - Righe evase oggi (`docs/sql/2026-12-10-evasioni-coda.sql`): il portale ignora i filtri di testo su `DOCUMENTI_USCITA`
   e il filtro numerico sulla chiave; i filtri "equals" sullo stato e `nOrdini` con `allSelected: false` funzionano.
   `impegnato-sync` con `{coda: true}` (job `evasioni-coda` ogni 3 minuti, un giro all'ora) rilegge le righe negli

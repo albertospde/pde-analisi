@@ -727,18 +727,19 @@ td.muto{color:var(--muted);}
           ordini e impegnato dalle foto ogni 15 minuti, reso dall'ultimo file e dalle letture Tableau -->
      <div id="foglio-giornata" data-foglio="giornata" class="hidden">
       <div class="card">
+        <div class="viz-testa"><h2>Evasioni di oggi</h2><span class="agg-ora hidden" id="g-ev-agg"></span></div>
+        <p class="sub" id="g-ev-sub"></p>
+        <div class="kpi-riga" id="g-kpi"></div>
+        <h3 class="rese-h" style="margin:14px 0 6px">Chi c'è dentro: righe evase oggi</h3>
+        <div id="g-ev"></div>
+      </div>
+      <div class="card">
         <div class="viz-testa"><h2>Fornito per data del DDT</h2><span class="agg-ora hidden" id="g-agg"></span></div>
         <p class="sub" id="g-sub"></p>
-        <div class="kpi-riga" id="g-kpi"></div>
         <h3 class="rese-h" style="margin:10px 0 6px">Ultimi 7 giorni</h3>
         <div class="tbl-wrap" id="g-giorni"></div>
         <h3 class="rese-h" style="margin:14px 0 6px" id="g-det-tit"></h3>
         <div id="g-det"></div>
-      </div>
-      <div class="card">
-        <div class="viz-testa"><h2>Chi c'è dentro: righe evase oggi</h2><span class="agg-ora hidden" id="g-ev-agg"></span></div>
-        <p class="sub" id="g-ev-sub"></p>
-        <div id="g-ev"></div>
       </div>
       <div class="card">
         <div class="viz-testa"><h2>Reso</h2></div>
@@ -1966,7 +1967,7 @@ async function caricaDettaglioDdt(){
   const b = (v, t) => `<button type="button" class="btn btn-sec btn-sm${liv === v ? ' attivo' : ''}" data-ddt-liv="${v}" aria-pressed="${liv === v}">${esc(t)}</button>`;
   let h = `<div class="f-scelte" style="margin-bottom:10px">${LIV_DDT.map(([v, t]) => b(v, t)).join('')}</div>`;
   if (righe === null) h += '<p class="nota">Dettaglio non disponibile.</p>';
-  else if (!righe.length) h += '<p class="nota">Nessun DDT in questo giorno con questi filtri.</p>';
+  else if (!righe.length) h += `<p class="nota">${d === isoOggi() ? 'Messaggerie non ha ancora caricato nel portale DDT datati oggi: di solito arrivano dal giorno dopo. L\'evaso di oggi è nel riquadro in alto.' : 'Nessun DDT in questo giorno con questi filtri.'}</p>`;
   else {
     const tot = k => righe.reduce((s, x) => s + Number(x[k] || 0), 0), totV = tot('valore');
     const nomeLiv = LIV_DDT.find(x => x[0] === liv)[1];
@@ -2005,9 +2006,10 @@ function disegnaEvasioniGiorno(righe, st, liv, filtrato){
     agg.textContent = 'Ultimo giro alle ' + oraDi(fin); agg.classList.remove('hidden');
     agg.classList.toggle('vecchio', Date.now() - new Date(fin) > 90 * 60000);
   } else agg.classList.add('hidden');
-  $('g-ev-sub').textContent = 'Ogni ora il robot rilegge le righe pronte a partire (inserite, pianificate, complete, pallettizzate) e cerca '
+  $('g-ev-sub').textContent = 'Evaso che Messaggerie registra oggi nel portale: in gran parte ha il DDT di ieri o dei giorni prima, perché il portale '
+    + 'riceve i DDT in ritardo. Il totale si aggiorna ogni 15 minuti; per il dettaglio, ogni ora il robot rilegge le righe pronte a partire (inserite, pianificate, complete, pallettizzate) e cerca '
     + 'per numero d\'ordine quelle che non ci sono più: le spedite entrano qui con le copie evase × prezzo di copertina, '
-    + 'nel giorno in cui il robot le vede uscire dalla coda (non per data del DDT, come sopra). ' + (filtrato ? 'Con i filtri del pannello.' : '');
+    + 'nel giorno in cui il robot le vede uscire dalla coda (non per data del DDT, come nel riquadro sotto). ' + (filtrato ? 'Con i filtri del pannello.' : '');
   const b = (v, t) => `<button type="button" class="btn btn-sec btn-sm${liv === v ? ' attivo' : ''}" data-ev-liv="${v}" aria-pressed="${liv === v}">${esc(t)}</button>`;
   let h = `<div class="f-scelte" style="margin-bottom:10px">${LIV_EV.map(([v, t]) => b(v, t)).join('')}</div>`;
   if (righe === null) h += '<p class="nota">Dettaglio non disponibile: manca la coda delle righe evase.</p>';
@@ -2044,22 +2046,14 @@ function disegnaGiornata({ oggi, ultimo, giorni, stato, foto, reso, storico, fil
   const g = d => perG.get(d);
   // Prova del 10/12/2026: il 7/12 cresceva ancora tre giorni dopo
   const inArrivo = d => d >= piuGiorni(oggi, -3);
-  // Ultimo giorno con DDT prima di oggi (ieri, o venerdì il lunedì)
-  const prec = (giorni || []).map(x => x.data_ddt).filter(d => d < oggi).pop() || null;
-  const kpiGiorno = (titolo, d, nota) => {
-    // Oggi è parziale: niente confronto con un giorno intero
-    const x = g(d), p = d === oggi ? null : g(piuGiorni(d, -7));
-    return `<div class="kpi"><div class="kpi-l">${esc(titolo)}</div><div class="kpi-n">${fmtEuro0(x ? n(x.valore) : 0)}</div>
-      <div class="kpi-s">${fmtN(x ? n(x.copie) : 0)} copie · ${fmtN(x ? n(x.righe) : 0)} righe${nota ? ' · ' + esc(nota) : ''}`
-      + (p ? `<br>${esc(nomeGiorno(piuGiorni(d, -7)))}: ${fmtEuro0(n(p.valore))}${x ? var_(n(x.valore), n(p.valore)) : ''}` : '') + '</div></div>';
-  };
   const fo = (foto || []).filter(x => x.data === oggi), ult = fo[fo.length - 1];
+  // Evaso di oggi: ultima foto meno la prima del giorno, solo con la stessa finestra di ordini
+  const prima = ult && fo.find(x => x.dal === ult.dal), x0 = g(oggi);
   let kpi = '';
-  if (giorni === null) kpi = '';
-  else {
-    if (prec) kpi += kpiGiorno('DDT di ' + nomeGiorno(prec), prec, inArrivo(prec) ? 'ancora in arrivo' : '');
-    kpi += kpiGiorno('DDT di oggi, finora', oggi, 'parziale: arrivano nei prossimi giorni');
-  }
+  if (ult) kpi += `<div class="kpi"><div class="kpi-l">Evaso oggi, finora</div><div class="kpi-n">${fmtEuro0(n(ult.evaso_valore) - n(prima.evaso_valore))}</div>
+        <div class="kpi-s">${fmtN(n(ult.evaso_copie) - n(prima.evaso_copie))} copie · totale PDE dalle ${oraDi(prima.quando)} alle ${oraDi(ult.quando)}</div></div>`;
+  if (giorni !== null) kpi += `<div class="kpi"><div class="kpi-l">Con DDT datato oggi</div><div class="kpi-n">${fmtEuro0(x0 ? n(x0.valore) : 0)}</div>
+        <div class="kpi-s">${x0 ? `${fmtN(n(x0.copie))} copie · ${fmtN(n(x0.righe))} righe` : 'Messaggerie non ne ha ancora caricati'}${filtrato ? ' · con i filtri del pannello' : ''}</div></div>`;
   if (ult) kpi += `<div class="kpi"><div class="kpi-l">Ordini arrivati oggi</div><div class="kpi-n">${fmtEuro0(n(ult.valore_oggi))}</div>
         <div class="kpi-s">${fmtN(n(ult.ordini_oggi))} ordini · ${fmtN(n(ult.copie_oggi))} copie · totale PDE alle ${oraDi(ult.quando)}</div></div>
       <div class="kpi"><div class="kpi-l">Impegnato adesso</div><div class="kpi-n">${fmtN(n(ult.impegnato_copie))} copie</div>
@@ -2072,20 +2066,21 @@ function disegnaGiornata({ oggi, ultimo, giorni, stato, foto, reso, storico, fil
     + 'Una riga evasa in più volte va tutta sull\'ultimo DDT.' + (stato && stato.in_corso_dal ? ` Giro in corso dalle ${oraDi(stato.in_corso_dal)}.` : '');
   // Giorno per giorno: sempre 7 giorni, da oggi all'indietro (anche quelli senza DDT), con lo stesso giorno della settimana prima
   const lista = !(giorni || []).length ? [] : [0, 1, 2, 3, 4, 5, 6].map(i => piuGiorni(oggi, -i)).map(d => g(d) || { data_ddt: d, vuoto: true });
-  if (!an.ddtGiorno || !perG.has(an.ddtGiorno) || an.ddtGiorno < piuGiorni(oggi, -6)) an.ddtGiorno = prec || (perG.has(oggi) ? oggi : null);
+  // Si apre su oggi, anche senza DDT; un altro giorno solo se lo si sceglie
+  if (!an.ddtScelto || an.ddtGiorno < piuGiorni(oggi, -6)) { an.ddtGiorno = oggi; an.ddtScelto = false; }
   $('g-giorni').innerHTML = !lista.length ? `<p class="nota">${giorni === null ? 'Dati non disponibili.' : 'Ancora nessun giro finito: il primo riempie gli ultimi 14 giorni.'}</p>`
     : `<table class="classifica"><thead><tr><th>Giorno del DDT</th><th class="num">Righe</th><th class="num">Clienti</th><th class="num">Copie</th>
         <th class="num">Valore</th><th class="num">Settimana prima</th></tr></thead><tbody>`
       + lista.map(x => { const p = x.data_ddt === oggi ? null : g(piuGiorni(x.data_ddt, -7));
         const cls = [x.data_ddt === oggi ? 'oggi' : '', x.data_ddt === an.ddtGiorno ? 'sel' : ''].join(' ').trim();
-        if (x.vuoto) return `<tr class="${cls}"><td>${esc(nomeGiorno(x.data_ddt))}${x.data_ddt === oggi ? ' <span class="kpi-s">(oggi)</span>' : ''}</td>
+        if (x.vuoto) return `<tr data-d="${x.data_ddt}" class="${cls}"><td>${esc(nomeGiorno(x.data_ddt))}${x.data_ddt === oggi ? ' <span class="kpi-s">(oggi)</span>' : ''}</td>
           <td colspan="4" class="kpi-s">${x.data_ddt === oggi ? 'nessun DDT finora' : 'nessun DDT'}</td><td class="num">${p ? fmtEuro0(n(p.valore)) : '—'}</td></tr>`;
         return `<tr data-d="${x.data_ddt}" class="${cls}"><td>${esc(nomeGiorno(x.data_ddt))}${x.data_ddt === oggi ? ' <span class="kpi-s">(oggi, finora)</span>' : inArrivo(x.data_ddt) ? ' <span class="kpi-s">(in arrivo)</span>' : ''}</td>
           <td class="num">${fmtN(n(x.righe))}</td><td class="num">${fmtN(n(x.clienti))}</td><td class="num">${fmtN(n(x.copie))}</td>
           <td class="num">${fmtEuro0(n(x.valore))}</td><td class="num">${p ? fmtEuro0(n(p.valore)) + var_(n(x.valore), n(p.valore)) : '—'}</td></tr>`; }).join('')
       + '</tbody></table>';
   $('g-giorni').querySelectorAll('tr[data-d]').forEach(tr => tr.onclick = () => {
-    an.ddtGiorno = tr.dataset.d;
+    an.ddtGiorno = tr.dataset.d; an.ddtScelto = tr.dataset.d !== oggi;
     $('g-giorni').querySelectorAll('tr[data-d]').forEach(t => t.classList.toggle('sel', t === tr));
     caricaDettaglioDdt();
   });
