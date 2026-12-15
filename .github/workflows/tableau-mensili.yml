@@ -61,7 +61,9 @@ jobs:
       - name: Rese da Tableau
         run: |
           npm install --no-save --silent playwright@1.49.1
-          npx playwright install --with-deps chromium
+          # L'archivio Microsoft preinstallato sul runner non serve e a volte risponde 403, bloccando apt (15/12/2026)
+          sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm -f
+          npx playwright install --with-deps chromium || { sleep 30; npx playwright install --with-deps chromium; }
           node scripts/tableau.mjs
         env:
           PARTE: rese
@@ -80,7 +82,9 @@ jobs:
       - name: Sell-out da Tableau
         run: |
           npm install --no-save --silent playwright@1.49.1
-          npx playwright install --with-deps chromium
+          # L'archivio Microsoft preinstallato sul runner non serve e a volte risponde 403, bloccando apt (15/12/2026)
+          sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm -f
+          npx playwright install --with-deps chromium || { sleep 30; npx playwright install --with-deps chromium; }
           node scripts/tableau.mjs
         env:
           SOLO_RECENTI: ${{ github.event.schedule == '0 11 * * 1-6' && '1' || '' }}
