@@ -302,6 +302,7 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .rese-per{display:flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;}
 .rese-per button{border:0;background:transparent;color:var(--muted);padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;}
 .rese-per button.attivo{background:var(--blu);color:#fff;}
+.unita button{padding:4px 10px;font-size:12px;}
 .rese-giorni{display:flex;align-items:flex-end;gap:2px;height:180px;padding-top:8px;}
 .rese-g{flex:1;min-width:0;display:flex;align-items:flex-end;justify-content:center;gap:1px;height:100%;position:relative;}
 .rese-g .pila{display:flex;flex-direction:column-reverse;width:48%;max-width:18px;height:100%;justify-content:flex-start;}
@@ -357,6 +358,7 @@ html[data-theme="light"]{ --so-bg:#f3eeff; --so-bordo:#cfbdf7; }
 .classifica th.so,.classifica td.so{background:var(--so-bg);border-left:2px solid var(--so-bordo);white-space:nowrap;}
 .classifica th.so{color:var(--serie-3);}
 .classifica td.so{font-weight:700;}
+.so-perc{font-size:12px;margin-top:2px;color:var(--serie-3);}
 /* "Sellout" cliccabile: un riquadrino dice da dove vengono i dati */
 .so-info{cursor:pointer;border-bottom:1px dotted currentColor;}
 .so-info:focus-visible{outline:2px solid var(--serie-3);outline-offset:2px;border-radius:2px;}
@@ -422,6 +424,13 @@ td.princ .cc-a,tr.tot .cc-a{font-weight:800;}
 .cc-var{min-width:64px;text-align:right;}
 .vf{font-size:12px;font-weight:700;white-space:nowrap;color:var(--muted);}
 .vf.su{color:var(--su);} .vf.giu{color:var(--giu);}
+/* Editori e Titoli hanno più colonne: la variazione sta sotto l'anno prima, così la tabella entra senza scorrere di lato */
+#a-editori .cc,#a-titoli .cc{display:block;}
+#a-editori .cc-var,#a-titoli .cc-var{min-width:0;min-height:15px;line-height:15px;}
+#a-editori .cc-var .vf,#a-titoli .cc-var .vf{font-size:11px;}
+#a-clienti td,#a-clienti th,#a-editori td,#a-titoli td,#a-editori th,#a-titoli th{padding-left:6px;padding-right:6px;}
+#a-clienti .cc{gap:4px;} #a-clienti .cc-var{min-width:48px;}
+#a-editori td.anni,#a-titoli td.anni{padding-bottom:22px;}
 td.anni{width:1%;white-space:nowrap;text-align:right;padding-right:2px !important;}
 td.anni b{display:block;font-size:12px;line-height:18px;font-weight:700;color:var(--text);}
 td.anni span{display:block;font-size:11px;line-height:15px;margin-top:2px;color:var(--muted);}
@@ -616,12 +625,12 @@ td.muto{color:var(--muted);}
       <div class="kpi-riga" id="a-kpi"></div>
       <div class="card">
         <div class="viz-testa"><h2 id="a-titolo-grafico">Fornito e reso in valore</h2>
-          <div class="legenda" id="a-legenda"></div></div>
+          <div class="tab-strumenti"><div class="legenda" id="a-legenda"></div><div class="rese-per unita" data-unita="grafico" role="group" aria-label="Valore o copie"><button type="button" data-u="v" class="attivo" aria-pressed="true">Valore</button><button type="button" data-u="c" aria-pressed="false">Copie</button></div></div></div>
         <p class="sub">Clic su una barra per vedere sotto solo quel periodo; riclicca per tornare a tutto. Ctrl+clic per sceglierne più d'uno.</p>
         <div id="a-grafico" class="grafico"></div>
       </div>
       <div class="card">
-        <div class="viz-testa"><h2 id="a-titolo-tipi">Lanci e rifornimenti</h2><div class="legenda" id="a-legenda-tipi"></div></div>
+        <div class="viz-testa"><h2 id="a-titolo-tipi">Lanci e rifornimenti</h2><div class="tab-strumenti"><div class="legenda" id="a-legenda-tipi"></div><div class="rese-per unita" data-unita="tipi" role="group" aria-label="Valore o copie"><button type="button" data-u="v" class="attivo" aria-pressed="true">Valore</button><button type="button" data-u="c" aria-pressed="false">Copie</button></div></div></div>
         <p class="sub" id="a-sub-tipi"></p>
         <div class="misure-tipi" id="a-misure-tipi" role="group" aria-label="Dati da vedere"></div>
         <div class="torte" id="a-tipi"></div>
@@ -629,19 +638,22 @@ td.muto{color:var(--muted);}
       <div class="card" id="a-card-clienti">
         <div class="viz-testa"><h2 id="a-titolo-clienti">Clienti</h2>
           <div class="tab-strumenti"><div class="f-scelte" id="a-livello" role="group" aria-label="Livello"></div>
+            <div class="rese-per unita" data-unita="clienti" role="group" aria-label="Valore o copie"><button type="button" data-u="v" class="attivo" aria-pressed="true">Valore</button><button type="button" data-u="c" aria-pressed="false">Copie</button></div>
             <input type="search" class="cerca-mini" id="a-cerca-clienti" placeholder="Cerca…" aria-label="Cerca nei clienti"></div></div>
         <p class="sub"><span id="a-conta-clienti"></span>Clic su una riga per filtrarla e scendere al livello sotto. <span id="a-nota-ytd"></span></p>
         <div class="clienti-corpo"><div class="torta-canali" id="a-torta-canali"></div><div id="a-clienti"></div></div>
       </div>
       <div class="card" id="a-card-editori">
         <div class="viz-testa"><h2 id="a-titolo-editori">Editori</h2>
-          <input type="search" class="cerca-mini" id="a-cerca-editori" placeholder="Cerca editore…" aria-label="Cerca negli editori"></div>
+          <div class="tab-strumenti"><div class="rese-per unita" data-unita="editori" role="group" aria-label="Valore o copie"><button type="button" data-u="v" class="attivo" aria-pressed="true">Valore</button><button type="button" data-u="c" aria-pressed="false">Copie</button></div>
+            <input type="search" class="cerca-mini" id="a-cerca-editori" placeholder="Cerca editore…" aria-label="Cerca negli editori"></div></div>
         <p class="sub"><span id="a-conta-editori"></span>Clic su un editore per vederne andamento e titoli. <span id="a-nota-ed"></span></p>
         <div id="a-editori"></div>
       </div>
       <div class="card">
         <div class="viz-testa"><h2 id="a-titolo-titoli">Titoli</h2>
-          <input type="search" class="cerca-mini" id="a-cerca" placeholder="Cerca titolo o EAN…" aria-label="Cerca titolo o EAN"></div>
+          <div class="tab-strumenti"><div class="rese-per unita" data-unita="titoli" role="group" aria-label="Valore o copie"><button type="button" data-u="v" class="attivo" aria-pressed="true">Valore</button><button type="button" data-u="c" aria-pressed="false">Copie</button></div>
+            <input type="search" class="cerca-mini" id="a-cerca" placeholder="Cerca titolo o EAN…" aria-label="Cerca titolo o EAN"></div></div>
         <!-- Scelte solo per questa classifica: per cosa ordinare (con fornito e reso nei filtri) e quale tipo di uscita -->
         <div class="tit-scelte" id="a-tit-scelte"></div>
         <p class="sub" id="a-sub-titoli">I primi 300. Clic su un titolo per vederne l'andamento.</p>
@@ -870,6 +882,7 @@ const NESSUN_ACCOUNT = '-';
 const an = { giorni: [], tuttiEditori: [], tuttiClienti: [], livello: 'canale', elenco: [], selGrafico: new Set(), f: null, b: null, ean: null, titoloEan: null, pronto: false, richiesta: 0,
   senzaYba3: false, senzaRighe: null,   // classifica Titoli ristretta alle novità senza bolla YBA3 (clic in Lanci e rifornimenti)
   tipiAperti: new Set(), tipiTitoli: null, tipiTitoliReq: 0, tipiArgs: null, tipiDisegno: null,
+  unita: { grafico: 'v', tipi: 'v', clienti: 'v', editori: 'v', titoli: 'v' }, ridisegna: {},   // valore o copie, riquadro per riquadro
   tipiMisure: new Set(['F', 'R', 'V']), ordine: {} };   // dati scelti in Lanci e rifornimenti; ordinamento di ogni tabella   // "+" di Lanci e rifornimenti
 const isoGiorno = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const piuGiorni = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoGiorno(d); };
@@ -1041,8 +1054,29 @@ const scontoMedio = x => { const s = movScelto() === 'R' ? '_r' : '_f', l = Numb
 const fmtSconto = s => s == null ? '—' : (s * 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
 // Importo su cui ordinare: il primo scelto, sul movimento scelto (FR = fornito − reso)
 const chiaveOrdine = () => importiScelti()[0] + ({ F: '_f', R: '_r', FR: '' })[movScelto()];
-const valoreOrdine = x => { const t = importiScelti()[0], m = movScelto();
-  return m === 'F' ? Number(x[t + '_f']) : m === 'R' ? Number(x[t + '_r']) : Number(x[t + '_f']) - Number(x[t + '_r']); };
+
+/* Valore o copie: ogni riquadro (grafico, lanci e rifornimenti, clienti, editori, titoli) ha il suo selettore e mostra
+   una sola unità per volta, così le tabelle stanno nella pagina senza scorrere di lato. Si parte sempre a valore.
+   an.ridisegna[riquadro] = funzione che lo ridisegna con i dati già letti (null = niente da ridisegnare) */
+const inCopie = box => an.unita[box] === 'c';
+const fmtUnita = (box, n) => inCopie(box) ? fmtN(n) : fmtEuro0(n);
+const valoriUnita = (x, box) => valori(x).filter(v => v.l === 'Resa' || (v.e == null) === inCopie(box));
+// Campo da sommare (copie, lordo o netto) e dato nell'unità del riquadro, sul movimento m ('F', 'R', 'FR' = fornito − reso)
+const campoUnita = box => inCopie(box) ? 'copie' : importiScelti()[0];
+const datoUnita = (x, box, m = movScelto()) => { const t = campoUnita(box), f = Number(x[t + '_f'] || 0), r = Number(x[t + '_r'] || 0);
+  return m === 'F' ? f : m === 'R' ? r : f - r; };
+const etiUnita = (box, m = movScelto()) => inCopie(box) ? { F: 'Fornite', R: 'Rese', FR: 'Vendute' }[m]
+  : etiImporto(importiScelti()[0], { F: 'Fornito', R: 'Reso', FR: 'Venduto' }[m]);
+const COL_UNITA = [['Fornito', 'Fornite'], ['Reso', 'Rese'], ['Venduto', 'Vendute']];
+function cambiaUnita(box, u){
+  if (an.unita[box] === u) return;
+  an.unita[box] = u;
+  document.querySelectorAll(`[data-unita="${box}"] button`).forEach(b => { const si = b.dataset.u === u; b.classList.toggle('attivo', si); b.setAttribute('aria-pressed', si); });
+  // L'ordinamento scelto resta sulla stessa colonna (Reso → Rese)
+  const o = an.ordine['a-' + box];
+  if (o) COL_UNITA.forEach(([v, c]) => { const [da, a] = u === 'c' ? [v, c] : [c, v]; if (o.col.split('|')[0] === da) an.ordine['a-' + box] = { ...o, col: o.col.replace(da, a) }; });
+  an.ridisegna[box]?.();
+}
 
 /* Fogli dell'analisi: Dati (tutto quello che segue i filtri), Avanzamento evasioni (impegnato e prenotato),
    Situazione rese (rese in lavorazione). Gli ultimi due seguono solo il filtro editori. Si ricorda l'ultimo aperto. */
@@ -1080,6 +1114,7 @@ async function avviaAnalisi(){
       caricaReseElenco();
     });
     $('a-rese-xls').onclick = scaricaReseExcel;
+    document.querySelectorAll('[data-unita] button').forEach(b => b.onclick = () => cambiaUnita(b.closest('[data-unita]').dataset.unita, b.dataset.u));
     let ultimo = null; try { ultimo = localStorage.getItem('pde-analisi-foglio'); } catch (e) {}
     mostraFoglio(FOGLI.includes(ultimo) ? ultimo : 'dati');
   }
@@ -1395,15 +1430,18 @@ async function aggiornaAnalisi(){
     anda.sort((x, y) => x.periodo < y.periodo ? -1 : 1);
   }
   an.selGrafico = new Set([...an.selGrafico].filter(p => anda.some(x => x.periodo === p)));
+  an.ridisegna.grafico = () => { titoloGrafico(); disegnaGrafico(an.serie); };
+  an.ridisegna.grafico();
+  await aggiornaDettaglio(n);
+}
+function titoloGrafico(){
   const mov = movScelto(), nomeEd = descrizioneEditori();
-  const impG = importiScelti().length > 1 ? ' ' + NOME_IMPORTO[importiScelti()[0]].toLowerCase() : '';
-  $('a-titolo-grafico').textContent = `${mov === 'F' ? 'Fornito' : mov === 'R' ? 'Reso' : 'Fornito e reso'}${impG} in valore${an.ean ? ' · ' + (an.titoloEan || an.ean) : nomeEd ? ' · ' + nomeEd : ''}`;
+  const impG = importiScelti().length > 1 && !inCopie('grafico') ? ' ' + NOME_IMPORTO[importiScelti()[0]].toLowerCase() : '';
+  $('a-titolo-grafico').textContent = `${mov === 'F' ? 'Fornito' : mov === 'R' ? 'Reso' : 'Fornito e reso'}${impG} in ${inCopie('grafico') ? 'copie' : 'valore'}${an.ean ? ' · ' + (an.titoloEan || an.ean) : nomeEd ? ' · ' + nomeEd : ''}`;
   $('a-legenda').innerHTML = (mov !== 'R' ? '<span><i style="background:var(--serie-1)"></i>Fornito</span>' : '')
     + (mov !== 'F' ? '<span><i style="background:var(--serie-2)"></i>Reso</span>' : '')
     + (an.serieSo ? `<span><i style="background:var(--serie-3)"></i>${etiSo()}</span>` : '')
     + (an.seriePrima.size ? '<span><i class="leg-prec"></i>Anno precedente</span>' : '');
-  disegnaGrafico(anda);
-  await aggiornaDettaglio(n);
 }
 
 const TOT_ZERO = () => ({ copie_f: 0, copie_r: 0, netto_f: 0, netto_r: 0, lordo_f: 0, lordo_r: 0 });
@@ -1497,14 +1535,14 @@ async function aggiornaDettaglio(n = ++an.richiesta){
   const s = scontoMedio(tot), sp = conPrima ? scontoMedio(totPrima) : null;
   const sconto = kpi({ l: 'Sconto medio clienti', ora: fmtSconto(s), prima: fmtSconto(sp), varHtml: varPunti(s, sp),
     sotto: `${movScelto() === 'R' ? 'sul reso' : 'sul fornito'}: netto su prezzo di copertina` });
-  const kpiSo = kpiSellout(date, soPrima, tot, annoK, annoKp);
+  const kpiSo = kpiSellout(date, soPrima, tot, totPrima, annoK, annoKp);
   // Sellout a destra, dopo sconto medio clienti e resa
   $('a-kpi').innerHTML = `<div class="kpi-principali" style="--col:${movScelto() === 'FR' ? 3 : 1}">${cardi.filter(([l]) => l !== 'Resa').map(c => c[1]).join('')}</div>
     <div class="kpi-lato">${sconto}${cardi.filter(([l]) => l === 'Resa').map(c => c[1]).join('')}${kpiSo}</div>`;
   caricaImpegnato();
   caricaRese();
   if (an.foglio === 'giornata' && !an.giornataTimer) mostraFoglio('giornata');
-  if (tipi) disegnaTipi(tipi, tipiPrima, date, prima, senza, senzaPrima); else $('a-tipi').innerHTML = TROPPO;
+  if (tipi) disegnaTipi(tipi, tipiPrima, date, prima, senza, senzaPrima); else { an.ridisegna.tipi = null; $('a-tipi').innerHTML = TROPPO; }
   disegnaTortaCanali(an.livello === 'canale' ? clienti : canali, an.livello === 'canale' ? clientiPrima : canaliPrima, date, prima);
   an.soPerCliente = null;
   if (clienti) {
@@ -1516,7 +1554,7 @@ async function aggiornaDettaglio(n = ++an.richiesta){
       an.soPerCliente = m;
       disegnaClienti(clienti, tot, { righe: clientiPrima, date, prima });
     }).catch(e => console.warn('Sellout clienti:', e));
-  } else $('a-clienti').innerHTML = TROPPO;
+  } else { an.ridisegna.clienti = () => an.ridisegna.canali?.(); $('a-clienti').innerHTML = TROPPO; }
   an.elenco = sommaPerGruppo(editori || []);
   const quando = descrizioneSelezione();
   // Tabella editori: solo quelli del filtro; nascosta quando se ne guarda uno solo
@@ -1526,16 +1564,17 @@ async function aggiornaDettaglio(n = ++an.richiesta){
   $('a-titolo-editori').textContent = 'Editori' + (quando ? ' · ' + quando : '');
   const cfEd = confrontoAnnoPrima({ righe: editoriPrima && sommaPerGruppo(editoriPrima), date, prima }, e => e.editore);
   $('a-nota-ed').textContent = cfEd.nota + notaSellout() + notaGfk();
-  disegnaClassifica('a-editori', righeEd, {
+  an.ridisegna.editori = () => disegnaClassifica('a-editori', righeEd, {
     confronto: cfEd.confronto, annoPrec: cfEd.annoPrec, chiaveConfronto: e => e.editore,
     // Sellout (valore e copie) prima di GfK; segue i filtri su editori e account
-    extra: [...(an.soEditori ? colonneSoDue(soDiEditore) : []),...colonneGfk(e => an.gfk?.perEditore.get(e.editore))],
+    extra: [...(an.soEditori ? colonneSo(soDiEditore, 'editori') : []), ...colonneGfk(e => an.gfk?.perEditore.get(e.editore), 'editori')],
     titolo: 'Editore', nome: e => e.editore, sotto: e => [e.codici ? `cod. ${e.codici}` : '', `${fmtN(e.titoli)} titoli`].filter(Boolean).join(' · '),
-    attr: e => `data-editore="${esc(e.editore)}"`, totale: valoreOrdine(tot),
+    attr: e => `data-editore="${esc(e.editore)}"`, totale: datoUnita(tot, 'editori'),
     vuoto: editori ? '<p class="nota">Nessun editore nel periodo con questi filtri.</p>' : TROPPO,
     cerca: ['a-cerca-editori', 'a-conta-editori', ['editore', 'editori']],
     clic: tr => { an.f.editori = new Set([tr.dataset.editore]); an.f.account = null; an.ean = null; aggiornaAnalisi(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
   });
+  an.ridisegna.editori();
   await caricaTitoli();
 }
 
@@ -2175,8 +2214,9 @@ function cambiaOrdine(id, col, alfabetico){
 }
 const confronta = (a, b, dir) => typeof a === 'string' ? dir * a.localeCompare(b, 'it') : dir * (a - b);
 function disegnaTipi(tipi, tipiPrima, date, prima, senza, senzaPrima){
+  an.ridisegna.tipi = () => disegnaTipi(...an.tipiDisegno);
   an.tipiDisegno = [tipi, tipiPrima, date, prima, senza, senzaPrima];
-  const t = importiScelti()[0], mis = MISURE.filter(([k]) => an.tipiMisure.has(k)), m0 = mis[0][0];
+  const t = campoUnita('tipi'), fu = v => fmtUnita('tipi', v), mis = MISURE.filter(([k]) => an.tipiMisure.has(k)), m0 = mis[0][0];
   const riga = (righe, k) => (righe || []).find(r => r.tipo === k);
   // Di cui senza lancio: rifornimento novità di titoli mai passati da una bolla di lancio (uscita da Giro Manager)
   const senzaTot = righe => righe && {
@@ -2225,11 +2265,11 @@ function disegnaTipi(tipi, tipiPrima, date, prima, senza, senzaPrima){
   const vc = m => m === 'V' ? ' vend' : '';   // colonne del venduto con lo sfondo colorato
   const conPrec = !!(tipiPrima && totPrec), anniTab = [annoOra, annoPrec];
   // Una cella per dato: quest'anno sopra, l'anno prima sotto, la variazione a destra
-  const celleMisura = (a, b, m, forte = false) => `<td class="num${vc(m)}">${cellaConfronto(forte ? `<b>${fmtEuro0(a)}</b>` : fmtEuro0(a),
-    conPrec ? fmtEuro0(b) : '—', conPrec ? varFreccia(a, b, m === 'R') : '')}</td>`;
+  const celleMisura = (a, b, m, forte = false) => `<td class="num${vc(m)}">${cellaConfronto(forte ? `<b>${fu(a)}</b>` : fu(a),
+    conPrec ? fu(b) : '—', conPrec ? varFreccia(a, b, m === 'R') : '')}</td>`;
   $('a-tipi').innerHTML = '<div class="compo">'
-    + barraComposizione(ora, totOra, annoOra, estremi(date), totPrec ? variazione(totOra, totPrec) : '')
-    + barraComposizione(prec, totPrec, annoPrec, totPrec ? estremi(prima) : tipiPrima ? 'nessun dato' : 'calcolo troppo pesante, riprova', '') + '</div>'
+    + barraComposizione(ora, totOra, annoOra, estremi(date), totPrec ? variazione(totOra, totPrec) : '', TIPI, fu)
+    + barraComposizione(prec, totPrec, annoPrec, totPrec ? estremi(prima) : tipiPrima ? 'nessun dato' : 'calcolo troppo pesante, riprova', '', TIPI, fu) + '</div>'
     + `<div class="tbl-wrap" style="max-height:none;"><table>
       <tr>${th('nome', 'Tipo', '', true)}<th></th>${mis.map(([k, nome]) => th(k, nome, '', false, true).replace('class="ord', `class="${vc(k).trim()} ord`)).join('')}${th('quota', 'Quota')}<th></th></tr>
       ${ordine.map(i => {
@@ -2260,8 +2300,8 @@ function disegnaTipi(tipi, tipiPrima, date, prima, senza, senzaPrima){
       const i = Number(a.dataset.i);
       evidenzia(i);
       tip.innerHTML = `<div class="tt-riga" style="margin-bottom:4px;"><i style="background:${TIPI[i][2]}"></i><b>${TIPI[i][1]}</b> · ${nome0.toLowerCase()}</div>
-        <div>${annoOra}: <b>${fmtEuro(ora[i])}</b> (${quota(ora[i], totOra)})</div>
-        <div>${annoPrec}: <b>${totPrec ? fmtEuro(prec[i]) : '—'}</b>${totPrec ? ` (${quota(prec[i], totPrec)})` : ''}</div>
+        <div>${annoOra}: <b>${fu(ora[i])}</b> (${quota(ora[i], totOra)})</div>
+        <div>${annoPrec}: <b>${totPrec ? fu(prec[i]) : '—'}</b>${totPrec ? ` (${quota(prec[i], totPrec)})` : ''}</div>
         <div>Variazione: ${variazione(ora[i], prec[i]) || '—'}</div>`;
       tip.classList.remove('hidden');
       const bb = box.getBoundingClientRect(), tw = tip.offsetWidth;
@@ -2345,24 +2385,24 @@ function rigaSenza(sz, szp, mis, t, novita, totPrec, quota){
     ${cellaAnni(anniConfronto(an.tipiDisegno[2]))}
     ${mis.map(([m]) => {
       const a = sz ? valMisura(sz, m, t) : null, b = szp && totPrec ? valMisura(szp, m, t) : null;
-      return `<td class="num${m === 'V' ? ' vend' : ''}">${cellaConfronto(a == null ? '—' : fmtEuro0(a), b == null ? '—' : fmtEuro0(b), a != null && b != null ? varFreccia(a, b, m === 'R') : '')}</td>`;
+      return `<td class="num${m === 'V' ? ' vend' : ''}">${cellaConfronto(a == null ? '—' : fmtUnita('tipi', a), b == null ? '—' : fmtUnita('tipi', b), a != null && b != null ? varFreccia(a, b, m === 'R') : '')}</td>`;
     }).join('')}
     <td class="num">${sz && novita ? pillolaQuota(Math.max(0, valMisura(sz, mis[0][0], t)) / novita * 100, 100) : '—'}</td><td></td></tr>`;
 }
 // Barra di composizione a tutta larghezza: anno e totale a sinistra, un pezzo per tipo lungo quanto la sua quota,
 // con quota e valore scritti dentro quando c'è posto (le due barre una sopra l'altra si confrontano a colpo d'occhio)
 // voci = [chiave, nome, colore] dei pezzi (di base i tipi; in Clienti per canale i canali)
-function barraComposizione(valori, tot, titolo, sotto, varTot, voci = TIPI){
+function barraComposizione(valori, tot, titolo, sotto, varTot, voci = TIPI, fmt = fmtEuro0){
   const q = v => (v / tot * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + '%';
   const pezzi = tot > 0 ? voci.map(([, nome, c], i) => {
     const v = valori[i], p = v / tot * 100;
     if (v <= 0) return '';
-    return `<div class="seg" data-i="${i}" style="flex-grow:${v};background:${c};" aria-label="${esc(nome)}: ${fmtEuro0(v)} (${q(v)})">`
-      + (p >= 6 ? `<b>${q(v)}</b>` : '') + (p >= 14 ? `<span>${fmtEuro0(v)}</span>` : '') + '</div>';
+    return `<div class="seg" data-i="${i}" style="flex-grow:${v};background:${c};" aria-label="${esc(nome)}: ${fmt(v)} (${q(v)})">`
+      + (p >= 6 ? `<b>${q(v)}</b>` : '') + (p >= 14 ? `<span>${fmt(v)}</span>` : '') + '</div>';
   }).join('') : '<div class="seg-vuoto"></div>';
   return `<div class="compo-riga">
-    <div class="compo-anno"><b>${esc(titolo)}</b><span class="compo-tot">${tot > 0 ? fmtEuro0(tot) : '—'} ${varTot}</span><small>${esc(sotto)}</small></div>
-    <div class="compo-barra" role="img" aria-label="${esc(titolo)}: ${esc(voci.map(([, nome], i) => `${nome} ${fmtEuro0(valori[i])}`).join(', '))}">${pezzi}</div>
+    <div class="compo-anno"><b>${esc(titolo)}</b><span class="compo-tot">${tot > 0 ? fmt(tot) : '—'} ${varTot}</span><small>${esc(sotto)}</small></div>
+    <div class="compo-barra" role="img" aria-label="${esc(titolo)}: ${esc(voci.map(([, nome], i) => `${nome} ${fmt(valori[i])}`).join(', '))}">${pezzi}</div>
   </div>`;
 }
 
@@ -2383,17 +2423,18 @@ function confrontoAnnoPrima(prec, chiave){
   return { confronto, annoPrec, nota };
 }
 function disegnaClienti(righe, tot, prec){
+  an.ridisegna.clienti = () => { an.ridisegna.canali?.(); disegnaClienti(righe, tot, prec); };
   $('a-livello').innerHTML = LIVELLI_TAB.map(([v, t]) => `<label><input type="radio" name="a-livello" value="${v}"${an.livello === v ? ' checked' : ''}>${t}</label>`).join('');
   $('a-livello').querySelectorAll('input').forEach(c => c.onchange = () => { an.livello = c.value; aggiornaDettaglio(); });
   const quando = descrizioneSelezione(), i = LIVELLI_TAB.findIndex(l => l[0] === an.livello), [, nome, k] = LIVELLI_TAB[i];
   $('a-titolo-clienti').textContent = 'Clienti per ' + nome.toLowerCase() + (quando ? ' · ' + quando : '');
-  const ordinate = righe.slice().sort((x, y) => valoreOrdine(y) - valoreOrdine(x)).slice(0, 500);
+  const ordinate = righe.slice().sort((x, y) => datoUnita(y, 'clienti') - datoUnita(x, 'clienti')).slice(0, 500);
   // Confronto con lo stesso periodo dell'anno prima (stessi filtri): sotto ogni valore la variazione.
   // Con un Dal/Al dall'1 gennaio è il YTD contro il YTD dell'anno prima
   const { confronto, annoPrec, nota } = confrontoAnnoPrima(prec, x => x.chiave);
   $('a-nota-ytd').textContent = nota;
   disegnaClassifica('a-clienti', ordinate, {
-    titolo: nome, nome: r => r.nome, soloImporti: true, confronto, annoPrec, chiaveConfronto: r => r.chiave,
+    titolo: nome, nome: r => r.nome, senzaResa: true, confronto, annoPrec, chiaveConfronto: r => r.chiave,
     // Sconto medio applicato al cliente: 1 − netto / lordo; sotto, la differenza in punti con l'anno prima
     extra: [{ col: 'sconto', titolo: 'Sconto medio', cls: 'sec', th: `Sconto medio ${movScelto() === 'R' ? 'sul reso' : 'sul fornito'}: 1 − netto / prezzo di copertina`,
       val: r => scontoMedio(r), html: r => {
@@ -2401,9 +2442,9 @@ function disegnaClienti(righe, tot, prec){
         return confronto ? cellaConfronto(fmtSconto(s), fmtSconto(sp), varPunti(s, sp)) : fmtSconto(s);
       } },
       // Sellout del canale / gruppo / cliente (Parquet per cliente, segue editori e titolo)
-      ...(an.soPerCliente ? colonneSoDue(r => an.soPerCliente.get(r.chiave) || null) : [])],
+      ...(an.soPerCliente ? colonneSo(r => an.soPerCliente.get(r.chiave) || null, 'clienti') : [])],
     sotto: r => [an.livello === 'cliente' ? '' : `${fmtN(r.clienti)} clienti`, r.dettaglio].filter(Boolean).join(' · '),
-    attr: r => `data-chiave="${esc(r.chiave)}"`, totale: valoreOrdine(tot),
+    attr: r => `data-chiave="${esc(r.chiave)}"`, totale: datoUnita(tot, 'clienti'),
     vuoto: '<p class="nota">Nessun cliente nel periodo con questi filtri.</p>',
     piede: righe.length > 500 ? `<p class="nota" style="margin-top:6px;">I primi 500 di ${fmtN(righe.length)}.</p>` : '',
     cerca: ['a-cerca-clienti', 'a-conta-clienti', [nome.toLowerCase(), k]],
@@ -2420,9 +2461,10 @@ function disegnaClienti(righe, tot, prec){
 // confronto nel riquadro; clic per filtrarlo (e scendere alle categorie)
 const COLORE_CANALE = { ONLINE: 'var(--canale-1)', CATENE: 'var(--canale-2)', INDIE: 'var(--canale-3)', GROSSISTI: 'var(--canale-4)' };
 function disegnaTortaCanali(righe, righePrima, date, prima){
-  const box = $('a-torta-canali');
+  const box = $('a-torta-canali'), fu = v => fmtUnita('clienti', v);
+  an.ridisegna.canali = () => disegnaTortaCanali(righe, righePrima, date, prima);
   if (!righe) { box.innerHTML = TROPPO; return; }
-  const v = (rr, n) => Math.max(0, valoreOrdine(rr?.find(r => r.nome === n) || TOT_ZERO()));
+  const v = (rr, n) => Math.max(0, datoUnita(rr?.find(r => r.nome === n) || TOT_ZERO(), 'clienti'));
   const nomi = [...new Set([...righe, ...(righePrima || [])].map(r => r.nome))]
     .filter(n => v(righe, n) > 0 || v(righePrima, n) > 0).sort((x, y) => v(righe, y) - v(righe, x));
   if (!nomi.length) { box.innerHTML = '<p class="nota">Nessun dato per i canali.</p>'; return; }
@@ -2433,9 +2475,9 @@ function disegnaTortaCanali(righe, righePrima, date, prima){
   const estremi = d => d?.length ? (d.length === 1 ? fmtGiorno(d[0]) : `${fmtGiorno(d[0])} – ${fmtGiorno(d[d.length - 1])}`) : '';
   const q = (x, t) => t ? (x / t * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + '%' : '—';
   box.innerHTML = `<div class="canali-leg">${voci.map(([, nome, c]) => `<span><i style="background:${c}"></i>${esc(nome)}</span>`).join('')}
-      <span>· quota su: ${esc(etiPrincipale().toLowerCase())}</span></div>
-    <div class="compo">${barraComposizione(ora, totOra, annoOra, estremi(date), totPrec ? variazione(totOra, totPrec) : '', voci)}
-      ${righePrima ? barraComposizione(prec, totPrec, annoPrec, totPrec ? estremi(prima) : 'nessun dato', '', voci) : ''}</div>
+      <span>· quota su: ${esc(etiUnita('clienti').toLowerCase())}</span></div>
+    <div class="compo">${barraComposizione(ora, totOra, annoOra, estremi(date), totPrec ? variazione(totOra, totPrec) : '', voci, fu)}
+      ${righePrima ? barraComposizione(prec, totPrec, annoPrec, totPrec ? estremi(prima) : 'nessun dato', '', voci, fu) : ''}</div>
     <div class="tooltip hidden"></div>`;
   const compo = box.querySelector('.compo'), tip = box.querySelector('.tooltip');
   const scelti = an.f.canali?.size === 1 ? an.f.canali : null;
@@ -2446,9 +2488,9 @@ function disegnaTortaCanali(righe, righePrima, date, prima){
     s.onpointermove = ev => {
       compo.classList.add('evid');
       compo.querySelectorAll('.seg').forEach(x => x.classList.toggle('on', x.dataset.i === s.dataset.i));
-      tip.innerHTML = `<div class="tt-riga" style="margin-bottom:4px;"><i style="background:${voci[i][2]}"></i><b>${esc(nome)}</b> · ${esc(etiPrincipale().toLowerCase())}</div>
-        <div>${esc(annoOra)}: <b>${fmtEuro(ora[i])}</b> (${q(ora[i], totOra)})</div>
-        ${prec ? `<div>${esc(annoPrec)}: <b>${totPrec ? fmtEuro(prec[i]) : '—'}</b>${totPrec ? ` (${q(prec[i], totPrec)})` : ''}</div>
+      tip.innerHTML = `<div class="tt-riga" style="margin-bottom:4px;"><i style="background:${voci[i][2]}"></i><b>${esc(nome)}</b> · ${esc(etiUnita('clienti').toLowerCase())}</div>
+        <div>${esc(annoOra)}: <b>${fu(ora[i])}</b> (${q(ora[i], totOra)})</div>
+        ${prec ? `<div>${esc(annoPrec)}: <b>${totPrec ? fu(prec[i]) : '—'}</b>${totPrec ? ` (${q(prec[i], totPrec)})` : ''}</div>
         <div>Variazione: ${variazione(ora[i], prec[i]) || '—'}</div>` : ''}`;
       tip.classList.remove('hidden');
       const bb = box.getBoundingClientRect(), tw = tip.offsetWidth;
@@ -2495,16 +2537,17 @@ function caricaGfk(){
   return an.gfkPromessa;
 }
 const due2 = n => String(n).padStart(2, '0');
-// Colonne GfK di una classifica (titoli o editori): settimana e progressivo, valore sopra e copie sotto
-function colonneGfk(dato){
+// Colonne GfK di una classifica (titoli o editori): settimana e progressivo, nell'unità del riquadro
+function colonneGfk(dato, box){
   const g = an.gfk; if (!g) return [];
   const finWeek = piuGiorni(lunediCW(g.anno, g.cwA), 6), inizio = lunediCW(g.anno, g.cwDa), lunW = lunediCW(g.anno, g.cwA);
-  const cella = (v, u) => v == null ? '<span class="muto">—</span>' : `${fmtEuro0(v)}<div class="st">${fmtN(u)} copie</div>`;
+  const copie = inCopie(box), cella = x => x == null ? '<span class="muto">—</span>' : copie ? fmtN(x) : fmtEuro0(x);
+  const w = r => dato(r)?.[copie ? 'uw' : 'vw'] ?? null, p = r => dato(r)?.[copie ? 'up' : 'vp'] ?? null;
   return [
-    { col: 'gfk_w', titolo: `GfK CW${due2(g.cwA)}`, cls: 'gfk', th: `GfK settimana ${g.cwA}/${g.anno}: dal ${fmtGiorno(lunW)} al ${fmtGiorno(finWeek)}. Sell-out a prezzo di copertina`,
-      val: r => dato(r)?.vw ?? null, html: r => { const x = dato(r); return cella(x?.vw, x?.uw); } },
+    { col: 'gfk_w', titolo: `GfK CW${due2(g.cwA)}`, cls: 'gfk', th: `GfK settimana ${g.cwA}/${g.anno}: dal ${fmtGiorno(lunW)} al ${fmtGiorno(finWeek)}. Sell-out ${copie ? 'in copie' : 'a prezzo di copertina'}`,
+      val: w, html: r => cella(w(r)) },
     { col: 'gfk_p', titolo: `GfK CW${due2(g.cwDa)}–${due2(g.cwA)}`, cls: 'gfk', th: `GfK progressivo ${g.anno}, settimane ${g.cwDa}–${g.cwA}: dal ${fmtGiorno(inizio)} al ${fmtGiorno(finWeek)}`,
-      val: r => dato(r)?.vp ?? null, html: r => { const x = dato(r); return cella(x?.vp, x?.up); } },
+      val: p, html: r => cella(p(r)) },
   ];
 }
 function notaGfk(){
@@ -2558,7 +2601,7 @@ document.addEventListener('keydown', ev => {
 });
 addEventListener('scroll', () => document.querySelector('.so-pop')?.remove(), true);
 // Indicatore Sellout: valore nel periodo, sotto l'anno prima, a destra la variazione; sotto le copie e il peso sul venduto
-function kpiSellout(date, soPrima, tot, annoK, annoKp){
+function kpiSellout(date, soPrima, tot, totPrima, annoK, annoKp){
   const c = an.soCop, g = an.soGiorni;
   if (!c || !g) return '';
   const somma = (righe) => righe.reduce((t, x) => (t.copie += Number(x.copie), t.valore += Number(x.valore), t), { copie: 0, valore: 0 });
@@ -2568,7 +2611,11 @@ function kpiSellout(date, soPrima, tot, annoK, annoKp){
   const pr = copertoPrima && soPrima.length ? somma(soPrima) : null;
   const vend = Number(tot.copie_f || 0) - Number(tot.copie_r || 0);
   const filtriAltri = filtroTipi();
-  const sotto = coperto ? [`<b>${fmtN(ora.copie)} copie</b>${pr ? ' ' + varFreccia(ora.copie, pr.copie) : ''}${pr ? ` <span class="muto">(${annoKp}: ${fmtN(pr.copie)})</span>` : ''}`, vend > 0 ? `${(ora.copie / vend * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 })}% del venduto in copie` : '',
+  // Sellout sul fornito, a valore (tutti e due a prezzo di copertina). Con il filtro sui tipi non si calcola: il sellout non lo segue
+  const quota = (so, t) => !filtriAltri && so && Number(t.lordo_f) > 0 ? so.valore / Number(t.lordo_f) : null;
+  const qO = quota(ora, tot), qP = quota(pr, totPrima);
+  const sotto = coperto ? [qO == null ? '' : `<b>${fmtPercSo(qO)} del fornito</b>${qP == null ? '' : ` <span class="muto">(${annoKp}: ${fmtPercSo(qP)})</span>`}`,
+    `<b>${fmtN(ora.copie)} copie</b>${pr ? ' ' + varFreccia(ora.copie, pr.copie) : ''}${pr ? ` <span class="muto">(${annoKp}: ${fmtN(pr.copie)})</span>` : ''}`, vend > 0 ? `${(ora.copie / vend * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 })}% del venduto in copie` : '',
     filtriAltri ? 'non segue il filtro sui tipi' : '', filtroClienti() ? 'solo i clienti filtrati' : ''].filter(Boolean).join(' · ') : `dati dal ${fmtGiorno(c.dal)}`;
   return `<div class="kpi so"><div class="kpi-l">${etiSo()}</div>
     <div class="kpi-cc"><div class="kpi-v">
@@ -2576,21 +2623,25 @@ function kpiSellout(date, soPrima, tot, annoK, annoKp){
       <div class="kpi-r2"><span class="kpi-anno">${esc(annoKp)}</span><span>${pr ? fmtEuro0(pr.valore) : 'nessun dato'}</span></div>
     </div><div class="kpi-var">${coperto && pr ? varFreccia(ora.valore, pr.valore) : ''}</div></div><div class="kpi-s">${sotto}</div></div>`;
 }
-// Sellout in due colonne separate, valore (a prezzo di copertina) e copie. dato(r) → { v, c } oppure null
-function colonneSoDue(dato){
+const fmtPercSo = q => (q * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + '%';
+// Colonne del sellout nell'unità del riquadro (valore a prezzo di copertina o copie) e percentuale sul fornito della
+// stessa riga, nella stessa unità. dato(r) → { v, c } oppure null. conPerc = false con un filtro sui tipi: il sellout non lo segue
+function colonneSo(dato, box, conPerc = !filtroTipi()){
   if (!an.soCop) return [];
-  const vuoto = '<span class="muto">—</span>';
-  return [
-    { col: 'so_v', titolo: 'Sellout valore', cls: 'so', info: true,
-      th: 'Sellout nel periodo scelto, in euro a prezzo di copertina: dati Arianna + Amazon (clic sulla ⓘ)',
-      val: r => dato(r)?.v ?? null, html: r => { const x = dato(r); return x ? fmtEuro0(x.v) : vuoto; } },
-    { col: 'so_c', titolo: 'Sellout copie', cls: 'so',
-      th: 'Sellout nel periodo scelto, in copie vendute in cassa: dati Arianna + Amazon',
-      val: r => dato(r)?.c ?? null, html: r => { const x = dato(r); return x ? fmtN(x.c) : vuoto; } },
-  ];
+  const vuoto = '<span class="muto">—</span>', copie = inCopie(box);
+  const so = r => { const x = dato(r); return x ? (copie ? x.c : x.v) : null; };
+  const perc = r => { const x = so(r), f = Number(r[copie ? 'copie_f' : 'lordo_f']); return x != null && f > 0 ? x / f : null; };
+  return [{ col: 'so', titolo: 'Sellout', cls: 'so', info: true,
+    th: `Sellout nel periodo scelto, ${copie ? 'in copie vendute in cassa' : 'in euro a prezzo di copertina'}: dati Arianna + Amazon (clic sulla ⓘ)`,
+    val: so,
+    html: r => { const x = so(r), q = conPerc ? perc(r) : null;
+      return x == null ? vuoto : (copie ? fmtN(x) : fmtEuro0(x)) + (q == null ? '' : `<div class="so-perc">${fmtPercSo(q)}</div>`); },
+    // Seconda riga dell'intestazione: ordina per percentuale
+    sub: conPerc ? { col: 'so_p', titolo: '% su fornito', val: perc,
+      th: `Ordina per sellout diviso fornito del periodo, ${copie ? 'in copie' : 'a prezzo di copertina'}. Sopra il 100%: venduta in cassa anche merce fornita prima` } : null }];
 }
 function colonneSellout(){
-  return colonneSoDue(t => { const c = an.sellout?.get(t.ean); return c == null ? null : { c, v: c * (Number(t.prezzo) || 0) }; });
+  return colonneSo(t => { const c = an.sellout?.get(t.ean); return c == null ? null : { c, v: c * (Number(t.prezzo) || 0) }; }, 'titoli', !tipiTitoli() && !an.senzaYba3);
 }
 // Sellout per editore (gruppo di nomi con i suoi codici Messaggerie) nelle date scelte: Map codice → { c, v }
 const caricaSoEditori = date => !date.length ? Promise.resolve(null)
@@ -2615,8 +2666,7 @@ function notaSellout(){
 const movTitoli = () => { const m = movScelto(); return m === 'FR' && an.titTop ? an.titTop : m; };
 const tipiTitoli = () => an.titTipo && (!an.f.tipi || an.f.tipi.has(an.titTipo)) ? [an.titTipo] : filtroTipi();
 const etiTitoli = () => etiImporto(importiScelti()[0], { F: 'Fornito', R: 'Reso', FR: 'Venduto' }[movTitoli()]);
-const valoreTitoli = x => { const t = importiScelti()[0], m = movTitoli();
-  return m === 'F' ? Number(x[t + '_f']) : m === 'R' ? Number(x[t + '_r']) : Number(x[t + '_f']) - Number(x[t + '_r']); };
+const valoreTitoli = x => datoUnita(x, 'titoli', movTitoli());
 function disegnaScelteTitoli(){
   const box = $('a-tit-scelte');
   if (an.senzaYba3) { box.innerHTML = ''; return; }
@@ -2652,21 +2702,23 @@ async function caricaTitoli(){
     if (an.ean) titoli = titoli.filter(t => t.ean === an.ean);
     await caricaSellout(titoli.map(t => t.ean), [...datePrima(date).values()]);   // anche sabato e domenica
   }
-  catch (e) { if (n === an.richiesta) $('a-titoli').innerHTML = TROPPO; return; }
+  catch (e) { console.warn(e); if (n === an.richiesta) { an.ridisegna.titoli = null; $('a-titoli').innerHTML = TROPPO; } return; }
   if (n !== an.richiesta) return;
   const cf = confrontoAnnoPrima({ righe: titoliPrima, date, prima }, t => t.ean);
   an.titoliConfronto = { ...cf, parziale: titoliPrima?.length >= 2000 };
-  $('a-sub-titoli').textContent = (an.ean ? 'Solo il titolo filtrato (✕ sull\'etichetta in alto per toglierlo).' : `I primi 300 per ${etiTitoli().toLowerCase()}${soloTipo ? ', solo ' + soloTipo.toLowerCase() + ' (quota sul totale di questi 300)' : ''}. Clic su un titolo per vederne l'andamento.`)
+  $('a-sub-titoli').textContent = (an.ean ? 'Solo il titolo filtrato (✕ sull\'etichetta in alto per toglierlo).' : `I primi 300 per ${etiTitoli().toLowerCase()} a valore${soloTipo ? ', solo ' + soloTipo.toLowerCase() + ' (quota sul totale di questi 300)' : ''}. Clic su un titolo per vederne l'andamento.`)
     + (cf.nota ? ' ' + cf.nota : '') + notaSellout() + notaGfk();
   // Con un solo tipo il totale del periodo non è quello giusto per la quota: si usa la somma dei titoli in elenco
-  disegnaTitoli(titoli, an.tot && !soloTipo ? valoreTitoli(an.tot) : 0, '<p class="nota">Nessun titolo nel periodo con questi filtri.</p>', an.titoliConfronto, valoreTitoli);
+  disegnaTitoli(titoli, () => an.tot && !soloTipo ? valoreTitoli(an.tot) : 0, '<p class="nota">Nessun titolo nel periodo con questi filtri.</p>', an.titoliConfronto, valoreTitoli);
 }
+// totale() e valore(t) si rileggono a ogni disegno: dipendono dal selettore valore / copie
 function disegnaTitoli(righe, totale, vuoto, cf = {}, valore){
+  an.ridisegna.titoli = () => disegnaTitoli(righe, totale, vuoto, cf, valore);
   disegnaClassifica('a-titoli', righe, { valore,
     confronto: cf.confronto, annoPrec: cf.annoPrec, chiaveConfronto: t => t.ean, confrontoParziale: cf.parziale,
     titolo: 'Titolo', nome: t => t.titolo, sotto: t => [t.ean, t.editore, t.collana, fmtEuro(t.prezzo)].filter(Boolean).join(' · '),
-    attr: t => `data-ean="${esc(t.ean)}" data-titolo="${esc(t.titolo)}"`, totale, vuoto, immagine: t => htmlCopertina(t.ean),
-    extra: [...colonneSellout(), ...colonneGfk(t => an.gfk?.perEan.get(t.ean))],
+    attr: t => `data-ean="${esc(t.ean)}" data-titolo="${esc(t.titolo)}"`, totale: totale(), vuoto, immagine: t => htmlCopertina(t.ean),
+    extra: [...colonneSellout(), ...colonneGfk(t => an.gfk?.perEan.get(t.ean), 'titoli')],
     clic: tr => { an.ean = tr.dataset.ean; an.titoloEan = tr.dataset.titolo; aggiornaAnalisi(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
   });
 }
@@ -2705,30 +2757,30 @@ function mostraSenzaYba3(){
   $('a-sub-titoli').innerHTML = `Solo il rifornimento novità di titoli mai passati da una bolla di lancio, per ${etiPrincipale().toLowerCase()}. `
     + `<a href="#" id="a-tutti-titoli">Mostra tutti i titoli</a>`;
   $('a-tutti-titoli').onclick = e => { e.preventDefault(); an.senzaYba3 = false; document.querySelector('#a-tipi-senza')?.classList.remove('scelto'); caricaTitoli(); };
-  if (!righe) { $('a-titoli').innerHTML = TROPPO; return; }
+  if (!righe) { an.ridisegna.titoli = null; $('a-titoli').innerHTML = TROPPO; return; }
   const q = $('a-cerca').value.trim().toLowerCase();
-  disegnaTitoli(righe.filter(t => !q || t.ean === q || (t.titolo || '').toLowerCase().includes(q)), 0, '<p class="nota">Nessun titolo senza lancio nel periodo con questi filtri.</p>');
+  disegnaTitoli(righe.filter(t => !q || t.ean === q || (t.titolo || '').toLowerCase().includes(q)), () => 0, '<p class="nota">Nessun titolo senza lancio nel periodo con questi filtri.</p>');
 }
 
 /* Classifica: posizione, nome con il dettaglio sotto, valori (il dato principale in evidenza), quota sul totale del
    periodo con la barra. Clic su un'intestazione: ordina dalla A alla Z o dal maggiore al minore, riclic per invertire.
-   Di base dalla quota maggiore. opzioni: titolo, nome, sotto, attr, totale, vuoto, piede, clic(tr), cerca, soloImporti;
+   Di base dalla quota maggiore. opzioni: titolo, nome, sotto, attr, totale, vuoto, piede, clic(tr), cerca, senzaResa;
    confronto (Map chiave → riga dell'anno prima; null = calcolo non riuscito), chiaveConfronto(r), annoPrec: sotto ogni
    valore la variazione sull'anno prima, e sotto ogni intestazione "var. %" per ordinare per variazione */
 function disegnaClassifica(id, righe, op){
   const box = $(id);
   if (!righe.length) { box.innerHTML = op.vuoto || ''; if (op.cerca) collegaCerca(op.cerca[0], id, op.cerca[1], op.cerca[2]); return; }
-  const princ = etiPrincipale(), scelti = v => !op.soloImporti || v.e != null;
-  const vr0 = valori(righe[0]).filter(scelti), colonne = vr0.map(v => v.l), conVar = op.confronto !== undefined;
+  const unita = id.slice(2), princ = etiUnita(unita);   // a-clienti → clienti: il selettore valore / copie del riquadro
+  const vr0 = valoriUnita(righe[0], unita).filter(v => !op.senzaResa || v.l !== 'Resa'), colonne = vr0.map(v => v.l), conVar = op.confronto !== undefined;
   const vend = new Set(vr0.filter(v => v.vend).map(v => v.l));
   // Colonne in più dopo i valori: { col, titolo, val(r) per ordinare, html(r), cls, th (title dell'intestazione) }
   const extra = op.extra || [];
-  if (![...colonne, ...(conVar ? colonne.map(l => l + '|var') : []), ...extra.map(c => c.col), 'nome', 'quota'].includes(ordineDi(id).col)) delete an.ordine[id];
+  if (![...colonne, ...(conVar ? colonne.map(l => l + '|var') : []), ...extra.flatMap(c => [c.col, c.sub?.col]), 'nome', 'quota'].includes(ordineDi(id).col)) delete an.ordine[id];
   // Valore della quota e dell'ordine di base: quello dei filtri, o op.valore (es. Titoli in classifica per fornito)
-  const vo = op.valore || valoreOrdine;
+  const vo = op.valore || (r => datoUnita(r, unita));
   const den = op.totale > 0 ? op.totale : righe.reduce((a, r) => a + Math.max(0, vo(r)), 0);
   const max = Math.max(1e-9, ...righe.map(r => vo(r)));
-  const cella = v => v ? (v.e != null ? fmtEuro(v.e) : v.n) : '';
+  const cella = v => v ? (v.e != null ? fmtEuro0(v.e) : v.n) : '';
   const num = (r, l) => (x => x ? (x.e ?? x.x ?? 0) : 0)(r && valori(r).find(v => v.l === l));
   // Valore dell'anno prima e variazione di una colonna (null = nessun confronto possibile)
   const prima = (r, l) => num(op.confronto?.get(op.chiaveConfronto(r)), l);
@@ -2745,14 +2797,15 @@ function disegnaClassifica(id, righe, op){
     return cellaConfronto(cella(v), pv ? cella(pv) : '—', l === 'Resa' ? (pv ? varPunti(a, b) : '') : varFreccia(a, b, /reso|rese/i.test(l)));
   };
   const o = ordineDi(id);
-  const ex = extra.find(c => c.col === o.col);
+  const ex = extra.flatMap(c => c.sub ? [c, c.sub] : [c]).find(c => c.col === o.col);
   const chiave = r => o.col === 'nome' ? (op.nome(r) || '') : o.col === 'quota' ? vo(r) : ex ? (ex.val(r) ?? -Infinity)
     : o.col.endsWith('|var') ? (varia(r, o.col.slice(0, -4)) ?? -Infinity) : num(r, o.col);
   const ordinate = righe.map(r => [chiave(r), r]).sort((a, b) => confronta(a[0], b[0], o.dir)).map(x => x[1]);
-  const th = (col, testo, num = true, cls = '', tit = '', senzaVar = false, info = false) => `<th class="ord${num ? ' num' : ''}${cls ? ' ' + cls : ''}" data-col="${esc(col)}"${num ? '' : ' data-alfa="1"'}${tit ? ` title="${esc(tit)}"` : ''}>${esc(testo)}${info ? '<span class="so-i" role="button" tabindex="0" aria-label="Da dove vengono i dati">ⓘ</span>' : ''}${frecciaOrd(id, col)}`
-    + (num && conVar && !senzaVar && col !== 'quota' && col !== 'Resa' ? `<div class="th-var" data-col="${esc(col)}|var" title="Ordina per variazione sull'anno prima">var. %${frecciaOrd(id, col + '|var')}</div>` : '') + '</th>';
+  const th = (col, testo, num = true, cls = '', tit = '', senzaVar = false, info = false, sub = null) => `<th class="ord${num ? ' num' : ''}${cls ? ' ' + cls : ''}" data-col="${esc(col)}"${num ? '' : ' data-alfa="1"'}${tit ? ` title="${esc(tit)}"` : ''}>${esc(testo)}${info ? '<span class="so-i" role="button" tabindex="0" aria-label="Da dove vengono i dati">ⓘ</span>' : ''}${frecciaOrd(id, col)}`
+    + (num && conVar && !senzaVar && col !== 'quota' && col !== 'Resa' ? `<div class="th-var" data-col="${esc(col)}|var" title="Ordina per variazione sull'anno prima">var. %${frecciaOrd(id, col + '|var')}</div>` : '')
+    + (sub ? `<div class="th-var" data-col="${sub.col}" title="${esc(sub.th)}">${esc(sub.titolo)}${frecciaOrd(id, sub.col)}</div>` : '') + '</th>';
   box.innerHTML = `<div class="tbl-wrap" style="max-height:520px;"><table class="classifica">
-    <tr><th></th>${th('nome', op.titolo, false)}${anniTab ? '<th></th>' : ''}${colonne.map(l => th(l, l, true, vend.has(l) ? 'vend' : '')).join('')}${extra.map(c => th(c.col, c.titolo, true, c.cls || '', c.th || '', true, c.info)).join('')}${th('quota', 'Quota')}</tr>
+    <tr><th></th>${th('nome', op.titolo, false)}${anniTab ? '<th></th>' : ''}${colonne.map(l => th(l, l, true, vend.has(l) ? 'vend' : '')).join('')}${extra.map(c => th(c.col, c.titolo, true, c.cls || '', c.th || '', true, c.info, c.sub)).join('')}${th('quota', 'Quota')}</tr>
     ${ordinate.map((r, i) => {
       const n = op.nome(r) || '—', st = op.sotto(r) || '', vs = valori(r), x = vo(r);
       const q = den ? Math.max(0, x) / den * 100 : 0;
@@ -2799,11 +2852,11 @@ function disegnaGrafico(dati){
   const w = W - m.s - m.d, h = H - m.a - m.b;
   const mov = movScelto(), conF = mov !== 'R', conR = mov !== 'F';
   const prec = an.seriePrima || new Map(), pr = d => prec.get(d.periodo);
-  // Barre in valore (il primo importo scelto: lordo o netto); le copie nel riquadro al passaggio del mouse
-  const imp = importiScelti()[0], kF = imp + '_f', kR = imp + '_r';
+  // Barre in valore (il primo importo scelto: lordo o netto) o in copie; l'altro dato nel riquadro al passaggio del mouse
+  const imp = campoUnita('grafico'), kSo = inCopie('grafico') ? 'copie' : 'valore', kF = imp + '_f', kR = imp + '_r';
   const alto = x => Math.max(conF ? Number(x[kF]) : 0, conR ? Number(x[kR]) : 0);
   const so = an.serieSo, sod = d => so?.get(d.periodo);
-  const max = Math.max(1, ...dati.map(x => Math.max(alto(x), pr(x) ? alto(pr(x)) : 0, sod(x)?.valore || 0)));
+  const max = Math.max(1, ...dati.map(x => Math.max(alto(x), pr(x) ? alto(pr(x)) : 0, sod(x)?.[kSo] || 0)));
   const passo = Math.pow(10, Math.floor(Math.log10(max)));
   const tacca = [1, 2, 2.5, 5, 10].map(k => k * passo).find(t => max / t <= 5) || passo * 10;
   const top = Math.ceil(max / tacca) * tacca;
@@ -2815,11 +2868,11 @@ function disegnaGrafico(dati){
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'Fornito e reso in valore per periodo');
+  svg.setAttribute('aria-label', `Fornito e reso in ${kSo} per periodo`);
   let html = '';
   for (let v = 0; v <= top + 1e-9; v += tacca) {
     html += `<line x1="${m.s}" x2="${W - m.d}" y1="${y(v)}" y2="${y(v)}" stroke="var(--griglia)" />`
-      + `<text class="asse" x="${m.s - 8}" y="${y(v) + 4}" text-anchor="end">${fmtAsseEuro(v)}</text>`;
+      + `<text class="asse" x="${m.s - 8}" y="${y(v) + 4}" text-anchor="end">${inCopie('grafico') ? fmtN(v) : fmtAsseEuro(v)}</text>`;
   }
   const barra = (x, v, colore, l = larg, extra = '') => {
     const yy = y(v), alt = m.a + h - yy;
@@ -2851,7 +2904,7 @@ function disegnaGrafico(dati){
   if (so) {
     // solo i periodi dentro i dati caricati (dopo l'ultimo giorno la linea si ferma invece di cadere a zero)
     const cop = an.soCop, dentro = d => !cop || (d.periodo <= cop.al && periodoDi(cop.dal) <= d.periodo);
-    const pts = dati.map((d, i) => dentro(d) ? `${m.s + banda * i + banda / 2},${y(sod(d)?.valore || 0)}` : null).filter(Boolean);
+    const pts = dati.map((d, i) => dentro(d) ? `${m.s + banda * i + banda / 2},${y(sod(d)?.[kSo] || 0)}` : null).filter(Boolean);
     if (pts.length > 1) html += `<polyline class="linea-so" points="${pts.join(' ')}" />`;
     html += pts.map(pt => { const [px, py] = pt.split(','); return `<circle class="punto-so" cx="${px}" cy="${py}" r="3" />`; }).join('');
   }
@@ -2889,7 +2942,7 @@ function disegnaGrafico(dati){
       if (p) {
         const ap = document.createElement('div'); ap.className = 'tt-prec';
         ap.innerHTML = `<div class="muto">Anno prec.${grana === 'giorno' ? ' (' + fmtGiorno(annoPrima(d.periodo)) + ')' : ''}</div>`
-          + serie.map(([k, c]) => `<div class="tt-riga"><i style="background:${c};opacity:.4"></i><b>${fmtEuro0(p[k])}</b> ${k === kF ? 'fornito' : 'reso'} ${variazione(Number(d[k]), Number(p[k]))}</div>`).join('');
+          + serie.map(([k, c]) => `<div class="tt-riga"><i style="background:${c};opacity:.4"></i><b>${fmtUnita('grafico', p[k])}</b> ${k === kF ? 'fornito' : 'reso'} ${variazione(Number(d[k]), Number(p[k]))}</div>`).join('');
         tip.appendChild(ap);
       }
       tip.classList.remove('hidden');
@@ -3314,8 +3367,12 @@ function usaParquet(nome, a){
 const sqlTesto = s => `'${String(s).replace(/'/g, "''")}'`;
 const sqlIn = (col, v) => !v.length ? 'false' : `${col} in (${v.map(sqlTesto).join(',')})`;
 
-async function duckdb(){
-  if (PQ.con) return PQ.con;
+// Una sola istanza: le richieste partono insieme e senza la promessa condivisa ognuna avviava il suo motore
+function duckdb(){
+  if (!PQ.avvio) PQ.avvio = avviaDuckdb().catch(e => { PQ.avvio = null; throw e; });
+  return PQ.avvio;
+}
+async function avviaDuckdb(){
   const d = await import('https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.29.0/+esm');
   const b = await d.selectBundle(d.getJsDelivrBundles());
   const w = URL.createObjectURL(new Blob([`importScripts("${b.mainWorker}");`], { type: 'text/javascript' }));
@@ -3324,6 +3381,27 @@ async function duckdb(){
   URL.revokeObjectURL(w);
   PQ.con = await PQ.db.connect();
   return PQ.con;
+}
+
+// Scarica e registra i Parquet che mancano e restituisce i nomi in DuckDB, nell'ordine chiesto. mappa: chiave → promessa
+// del nome, così le richieste contemporanee aspettano lo stesso scarico invece di ripeterlo (memoria del browser)
+async function scaricaParquet(mappa, file){
+  const nuovi = file.filter(f => !mappa.has(f.chiave));
+  if (nuovi.length) {
+    const firme = sb.storage.from('msg-parquet').createSignedUrls(nuovi.map(f => f.percorso), 600)
+      .then(({ data, error }) => { if (error) throw new Error('Parquet: ' + error.message); return data; });
+    nuovi.forEach((f, i) => {
+      const p = (async () => {
+        const r = await fetch((await firme)[i].signedUrl);
+        if (!r.ok) throw new Error(`Parquet ${f.percorso}: ${r.status}`);
+        await PQ.db.registerFileBuffer(f.nome, new Uint8Array(await r.arrayBuffer()));
+        return f.nome;
+      })();
+      p.catch(() => mappa.delete(f.chiave));   // non riuscito: si riprova alla prossima richiesta
+      mappa.set(f.chiave, p);
+    });
+  }
+  return Promise.all(file.map(f => mappa.get(f.chiave)));
 }
 
 // Parquet delle date scelte (scaricati una volta per sessione) e tabella dei titoli con editore e uscita
@@ -3335,23 +3413,12 @@ async function preparaParquet(date){
   const mancanti = elenco.filter(f => !f.percorso);
   if (mancanti.length) console.warn('Non ancora in Parquet (dati incompleti):', mancanti.map(f => f.nome_file).join(', '));
   const chiave = f => `${f.percorso}@${f.parquet_il}`;
-  const nuovi = elenco.filter(f => f.percorso && !PQ.file.has(chiave(f)));
-  if (nuovi.length) {
-    const { data: url, error } = await sb.storage.from('msg-parquet').createSignedUrls(nuovi.map(f => f.percorso), 600);
-    if (error) throw new Error('Parquet: ' + error.message);
-    await Promise.all(nuovi.map(async (f, i) => {
-      const r = await fetch(url[i].signedUrl);
-      if (!r.ok) throw new Error(`Parquet ${f.nome_file}: ${r.status}`);
-      const nome = `m_${f.file}_${Date.parse(f.parquet_il)}.parquet`;
-      await PQ.db.registerFileBuffer(nome, new Uint8Array(await r.arrayBuffer()));
-      PQ.file.set(chiave(f), nome);
-    }));
-  }
+  const pronti = elenco.filter(f => f.percorso);
+  const nomi = await scaricaParquet(PQ.file, pronti.map(f => ({ chiave: chiave(f), percorso: f.percorso, nome: `m_${f.file}_${Date.parse(f.parquet_il)}.parquet` })));
   await tabellaTitoliPQ(con);
   // Regole di esclusione (docs/sql/2026-11-13-esclusioni.sql): i Parquet sono grezzi, qui si tolgono le stesse
   // righe che i riepiloghi del database non contano (editori nuovi prima dell'ingresso, clienti esclusi per editore)
   await regoleEsclusioniPQ(con);
-  const nomi = elenco.filter(f => f.percorso).map(f => PQ.file.get(chiave(f)));
   return { con, giorni, sorgente: nomi.length ? `read_parquet([${nomi.map(sqlTesto).join(',')}])` : null };
 }
 // Tabella dei titoli (EAN → editore, codice editore, uscita) in DuckDB, una volta per sessione
@@ -3363,7 +3430,7 @@ async function tabellaTitoliPQ(con){
         nullstr='', columns={'ean':'VARCHAR','editore':'VARCHAR','codice_editore':'VARCHAR','data_uscita':'DATE'})`);
     })();
   }
-  await PQ.titoli;
+  await PQ.titoli.catch(e => { PQ.titoli = null; throw e; });
 }
 async function regoleEsclusioniPQ(con){
   if (!PQ.regole) {
@@ -3379,7 +3446,7 @@ async function regoleEsclusioniPQ(con){
         nullstr='', columns={'editore':'VARCHAR','codice_cliente':'VARCHAR','dal':'DATE','al':'DATE'})`);
     })();
   }
-  await PQ.regole;
+  await PQ.regole.catch(e => { PQ.regole = null; throw e; });
 }
 
 /* ── Sellout per cliente (docs/sql/2026-12-09-sellout-clienti.sql) ──
@@ -3395,18 +3462,7 @@ async function preparaSoClienti(date){
   if (!el || !el.length) return null;
   const con = await duckdb();
   const chiave = f => `${f.percorso}@${f.caricato}`;
-  const nuovi = el.filter(f => !SOC.file.has(chiave(f)));
-  if (nuovi.length) {
-    const { data: url, error } = await sb.storage.from('msg-parquet').createSignedUrls(nuovi.map(f => f.percorso), 600);
-    if (error) throw new Error('Sellout clienti: ' + error.message);
-    await Promise.all(nuovi.map(async (f, i) => {
-      const r = await fetch(url[i].signedUrl);
-      if (!r.ok) throw new Error(`Sellout clienti ${f.mese}: ${r.status}`);
-      const nome = `so_${String(f.mese).slice(0, 7)}_${Date.parse(f.caricato)}.parquet`;
-      await PQ.db.registerFileBuffer(nome, new Uint8Array(await r.arrayBuffer()));
-      SOC.file.set(chiave(f), nome);
-    }));
-  }
+  const nomi = await scaricaParquet(SOC.file, el.map(f => ({ chiave: chiave(f), percorso: f.percorso, nome: `so_${String(f.mese).slice(0, 7)}_${Date.parse(f.caricato)}.parquet` })));
   await tabellaTitoliPQ(con);
   if (!SOC.prezzi) {
     SOC.prezzi = (async () => {
@@ -3424,7 +3480,7 @@ async function preparaSoClienti(date){
   const esclusi = await SOC.esclusi;
   const coperti = new Set(el.flatMap(f => f.giorni || []));
   return { con, giorni: giorni.filter(g => coperti.has(g)), mancano: giorni.filter(g => !coperti.has(g)).length, esclusi,
-    sorgente: `read_parquet([${el.map(f => sqlTesto(SOC.file.get(chiave(f)))).join(',')}])` };
+    sorgente: `read_parquet([${nomi.map(sqlTesto).join(',')}])` };
 }
 // Sellout per cliente sommato per 'data' | 'ean' | 'codice_editore' | 'codice_cliente', con i filtri della pagina
 // (clienti, editori, titolo) o quelli passati. null = dati non disponibili
@@ -3473,14 +3529,12 @@ async function analisiParquet(nome, a){
   if (a.p_ean != null) filtri.push(`m.ean = ${sqlTesto(a.p_ean)}`);
   if (a.p_tipi != null) filtri.push(sqlIn(`case when m.lancio then 'lancio' when t.data_uscita is not null and m.data < make_date(year(t.data_uscita) + 1, 1, 1)
     then 'novita' else 'classico' end`, a.p_tipi));
-  let cerca = null;
-  if (nome === 'msg_analisi_titoli' && a.p_cerca) {
-    const [x, y] = await Promise.all([
-      sb.from('msg_titoli').select('ean').ilike('titolo', `%${a.p_cerca}%`).limit(5000),
-      sb.from('msg_titoli').select('ean').eq('ean', a.p_cerca)]);
-    if (x.error || y.error) throw new Error('Ricerca titoli: ' + (x.error || y.error).message);
-    cerca = [...x.data, ...y.data].map(r => r.ean);
-    filtri.push(sqlIn('m.ean', cerca));
+  // Un EAN si filtra direttamente: cercarlo nel testo di tutti i titoli superava gli 8 secondi del database
+  if (nome === 'msg_analisi_titoli' && /^\d{8,14}$/.test(a.p_cerca || '')) filtri.push(`m.ean = ${sqlTesto(a.p_cerca)}`);
+  else if (nome === 'msg_analisi_titoli' && a.p_cerca) {
+    const { data, error } = await sb.from('msg_titoli').select('ean').ilike('titolo', `%${a.p_cerca}%`).limit(5000);
+    if (error) throw new Error('Ricerca titoli: ' + error.message);
+    filtri.push(sqlIn('m.ean', data.map(r => r.ean)));
   }
   filtri.push(`not exists (select 1 from escl_ing i where i.editore = t.editore and m.data < i.dal)`,
     `not exists (select 1 from escl_cli x where x.editore = t.editore and x.codice_cliente = m.codice_cliente
