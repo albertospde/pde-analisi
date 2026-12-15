@@ -304,6 +304,8 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .rese-per button{border:0;background:transparent;color:var(--muted);padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;}
 .rese-per button.attivo{background:var(--blu);color:#fff;}
 .unita button{padding:4px 10px;font-size:12px;}
+.rese-conti{margin-top:14px;font-size:13px;} .rese-conti summary{cursor:pointer;font-weight:600;color:var(--blu);}
+.rese-conti table{width:100%;max-width:720px;margin-top:8px;border-collapse:collapse;} .rese-conti td{padding:6px 4px;border-bottom:1px solid var(--border);} .rese-conti td.num{text-align:right;white-space:nowrap;} .rese-conti tr.tot td{font-weight:700;}
 #a-rese-mese{width:auto;padding:4px 8px;font-size:12px;}
 .rese-tbl td.num small{color:var(--muted);}
 .imp-barra{display:inline-block;width:60px;height:6px;border-radius:3px;background:var(--border);margin-right:6px;vertical-align:middle;overflow:hidden;}
@@ -695,6 +697,7 @@ td.muto{color:var(--muted);}
         <div class="rese-stati" id="a-rese"></div>
         <h3 class="rese-h">Non contate nel totale</h3>
         <div class="rese-stati" id="a-rese-altre"></div>
+        <details class="rese-conti hidden" id="a-rese-conti"><summary>Perché non è lo stesso numero di Tableau?</summary><div id="a-rese-conti-corpo"></div></details>
       </div>
       <div class="card">
         <div class="viz-testa"><h2>Reso lavorato giorno per giorno</h2>
@@ -1693,8 +1696,11 @@ async function scaricaExcel(nome, foglio, intestazioni, righe, altri = []){
    1. si leggono le rese aperte riga per riga (ultima lettura del robot, msg_rese_aperte_dati);
    2. si cercano le stesse copie nel reso dei file Messaggerie: stesso cliente ed EAN, dalla data del DDT in poi. Prima
       le quantità identiche, poi il resto, dalla resa più vecchia; una copia registrata copre una sola resa;
-   3. quello che resta è il reso da aspettarsi, di qualunque data: in viaggio o, con il protocollo, in magazzino.
+   3. quello che resta è il reso da aspettarsi: in viaggio o, con il protocollo, in magazzino.
+   Periodo: gli stessi ultimi 4 mesi della dashboard (RESE_MESI, mese in corso compreso). L'elenco di Tableau ne copre 6: le
+   rese con DDT più vecchio servono solo all'abbinamento e poi si tolgono, altrimenti i conti non tornano con la dashboard.
    Il foglio segue EAN, account, editori e clienti, non il periodo. */
+const RESE_MESI = 4;
 const RESE_COLORI = { viaggio: '#3f73ad', magazzino: '#5b8fc0', attesa: '#c58a2b', libreria: '#2c5585', registrato: '#9fcbe6' };
 an.resePer = 'titolo'; an.reseVista = 'arrivo';
 
@@ -1725,7 +1731,8 @@ function reseAbbinate(){
       ordinate.forEach(x => { const m = di(x).find(y => y.c === x.c && y.libere === y.c); if (m) prendi(x, m, x.c); });
       ordinate.forEach(x => { for (const m of di(x)) { if (x.reg >= x.c) break; prendi(x, m, Math.min(x.c - x.reg, m.libere)); } });
     }
-    return { letto: d.letto_il, aggiornato: d.aggiornato, righe };
+    const [a, m] = d.letto_il.split('-').map(Number), dalMese = isoGiorno(new Date(a, m - RESE_MESI, 1, 12));
+    return { letto: d.letto_il, aggiornato: d.aggiornato, dalMese, righe: righe.filter(x => !x.r.data || x.r.data >= dalMese) };
   })().catch(e => { an.reseBase = null; throw e; });
   return an.reseBase;
 }
@@ -1742,17 +1749,20 @@ async function caricaRese(){
   if (an.reseChiave === chiave && an.reseDati) return disegnaRese(an.reseDati);
   an.reseChiave = chiave;
   $('a-sub-rese').textContent = 'Confronto le rese aperte con il reso registrato…';
-  const [base, libreria, lav] = await Promise.all([
+  const tuttiEd = codici.length === an.base.codici.length;
+  const [base, libreria, lav, tableau] = await Promise.all([
     reseAbbinate().catch(e => { console.warn('Rese:', e); return null; }),
     // "In libreria" Tableau la dà solo a mesi interi (fino a 4) e per editore, senza EAN né clienti
     ean || clienti ? null : rpc('msg_rese_tableau', { p_codici: codici }).catch(e => { console.warn(e); return null; }),
     rpc('msg_analisi_andamento', { p_date: an.giorni, p_editori: filtroEditori(), p_ean: ean, p_grana: 'giorno', p_clienti: clienti }).catch(e => { console.warn(e); return null; }),
+    // Senza filtro sugli editori il confronto parte dal totale della dashboard, editori esclusi compresi
+    tuttiEd && !ean && !clienti ? rpc('msg_rese_tableau', { p_codici: null }).catch(e => { console.warn(e); return null; }) : null,
   ]);
   if (an.reseChiave !== chiave) return;
   const ed = new Set(codici), cl = clienti && new Set(clienti);
   const righe = base && base.righe.filter(x => ed.has(x.t.cod) && (!cl || cl.has(x.r.cli)) && (!ean || x.ean === ean));
   if (!base) an.reseChiave = null;   // non riuscito: alla prossima apertura si riprova
-  an.reseDati = { base, righe, libreria, lav: lav && new Map(lav.map(x => [x.periodo, { v: Number(x.lordo_r || 0), c: Number(x.copie_r || 0) }])) };
+  an.reseDati = { base, righe, libreria, tuttiEd, tableau: tuttiEd ? tableau : libreria, lav: lav && new Map(lav.map(x => [x.periodo, { v: Number(x.lordo_r || 0), c: Number(x.copie_r || 0) }])) };
   disegnaRese(an.reseDati);
 }
 function disegnaRese(d){
@@ -1768,19 +1778,36 @@ function disegnaRese(d){
   const agg = d.base.aggiornato;
   $('a-agg-rese').classList.remove('hidden');
   $('a-agg-rese').textContent = agg ? `Letto il ${fmtGiorno(new Date(agg).toLocaleDateString('sv-SE'))} alle ${oraDi(agg)}` : `Letto il ${fmtGiorno(d.base.letto)}`;
-  $('a-sub-rese').textContent = 'Tutte le rese aperte nella dashboard Tableau di Messaggerie, meno le copie già registrate nei file (stesso cliente e stesso titolo). Valore lordo a prezzo di copertina.';
+  $('a-sub-rese').textContent = `Le rese aperte nella dashboard Tableau di Messaggerie, ultimi ${RESE_MESI} mesi (dal ${fmtGiorno(d.base.dalMese)}), meno le copie già registrate nei file (stesso cliente e stesso titolo). Valore lordo a prezzo di copertina.`;
   const tile = (c, nome, x, n, nota, classe = '') => `<div class="rese-stato ${classe}" style="--c:${c}"><h3>${esc(nome)}</h3>
     <div class="kpi-n">${x ? fmtEuro0(x.v) : '—'}</div><div class="rese-num">${x ? `${fmtN(x.c)} copie${n != null ? ` · ${fmtN(n)} rese` : ''}` : ''}</div><div class="rese-avviso">${esc(nota)}</div></div>`;
   const somma = (...k) => k.reduce((t, e) => ({ c: t.c + s[e].c, v: t.v + s[e].v }), { c: 0, v: 0 });
   $('a-rese').innerHTML = tile('var(--blu)', 'Da aspettarsi', somma('viaggio', 'magazzino'), rese.viaggio.size + rese.magazzino.size, 'In viaggio + in magazzino: deve ancora entrare nei tuoi numeri.', 'rese-grande')
     + tile(RESE_COLORI.viaggio, 'In viaggio', s.viaggio, rese.viaggio.size, 'Spedite dalla libreria, non ancora arrivate da Messaggerie.')
     + tile(RESE_COLORI.magazzino, 'In magazzino', s.magazzino, rese.magazzino.size, 'Arrivate da Messaggerie, pronte per la lavorazione.');
-  const lib = (d.libreria || []).filter(x => x.vista === 'stato' && x.stato === 'In lavorazione in libreria').sort((a, b) => b.n_mesi - a.n_mesi)[0];
+  const lib = (d.libreria || []).filter(x => x.vista === 'stato' && x.stato === 'In lavorazione in libreria' && Number(x.n_mesi) === RESE_MESI)[0];
   $('a-rese-altre').innerHTML = tile(RESE_COLORI.libreria, 'Ancora in libreria', lib ? { c: Number(lib.copie), v: Number(lib.valore) } : null, null,
       lib ? `Dichiarate ma non ancora spedite, ultimi ${lib.n_mesi} mesi. Totale di Messaggerie, senza titoli né clienti.` : an.evEan || filtroClienti() ? 'Non disponibile con un filtro su EAN o clienti.' : 'Dato non disponibile.')
     + tile(RESE_COLORI.attesa, 'Da autorizzare', s.approvazione, rese.approvazione.size, 'Chieste dalla libreria, non ancora autorizzate né spedite.')
     + tile(RESE_COLORI.registrato, 'Già registrate', s.registrata, rese.registrata.size, 'Per Messaggerie sono aperte, ma la merce è già nel tuo reso: contarle sarebbe un doppione.');
+  disegnaReseConti(d, s);
   disegnaReseElenco();
+}
+// Dal riepilogo della dashboard Tableau ("Spedita o in magazzino MeLi", ultimi 4 mesi) al nostro "da aspettarsi"
+function disegnaReseConti(d, s){
+  const t = (d.tableau || []).filter(x => x.vista === 'stato' && x.stato.startsWith('Spedita') && Number(x.n_mesi) === RESE_MESI)[0];
+  $('a-rese-conti').classList.toggle('hidden', !t);
+  if (!t) return;
+  const sped = (d.tuttiEd ? d.base.righe : d.righe).filter(x => x.r.stato !== 'approvazione'), somma = l => l.reduce((n, x) => n + x.v, 0);
+  const nostri = new Set(an.base.codici), tutte = somma(sped);
+  const esclusi = somma(sped.filter(x => !nostri.has(x.t.cod))), tab = Number(t.valore), resto = tutte - tab;
+  const riga = (testo, v, classe = '') => `<tr class="${classe}"><td>${testo}</td><td class="num">${classe ? '' : v < 0 ? '−' : '+'}${fmtEuro0(Math.abs(v))}</td></tr>`;
+  $('a-rese-conti-corpo').innerHTML = `<table>${riga(`Tableau, "Spedita o in magazzino MeLi", ultimi ${RESE_MESI} mesi (letto il ${fmtGiorno(t.data)})`, tab, 'tot')}
+    ${riga('Copie già registrate nel tuo reso: contarle sarebbe un doppione', -s.registrata.v)}
+    ${esclusi ? riga('Editori esclusi dall\'app', -esclusi) : ''}
+    ${Math.abs(resto) >= 1 ? riga('Differenza tra il riepilogo e l\'elenco di Tableau, che si leggono in momenti diversi', resto) : ''}
+    ${riga('Da aspettarsi', s.viaggio.v + s.magazzino.v, 'tot')}</table>
+    <p class="nota" style="margin:8px 0 0;">Il lavorato: Tableau lo mette nel mese in cui la resa è nata, qui nel giorno in cui è stata registrata. Torna il totale, non il singolo mese.</p>`;
 }
 // Reso lavorato (registrato nei file Messaggerie) giorno per giorno, con lo stesso giorno dell'anno prima dietro, come il
 // grafico dei Dati. Il periodo si sceglie qui: un mese (barre per giorno) oppure un anno intero (barre per mese)

@@ -353,8 +353,9 @@ async function mainRese() {
     }
     editori = await editoriRese(page).catch((e) => { console.log(`Elenco editori non letto: ${String(e.message || e).slice(0, 200)}`); return []; });
     console.log(`Rese: totale e ${editori.length} editori`);
-    // Prima il totale (se non riesce, inutile andare avanti)
-    await job("rese-tableau", { data: oggi, righe: await righeRese(page, null) });
+    // Prima si legge il totale (se non riesce, inutile andare avanti), ma si salva per ultimo: msg_rese_tableau prende
+    // il giorno più recente che ha il totale, e con gli editori ancora a metà la pagina mostrerebbe somme parziali
+    const totale = await righeRese(page, null);
     let k = 0;
     const lavora = async () => {
       while (k < editori.length) {
@@ -369,7 +370,7 @@ async function mainRese() {
       }
     };
     await Promise.all(Array.from({ length: PARALLELI_RESE }, lavora));
-    await job("rese-tableau", { data: oggi, righe: [], fine: true });
+    await job("rese-tableau", { data: oggi, righe: totale, fine: true });
   } finally {
     await browser.close();
   }
