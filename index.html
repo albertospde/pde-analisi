@@ -971,10 +971,25 @@ const copiaFiltri = f => ({ ...f, date: new Set(f.date), mov: new Set(f.mov), im
 const filtroTipi = () => an.f.tipi && an.f.tipi.size && an.f.tipi.size < 3 ? [...an.f.tipi] : null;
 const descrizioneTipi = () => (filtroTipi() || []).map(k => TIPI.find(t => t[0] === k)[1]).join(', ');
 
+// Editori fuori da PDE Analisi (richiesta del 15/12/2026), per codice Messaggerie: non sono nei filtri, nelle tabelle e nei
+// totali di nessun foglio. Nel database restano; per farne tornare uno basta togliere il codice. 662 = Carbonio e Carbonio Editore
+const EDITORI_ESCLUSI = new Set(['188', '368', '456', '515', '531', '662', '747', '766', '786', '853', 'B14', 'C45', 'C73', 'C94']);
+// Nomi e codici di tutti gli editori tranne gli esclusi: è il filtro che si passa quando non se ne sceglie nessuno.
+// Un nome è escluso se tutti i suoi codici lo sono
+function editoriBase(elenco, codici){
+  const restano = new Set(codici.filter(c => !EDITORI_ESCLUSI.has(c.codice)).map(c => c.editore));
+  const fuori = new Set(codici.filter(c => !restano.has(c.editore)).map(c => c.editore));
+  return { fuori, nomi: ['', ...new Set([...elenco, ...codici].map(e => e.editore))].filter(n => !fuori.has(n)),   // '' = sellout di titoli senza anagrafica
+    codici: codiciPortale(codici.map(c => c.codice).filter(c => !EDITORI_ESCLUSI.has(c))) };
+}
+// Il portale Messaggerie scrive i codici a tre cifre (022), l'anagrafica dei titoli no (22): si passano in tutti e due i modi
+const codiciPortale = codici => [...new Set(codici.flatMap(c => /^\d{1,2}$/.test(c) ? [c, c.padStart(3, '0')] : [c]))];
+const sceltaEditori = () => !!(an.soloAccount || an.f.account || an.f.editori);
+
 // Editori ammessi da account ed editori scelti (f = filtri applicati o bozza)
 const editoreAmmesso = (f, e) => (!f.account || f.account.has(accountDi(e))) && (!f.editori || f.editori.has(e.editore));
-// Elenco da passare alle RPC: null = nessun filtro sugli editori
-const filtroEditori = () => !an.soloAccount && !an.f.account && !an.f.editori ? null : an.tuttiEditori.filter(e => editoreAmmesso(an.f, e)).flatMap(e => e.nomi);
+// Elenco da passare alle RPC: senza una scelta, tutti tranne gli esclusi
+const filtroEditori = () => !sceltaEditori() ? an.base.nomi : an.tuttiEditori.filter(e => editoreAmmesso(an.f, e)).flatMap(e => e.nomi);
 /* Editori per codice: stesso codice editore = una riga sola (Harper Collins, Harper Collins Ragazzi e Midnight HC);
    un editore con due codici li unisce. Nome = quello con più titoli. e.editore è il nome del gruppo, e.nomi quelli nel database */
 function gruppiEditori(elenco, codici){
@@ -1001,7 +1016,7 @@ function gruppiEditori(elenco, codici){
 // Righe per editore del database sommate per gruppo
 function sommaPerGruppo(righe){
   const di = new Map(an.tuttiEditori.flatMap(g => g.nomi.map(n => [n, g]))), out = new Map();
-  righe.forEach(r => {
+  righe.filter(r => !an.base.fuori.has(r.editore)).forEach(r => {
     const g = di.get(r.editore), k = g ? g.editore : r.editore;
     const x = out.get(k) || { editore: k, account: g ? g.account : r.account, codici: g ? g.codici : r.codici, titoli: 0, ...TOT_ZERO() };
     ['titoli', ...Object.keys(TOT_ZERO())].forEach(c => x[c] += Number(r[c] || 0));
@@ -1160,7 +1175,8 @@ async function avviaAnalisi(){
   if (!an.giorni.length) return;
   // Editori e account di tutto il periodo disponibile, per le liste del pannello
   const [elencoEd, codiciEd, elencoCl] = await Promise.all([rpc('msg_analisi_elenco_editori', {}), rpc('msg_analisi_codici_editori', {}), rpc('msg_analisi_elenco_clienti', {})]);
-  an.tuttiEditori = gruppiEditori(elencoEd, codiciEd); an.tuttiClienti = elencoCl;
+  an.base = editoriBase(elencoEd, codiciEd);
+  an.tuttiEditori = gruppiEditori(elencoEd.filter(e => !an.base.fuori.has(e.editore)), codiciEd.filter(c => !EDITORI_ESCLUSI.has(c.codice))); an.tuttiClienti = elencoCl;
   if (an.soloAccount) { an.tuttiEditori = an.tuttiEditori.filter(e => accountDi(e) === an.soloAccount); an.avvAccount = an.soloAccount; }
   if (!an.f) an.f = filtriIniziali();
   else {
@@ -1599,7 +1615,7 @@ async function aggiornaDettaglio(n = ++an.richiesta){
   // Tabella editori: solo quelli del filtro; nascosta quando se ne guarda uno solo
   const righeEd = editoriFiltrati();
   // Nascosta anche con un titolo filtrato (gli editori non seguono il filtro sul titolo)
-  $('a-card-editori').classList.toggle('hidden', (righeEd.length <= 1 && !!filtroEditori()) || !!an.ean);
+  $('a-card-editori').classList.toggle('hidden', (righeEd.length <= 1 && sceltaEditori()) || !!an.ean);
   $('a-titolo-editori').textContent = 'Editori' + (quando ? ' · ' + quando : '');
   const cfEd = confrontoAnnoPrima({ righe: editoriPrima && sommaPerGruppo(editoriPrima), date, prima }, e => e.editore);
   $('a-nota-ed').textContent = cfEd.nota + notaSellout() + notaGfk();
@@ -1621,9 +1637,9 @@ async function aggiornaDettaglio(n = ++an.richiesta){
    divisi in Novità (YBA3, YCE2) e Rifornimento (tutti gli altri tipi). Il dato è quello preso la mattina presto da
    impegnato-sync e non cambia durante la giornata. Segue solo il filtro editori (per codice editore Messaggerie);
    periodo, clienti e titolo non si applicano al portafoglio. Sotto, in piccolo, il prenotato in attesa di disponibilità. */
-// Codici editore Messaggerie degli editori filtrati (null = tutti)
-const codiciEditoriFiltro = () => !an.soloAccount && !an.f.account && !an.f.editori ? null
-  : [...new Set(an.tuttiEditori.filter(e => editoreAmmesso(an.f, e)).flatMap(e => e.codici ? e.codici.split(', ') : []))];
+// Codici editore Messaggerie degli editori filtrati (senza una scelta: tutti tranne gli esclusi)
+const codiciEditoriFiltro = () => !sceltaEditori() ? an.base.codici
+  : codiciPortale(an.tuttiEditori.filter(e => editoreAmmesso(an.f, e)).flatMap(e => e.codici ? e.codici.split(', ') : []));
 
 /* Situazione rese. Rese aperte dalla dashboard Tableau di Messaggerie "12_Dashboard Rese", lette ogni sera dal robot
    (scripts/tableau.mjs, PARTE=rese):
@@ -1844,11 +1860,11 @@ async function caricaGiornata(){
     rpc('msg_fornito_ddt_giorni', { p_dal: piuGiorni(oggi, -21), p_al: oggi, ...filtri }).catch(e => { console.warn(e); return null; }),
     rpc('msg_fornito_ddt_stato', {}).catch(e => { console.warn(e); return null; }),
     rpc('msg_portafoglio_foto', { p_date: [oggi] }).catch(e => { console.warn(e); return null; }),
-    ultimo ? rpc('msg_analisi_andamento', { p_date: [ultimo], p_editori: null, p_ean: null, p_grana: 'giorno', p_clienti: null }).catch(e => { console.warn(e); return null; }) : null,
+    ultimo ? rpc('msg_analisi_andamento', { p_date: [ultimo], p_editori: an.base.nomi, p_ean: null, p_grana: 'giorno', p_clienti: null }).catch(e => { console.warn(e); return null; }) : null,
     rpc('msg_rese_titoli_storico', { p_giorni: 3 }).catch(e => { console.warn(e); return null; }),
   ]);
   if (an.ddtChiave !== chiave) return;
-  disegnaGiornata({ oggi, ultimo, giorni, stato: stato && stato[0], foto, reso: reso && reso[0], storico, filtrato: !!(fi.p_codici || fi.p_clienti) });
+  disegnaGiornata({ oggi, ultimo, giorni, stato: stato && stato[0], foto, reso: reso && reso[0], storico, filtrato: sceltaEditori() || !!fi.p_clienti });
   caricaEvasioniGiorno();
 }
 // Un giorno del DDT per editore, canale, gruppo, cliente o tipo (con i filtri del pannello)
@@ -1894,7 +1910,7 @@ async function caricaEvasioniGiorno(){
     rpc('msg_evasioni_stato', {}).catch(e => { console.warn(e); return null; }),
   ]);
   if (an.evGiornoChiave !== chiave) return;
-  disegnaEvasioniGiorno(righe, stato && stato[0], liv, !!(fi.p_codici || fi.p_clienti));
+  disegnaEvasioniGiorno(righe, stato && stato[0], liv, sceltaEditori() || !!fi.p_clienti);
 }
 function disegnaEvasioniGiorno(righe, st, liv, filtrato){
   const box = $('g-ev'), agg = $('g-ev-agg');
@@ -2229,7 +2245,7 @@ function disegnaTitoliPrenotati(el, sigla, titolo, sotto){
 const oggiIso = () => new Date().toLocaleDateString('sv-SE');
 const giorniDa = iso => iso ? Math.max(0, Math.round((new Date(oggiIso() + 'T12:00:00Z') - new Date(String(iso).slice(0, 10) + 'T12:00:00Z')) / 864e5)) : null;
 function accountPren(r){
-  if (!an.accountCodice) an.accountCodice = new Map(an.tuttiEditori.flatMap(e => (e.codici || '').split(', ').filter(Boolean).map(c => [c, nomeAccount(accountDi(e))])));
+  if (!an.accountCodice) an.accountCodice = new Map(an.tuttiEditori.flatMap(e => codiciPortale((e.codici || '').split(', ').filter(Boolean)).map(c => [c, nomeAccount(accountDi(e))])));
   return an.accountCodice.get(r.editore_cod) || 'Senza account';
 }
 const statoSegnalazione = r => !r.segnalato_il ? ['Da segnalare', 'st-no']
@@ -3695,7 +3711,7 @@ async function soClienti(date, per, f = {}){
     ean = f.ean !== undefined ? f.ean : an.ean;
   const w = [`s.data in (${p.giorni.map(g => `date ${sqlTesto(g)}`).join(',')})`];
   if (clienti) w.push(sqlIn('s.codice_cliente', clienti));
-  if (editori) w.push(sqlIn('t.editore', editori));
+  if (editori) w.push(sqlIn("coalesce(t.editore, '')", editori));
   if (ean) w.push(`s.ean = ${sqlTesto(ean)}`);
   if (f.eans) w.push(sqlIn('s.ean', f.eans));
   if (p.esclusi) w.push(`not coalesce(${p.esclusi}, false)`);
