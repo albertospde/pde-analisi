@@ -259,6 +259,9 @@ th.ord .fr{font-size:10px;margin-left:3px;}
 .torte tr[data-i]{cursor:pointer;}
 #g-giorni tr[data-d]{cursor:pointer;}
 #g-giorni tr.sel td{background:color-mix(in srgb,var(--blu) 12%,transparent);}
+/* La riga di oggi nella settimana */
+#g-giorni tr.oggi td{background:color-mix(in srgb,var(--blu) 24%,transparent);font-weight:700;}
+#g-giorni tr.oggi td:first-child{box-shadow:inset 4px 0 0 var(--blu);}
 .compo.filtrato .seg:not(.scelto),.torte table.filtrato tr[data-i]:not(.scelto){opacity:.3;}
 .compo.filtrato.evid .seg.on,.torte table.filtrato.evid tr[data-i].on{opacity:.75;}
 .compo .seg.scelto{box-shadow:inset 0 0 0 3px rgba(255,255,255,.85);}
@@ -727,7 +730,7 @@ td.muto{color:var(--muted);}
         <div class="viz-testa"><h2>Fornito per data del DDT</h2><span class="agg-ora hidden" id="g-agg"></span></div>
         <p class="sub" id="g-sub"></p>
         <div class="kpi-riga" id="g-kpi"></div>
-        <h3 class="rese-h" style="margin:10px 0 6px">Giorno per giorno</h3>
+        <h3 class="rese-h" style="margin:10px 0 6px">Ultimi 7 giorni</h3>
         <div class="tbl-wrap" id="g-giorni"></div>
         <h3 class="rese-h" style="margin:14px 0 6px" id="g-det-tit"></h3>
         <div id="g-det"></div>
@@ -1782,9 +1785,11 @@ function disegnaRese(d){
   const tile = (c, nome, x, n, nota, classe = '') => `<div class="rese-stato ${classe}" style="--c:${c}"><h3>${esc(nome)}</h3>
     <div class="kpi-n">${x ? fmtEuro0(x.v) : '—'}</div><div class="rese-num">${x ? `${fmtN(x.c)} copie${n != null ? ` · ${fmtN(n)} rese` : ''}` : ''}</div><div class="rese-avviso">${esc(nota)}</div></div>`;
   const somma = (...k) => k.reduce((t, e) => ({ c: t.c + s[e].c, v: t.v + s[e].v }), { c: 0, v: 0 });
+  // "In viaggio" è una deduzione: Tableau non lo dice, manca solo il protocollo di magazzino. Più il DDT è vecchio, meno è credibile
+  const soglia30 = piuGiorni(d.base.letto, -30), oltre30 = d.righe.filter(x => x.r.stato === 'viaggio' && x.r.data && x.r.data < soglia30).reduce((t, x) => t + x.v * (x.c - x.reg) / x.c, 0);
   $('a-rese').innerHTML = tile('var(--blu)', 'Da aspettarsi', somma('viaggio', 'magazzino'), rese.viaggio.size + rese.magazzino.size, 'In viaggio + in magazzino: deve ancora entrare nei tuoi numeri.', 'rese-grande')
-    + tile(RESE_COLORI.viaggio, 'In viaggio', s.viaggio, rese.viaggio.size, 'Spedite dalla libreria, non ancora arrivate da Messaggerie.')
-    + tile(RESE_COLORI.magazzino, 'In magazzino', s.magazzino, rese.magazzino.size, 'Arrivate da Messaggerie, pronte per la lavorazione.');
+    + tile(RESE_COLORI.viaggio, 'In viaggio', s.viaggio, rese.viaggio.size, `Spedite, senza protocollo di Messaggerie.${oltre30 >= 1 ? ` Di cui ${fmtEuro0(oltre30)} con DDT di oltre 30 giorni fa: difficile che siano ancora per strada.` : ''}`)
+    + tile(RESE_COLORI.magazzino, 'In magazzino', s.magazzino, rese.magazzino.size, 'Con il protocollo di Messaggerie, da lavorare.');
   const lib = (d.libreria || []).filter(x => x.vista === 'stato' && x.stato === 'In lavorazione in libreria' && Number(x.n_mesi) === RESE_MESI)[0];
   $('a-rese-altre').innerHTML = tile(RESE_COLORI.libreria, 'Ancora in libreria', lib ? { c: Number(lib.copie), v: Number(lib.valore) } : null, null,
       lib ? `Dichiarate ma non ancora spedite, ultimi ${lib.n_mesi} mesi. Totale di Messaggerie, senza titoli né clienti.` : an.evEan || filtroClienti() ? 'Non disponibile con un filtro su EAN o clienti.' : 'Dato non disponibile.')
@@ -1938,7 +1943,7 @@ async function caricaGiornata(){
   const chiave = JSON.stringify(filtri);
   an.ddtChiave = chiave;
   const [giorni, stato, foto, reso, storico] = await Promise.all([
-    rpc('msg_fornito_ddt_giorni', { p_dal: piuGiorni(oggi, -21), p_al: oggi, ...filtri }).catch(e => { console.warn(e); return null; }),
+    rpc('msg_fornito_ddt_giorni', { p_dal: piuGiorni(oggi, -14), p_al: oggi, ...filtri }).catch(e => { console.warn(e); return null; }),
     rpc('msg_fornito_ddt_stato', {}).catch(e => { console.warn(e); return null; }),
     rpc('msg_portafoglio_foto', { p_date: [oggi] }).catch(e => { console.warn(e); return null; }),
     ultimo ? rpc('msg_analisi_andamento', { p_date: [ultimo], p_editori: an.base.nomi, p_ean: null, p_grana: 'giorno', p_clienti: null }).catch(e => { console.warn(e); return null; }) : null,
@@ -2065,14 +2070,17 @@ function disegnaGiornata({ oggi, ultimo, giorni, stato, foto, reso, storico, fil
     + 'di un giorno nei giorni successivi: gli ultimi giorni sono ancora in arrivo e crescono. Ogni ora il robot rilegge gli ultimi '
     + '7 giorni. ' + (filtrato ? 'Con i filtri del pannello. ' : '') + (an.evEan ? 'Il filtro EAN qui non vale. ' : '')
     + 'Una riga evasa in più volte va tutta sull\'ultimo DDT.' + (stato && stato.in_corso_dal ? ` Giro in corso dalle ${oraDi(stato.in_corso_dal)}.` : '');
-  // Giorno per giorno: ultimi 14 giorni con DDT, con lo stesso giorno della settimana prima
-  const lista = (giorni || []).filter(x => x.data_ddt >= piuGiorni(oggi, -14)).reverse();
-  if (!an.ddtGiorno || !perG.has(an.ddtGiorno)) an.ddtGiorno = prec || (perG.has(oggi) ? oggi : null);
+  // Giorno per giorno: sempre 7 giorni, da oggi all'indietro (anche quelli senza DDT), con lo stesso giorno della settimana prima
+  const lista = !(giorni || []).length ? [] : [0, 1, 2, 3, 4, 5, 6].map(i => piuGiorni(oggi, -i)).map(d => g(d) || { data_ddt: d, vuoto: true });
+  if (!an.ddtGiorno || !perG.has(an.ddtGiorno) || an.ddtGiorno < piuGiorni(oggi, -6)) an.ddtGiorno = prec || (perG.has(oggi) ? oggi : null);
   $('g-giorni').innerHTML = !lista.length ? `<p class="nota">${giorni === null ? 'Dati non disponibili.' : 'Ancora nessun giro finito: il primo riempie gli ultimi 14 giorni.'}</p>`
     : `<table class="classifica"><thead><tr><th>Giorno del DDT</th><th class="num">Righe</th><th class="num">Clienti</th><th class="num">Copie</th>
         <th class="num">Valore</th><th class="num">Settimana prima</th></tr></thead><tbody>`
       + lista.map(x => { const p = x.data_ddt === oggi ? null : g(piuGiorni(x.data_ddt, -7));
-        return `<tr data-d="${x.data_ddt}" class="${x.data_ddt === an.ddtGiorno ? 'sel' : ''}"><td>${esc(nomeGiorno(x.data_ddt))}${x.data_ddt === oggi ? ' <span class="kpi-s">(finora)</span>' : inArrivo(x.data_ddt) ? ' <span class="kpi-s">(in arrivo)</span>' : ''}</td>
+        const cls = [x.data_ddt === oggi ? 'oggi' : '', x.data_ddt === an.ddtGiorno ? 'sel' : ''].join(' ').trim();
+        if (x.vuoto) return `<tr class="${cls}"><td>${esc(nomeGiorno(x.data_ddt))}${x.data_ddt === oggi ? ' <span class="kpi-s">(oggi)</span>' : ''}</td>
+          <td colspan="4" class="kpi-s">${x.data_ddt === oggi ? 'nessun DDT finora' : 'nessun DDT'}</td><td class="num">${p ? fmtEuro0(n(p.valore)) : '—'}</td></tr>`;
+        return `<tr data-d="${x.data_ddt}" class="${cls}"><td>${esc(nomeGiorno(x.data_ddt))}${x.data_ddt === oggi ? ' <span class="kpi-s">(oggi, finora)</span>' : inArrivo(x.data_ddt) ? ' <span class="kpi-s">(in arrivo)</span>' : ''}</td>
           <td class="num">${fmtN(n(x.righe))}</td><td class="num">${fmtN(n(x.clienti))}</td><td class="num">${fmtN(n(x.copie))}</td>
           <td class="num">${fmtEuro0(n(x.valore))}</td><td class="num">${p ? fmtEuro0(n(p.valore)) + var_(n(x.valore), n(p.valore)) : '—'}</td></tr>`; }).join('')
       + '</tbody></table>';
