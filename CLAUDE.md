@@ -19,6 +19,12 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   `impegnato-mattino`. La pagina legge `msg_impegnato_riepilogo(p_codici)` e `msg_impegnato_stati(p_codici)` (avanzamento per STATUS_CONSEGNA, spediti esclusi), `msg_prenotato_stati` e `msg_prenotato_titoli_elenco`
   (prenotato titolo per titolo per stato vendita - risposta editore, tabella `msg_prenotato_titoli`, 7 giorni): dato fisso per la giornata. Segue EAN, editori e clienti (canale, categoria, gruppo, cliente: `p_clienti`,
   dal 10/12/2026): con EAN o clienti le funzioni leggono il dettaglio per cliente `msg_impegnato_righe` (2 giorni).
+- Prenotato, gestione dei titoli (dal 15/12/2026, `docs/sql/2026-12-15-prenotato-mancanti.sql`): `msg_prenotato_esclusi`
+  (titoli che l'editore non fornisce: fuori dai totali del prenotato, per tutti; la pagina li sottrae, `msg_impegnato_clienti`
+  li salta), `msg_prenotato_mancanti` ("manca dal" = ordine più vecchio in attesa, job `prenotato-mancanti`; se il titolo arriva
+  e poi manca di nuovo è un caso nuovo) e `msg_prenotato_segnalazioni` (segnalato all'editore, in arrivo il, nota: vale fino
+  alla data di arrivo, senza data 7 giorni). L'avviso per account (`msg_prenotato_avviso`, soglia scelta in pagina, di base
+  7 giorni e 10 copie) si ricalcola ogni giorno; solo nell'app, nessuna mail.
 - Avanzamento giornata (dal 10/12/2026, `docs/sql/2026-12-10-fornito-oggi.sql`): `impegnato-sync` con `{foto: true}`
   fotografa ogni 15 minuti (job pg_cron `portafoglio-foto`, 5-20 UTC) i totali del portafoglio ordini in
   `msg_portafoglio_foto`. Il portale non dà la data di evasione: fornito di oggi = ultima foto − prima foto del giorno
