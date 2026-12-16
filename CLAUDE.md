@@ -89,7 +89,15 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   file Messaggerie usano il fornito lordo del file meno le esclusioni (`msg_analisi_andamento`); le foto valgono solo finché il file
   non c'è e sono segnate "provvisorio". Foto e file non coincidono (11, 14 e 15/12: +12%, -24%, +13% sul lordo del file): il portale ha
   righe che nel file non ci sono e le foto non vedono le registrazioni tra le 21:45 e le 6. Il file porta di solito i DDT del giorno lavorativo prima.
-- Evaso reale di oggi (dal 16/12/2026, `docs/sql/2026-12-16-evaso-reale.sql`): "Evaso oggi" e i giorni senza file dell'istogramma vengono dalle
+- Evaso per data del documento (dal 16/12/2026 sera, `docs/sql/2026-12-16-evaso-documento.sql`): "Evaso oggi", giorni senza file
+  dell'istogramma e tabella delle righe evase vengono dalla edge function `evaso-memoria` (job omonimo ogni 3 minuti 5-21 UTC, un giro
+  dura circa un'ora; copia in `supabase/functions/evaso-memoria`): copie evase riga per riga con numero e data del documento, gli stessi del
+  file. La pagina legge `msg_evaso_totali`, `msg_evaso_giorno`, `msg_evaso_stato`; se non rispondono torna a `msg_evasioni_*` (punto sotto).
+  **Conto estimatorio** (tipo documento `YCE*`, Ubik e Mondadori): la merce parte ma nel file entra solo con la fattura, una volta al mese
+  tutta insieme (Ubik 6/11 e 8/12, Mondadori 9/11 e 14/12): fuori dall'evaso, in un riquadro a parte. Scarto sul file: 14/12 +0,1%
+  (contando le fatture CE), 15/12 +0,4%. Il "rifornimento Mondadori mai comparso in coda" del 14/12 era una fattura CE. I numeri di
+  documento ripartono a gennaio: allora controllare che il giro non si fermi troppo presto.
+- Riserva, evaso dalla coda (16/12/2026, `docs/sql/2026-12-16-evaso-reale.sql`): "Evaso oggi" e i giorni senza file dell'istogramma vengono dalle
   righe uscite dalla coda (`msg_evasioni_totali`, `msg_evasioni_giorno`), non più dalle foto (restano per ordini, impegnato e come riserva).
   Il portale segna 5-Spedito prima di scrivere le copie evase: con evaso 0 si usano le copie ordinate (98% uguali al file). Fuori i
   clienti non in `msg_clienti` e gli editori non ancora in carico. Riga per riga il giorno di uscita è quello del file; scarto
