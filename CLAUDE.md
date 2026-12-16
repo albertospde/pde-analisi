@@ -129,9 +129,10 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   tutto il periodo dell'anno prima. Il confronto segue tutti i filtri.
 - Sul reso le variazioni hanno i colori invertiti (un reso che cala è verde).
 
-- Editori esclusi dall'app (dal 15/12/2026): `EDITORI_ESCLUSI` in `index.html`, per codice Messaggerie, su tutti i fogli. Senza una
-  scelta la pagina passa alle RPC tutti gli altri editori (`an.base`), non null. Restano nel database e nelle foto del portafoglio
-  ordini (Avanzamento giornata), che sono solo totali PDE. Per farne tornare uno si toglie il codice.
+- Editori esclusi dall'app: `EDITORI_ESCLUSI` in `index.html`, per codice Messaggerie, su tutti i fogli: 188, 766 e 786 (senza
+  movimenti nel 2026). La pagina passa alle RPC tutti gli altri editori (`an.base`), non null. Gli altri 11 tolti il 15/12 sono
+  rientrati il 16/12 (i totali devono coincidere con il daily) con l'account dato da Alberto in `ACCOUNT_AGGIUNTI`: solo qui, non in
+  `ranking_editori`, che è condivisa con BookUp e il Hub.
 - I codici editore del portale hanno tre cifre (022), quelli di `msg_titoli` no (22): passare sempre da `codiciPortale`.
 
 ## Lavoro

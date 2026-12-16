@@ -1017,9 +1017,13 @@ const copiaFiltri = f => ({ ...f, date: new Set(f.date), mov: new Set(f.mov), im
 const filtroTipi = () => an.f.tipi && an.f.tipi.size && an.f.tipi.size < 3 ? [...an.f.tipi] : null;
 const descrizioneTipi = () => (filtroTipi() || []).map(k => TIPI.find(t => t[0] === k)[1]).join(', ');
 
-// Editori fuori da PDE Analisi (richiesta del 15/12/2026), per codice Messaggerie: non sono nei filtri, nelle tabelle e nei
-// totali di nessun foglio. Nel database restano; per farne tornare uno basta togliere il codice. 662 = Carbonio e Carbonio Editore
-const EDITORI_ESCLUSI = new Set(['188', '368', '456', '515', '531', '662', '747', '766', '786', '853', 'B14', 'C45', 'C73', 'C94']);
+// Editori fuori da PDE Analisi, per codice Messaggerie: un codice qui non è nei filtri, nelle tabelle e nei totali di nessun
+// foglio (nel database resta). Dei 14 tolti il 15/12/2026 ne restano fuori tre, senza movimenti nel 2026; gli altri il 16/12 sono
+// rientrati con un account (ACCOUNT_AGGIUNTI)
+const EDITORI_ESCLUSI = new Set(['188', '766', '786']);
+// Account degli editori che non sono in ranking_editori (tabella condivisa con BookUp e il Hub: si assegnano solo qui), per codice
+const ACCOUNT_AGGIUNTI = { '368': 'PASSARINI', '456': 'VENTURA', '515': 'PALLOTTA', '531': 'CALAVETTA', '662': 'PASSARINI', '747': 'PASSARINI',
+  '853': 'PALLOTTA', 'B14': 'PASSARINI', 'C45': 'CALAVETTA', 'C73': 'PARRELLA', 'C94': 'CALAVETTA' };
 // Nomi e codici di tutti gli editori tranne gli esclusi: è il filtro che si passa quando non se ne sceglie nessuno.
 // Un nome è escluso se tutti i suoi codici lo sono
 function editoriBase(elenco, codici){
@@ -1066,7 +1070,8 @@ function gruppiEditori(elenco, codici){
   });
   return [...gruppi.values()].map(g => {
     g.nomi.sort((x, y) => (titoli.get(y) || 0) - (titoli.get(x) || 0) || x.length - y.length);
-    return { editore: g.nomi[0], nomi: g.nomi, account: g.nomi.map(n => account.get(n)).find(Boolean) || null, codici: [...g.codici].sort().join(', ') };
+    return { editore: g.nomi[0], nomi: g.nomi, codici: [...g.codici].sort().join(', '),
+      account: g.nomi.map(n => account.get(n)).find(Boolean) || [...g.codici].map(c => ACCOUNT_AGGIUNTI[c]).find(Boolean) || null };
   });
 }
 // Righe per editore del database sommate per gruppo
