@@ -346,7 +346,7 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .tab-gest .gg{font-weight:700;white-space:nowrap;} .tab-gest .gg.vecchio{color:var(--giu);}
 .tab-gest .st-ok{color:var(--su);font-weight:600;} .tab-gest .st-no{color:var(--giu);font-weight:600;}
 .avv-soglia{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;color:var(--muted);} .avv-soglia select{width:auto;padding:4px 8px;font-size:12px;}
-body.solo-account [data-view=sftp],body.solo-account .foglio-btn:not([data-foglio=evasioni]),body.solo-account .f-box:has(#f-account){display:none;}
+body.non-gestore [data-view=sftp],body.solo-account [data-view=sftp],body.solo-account .foglio-btn:not([data-foglio=evasioni]),body.solo-account .f-box:has(#f-account){display:none;}
 .foglio-num{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--ko);color:#fff;font-size:11px;line-height:18px;}
 .tab-pren tfoot td{font-weight:700;border-top:2px solid var(--border);}
 .tab-stati .st-nome{width:200px;}
@@ -834,7 +834,7 @@ td.muto{color:var(--muted);}
 const SUPABASE_URL = 'https://tdflwenlylhctxssatax.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRkZmx3ZW5seWxoY3R4c3NhdGF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYzMzgyNzYsImV4cCI6MjA5MTkxNDI3Nn0.l35qEL7LOvyYuI1McQlVqj4vbyTqmlevcmqWbTGYi2Q';
 const HUB_URL = 'https://albertospde.github.io/pde-hub/';
-// Per ora l'app è visibile solo a questi utenti (come la card nel Hub: data-solo-per)
+// Gestori: entrano sempre e vedono tutto. Gli altri si abilitano con la spunta in Gestione utenti del Hub (abilitatoDalHub)
 const UTENTI_AMMESSI = ['alberto.simola@pde.it', 'elisa.ferrario@pde.it', 'emidio.portelli@pde.it'];
 // Account editori: entrano solo in Avanzamento evasioni, con i soli editori del loro account (ranking_editori.account_editore).
 // È un limite della pagina: nel database sono amministratori. Stessi indirizzi nella card del Hub e in pde-accesso.js
@@ -853,17 +853,30 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 
 /* ═════════ ACCESSO ═════════ */
+// Spunta "PDE Analisi" in Gestione utenti del Hub (scheda dell'utente o base della sua categoria): la legge il kit
+// pde-accesso.js, che ricontrolla la sessione ogni 2 secondi. Kit assente o senza risposta = non abilitato.
+async function abilitatoDalHub(user){
+  for (let i = 0; i < 40; i++) {
+    const A = window.PDE_ACCESSO;
+    if (A && A.utente?.id === user.id && A.profilo?.email === (user.email || '').toLowerCase() && A.abilitato !== null) return A.abilitato === true;
+    await new Promise(ok => setTimeout(ok, 200));
+  }
+  return false;
+}
 async function avvia(){
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { $('login').classList.remove('hidden'); return; }
-  // Accesso riservato agli utenti in UTENTI_AMMESSI che sono anche amministratori PDE
+  // Entrano i gestori (UTENTI_AMMESSI), gli account editori e chi ha la spunta in Gestione utenti; tutti devono essere anche amministratori PDE
   // (il secondo è lo stesso controllo delle policy RLS sui dati)
   const email = (session.user.email || '').toLowerCase(), gestore = UTENTI_AMMESSI.includes(email);
   // ?account=CALAVETTA: i tre gestori vedono la pagina come quell'account
   const prova = gestore && new URLSearchParams(location.search).get('account');
   an.soloAccount = gestore ? Object.values(UTENTI_ACCOUNT).find(a => a === (prova || '').toUpperCase()) || null : UTENTI_ACCOUNT[email] || null;
   document.body.classList.toggle('solo-account', !!an.soloAccount);
-  const ammesso = gestore || !!an.soloAccount;
+  const ammesso = gestore || !!an.soloAccount || await abilitatoDalHub(session.user);
+  // SFTP Messaggerie e Collane solo ai gestori
+  an.gestore = gestore;
+  document.body.classList.toggle('non-gestore', !gestore);
   const { data: admin } = ammesso ? await sb.rpc('_is_admin_pde') : { data: false };
   if (!ammesso || admin !== true) {
     document.body.innerHTML = `<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;">
@@ -882,7 +895,7 @@ async function avvia(){
 
 /* ═════════ NAVIGAZIONE ═════════ */
 function mostraVista(v){
-  if (an.soloAccount) v = 'analisi';
+  if (an.soloAccount || !an.gestore) v = 'analisi';
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === v));
   $('view-analisi').classList.toggle('hidden', v !== 'analisi');
   $('view-sftp').classList.toggle('hidden', v !== 'sftp');
