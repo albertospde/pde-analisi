@@ -45,7 +45,7 @@ async function job(azione, dati = {}) {
     });
     if (res.ok) return res.json();
     const testo = (await res.text()).slice(0, 300);
-    if (t >= 3 || ![502, 503, 504, 546].includes(res.status)) throw new Error(`${azione}: ${res.status} ${testo}`);
+    if (t >= 3 || ![502, 503, 504, 520, 521, 522, 523, 524, 546].includes(res.status)) throw new Error(`${azione}: ${res.status} ${testo}`);
     await new Promise((r) => setTimeout(r, 5000 * t));
   }
 }

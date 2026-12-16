@@ -102,7 +102,7 @@ async function job(azione, dati = {}) {
     if (res.ok) return j;
     const msg = `${azione}: ${j.error || res.status}`;
     // Timeout o runtime fermato: le RPC sono idempotenti, si riprova fino a 3 volte
-    if (tentativo >= 3 || !(/timeout/i.test(msg) || [502, 503, 504, 546].includes(res.status))) throw new Error(msg);
+    if (tentativo >= 3 || !(/timeout/i.test(msg) || [502, 503, 504, 520, 521, 522, 523, 524, 546].includes(res.status))) throw new Error(msg);
     await new Promise(r => setTimeout(r, 5000 * tentativo));
   }
 }
