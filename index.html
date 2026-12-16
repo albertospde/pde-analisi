@@ -1958,9 +1958,13 @@ async function caricaGiornata(){
     ultimo ? rpc('msg_analisi_andamento', { p_date: [ultimo], p_editori: an.base.nomi, p_ean: null, p_grana: 'giorno', p_clienti: null }).catch(e => { console.warn(e); return null; }) : null,
     rpc('msg_rese_titoli_storico', { p_giorni: 3 }).catch(e => { console.warn(e); return null; }),
   ]);
-  const fotoSett = await fotoSettimane(oggi);
+  // Settimana: i giorni già nei file Messaggerie usano il fornito del file (dato definitivo), gli altri le foto del portale
+  const lunPrima = piuGiorni(lunediDi(oggi), -7);
+  const [fotoSett, file] = await Promise.all([fotoSettimane(oggi),
+    rpc('msg_analisi_andamento', { p_date: Array.from({ length: 14 }, (_, i) => piuGiorni(lunPrima, i)), p_editori: an.base.nomi, p_ean: null, p_grana: 'giorno', p_clienti: null })
+      .catch(e => { console.warn(e); return null; })]);
   if (an.ddtChiave !== chiave) return;
-  an.sett = { oggi, giorni, foto: [...fotoSett, ...(foto || []).filter(x => x.data === oggi)], filtrato: sceltaEditori() || !!fi.p_clienti };
+  an.sett = { oggi, giorni, file, foto: [...fotoSett, ...(foto || []).filter(x => x.data === oggi)], filtrato: sceltaEditori() || !!fi.p_clienti };
   disegnaSettimana();
   disegnaGiornata({ oggi, ultimo, giorni, stato: stato && stato[0], foto, reso: reso && reso[0], storico, filtrato: sceltaEditori() || !!fi.p_clienti });
   caricaEvasioniGiorno();
@@ -1977,48 +1981,55 @@ async function fotoSettimane(oggi){
     return an.fotoSett.righe;
   } catch (e) { console.warn(e); return []; }
 }
-/* Istogramma della settimana in corso, da lunedì a domenica, con la settimana prima dietro. Evaso registrato nel giorno
-   (ultima foto meno la prima, totale PDE, dal 10/12/2026) oppure fornito per data del DDT (con i filtri del pannello) */
-const SETT_TIPI = [['evaso', 'Evaso registrato nel giorno'], ['ddt', 'Per data del DDT']];
+/* Istogramma della settimana in corso, da lunedì a domenica, con la settimana prima dietro. Evaso del giorno, totale PDE:
+   dal file Messaggerie (fornito lordo meno le esclusioni, dal mattino dopo) e, finché il file non c'è, dalle foto del
+   portale (ultima meno la prima, provvisorio). Oppure fornito per data del DDT (con i filtri del pannello) */
+const SETT_TIPI = [['evaso', 'Evaso del giorno'], ['ddt', 'Per data del DDT']];
 function disegnaSettimana(){
   const s = an.sett, box = $('g-sett'); if (!s) return;
   const tipo = an.settTipo || (an.settTipo = 'evaso'), { oggi } = s, lun = lunediDi(oggi), n = v => Number(v) || 0;
   $('g-sett-tipo').innerHTML = SETT_TIPI.map(([v, t]) => `<button type="button" class="btn btn-sec btn-sm${tipo === v ? ' attivo' : ''}" data-sett="${v}" aria-pressed="${tipo === v}">${esc(t)}</button>`).join('');
   $('g-sett-tipo').querySelectorAll('[data-sett]').forEach(b => b.onclick = () => { an.settTipo = b.dataset.sett; disegnaSettimana(); });
   const ddt = new Map((s.giorni || []).map(x => [x.data_ddt, x]));
+  const file = new Map((s.file || []).filter(x => Number(x.lordo_f)).map(x => [String(x.periodo).slice(0, 10), x]));
   // null = dato che non c'è (giorno futuro o prima delle foto), diverso da zero
   const valore = d => {
     if (d > oggi) return null;
     if (tipo === 'ddt') { const x = ddt.get(d); return s.giorni === null ? null : { v: n(x?.valore), c: n(x?.copie) }; }
+    const def = file.get(d);
+    if (def && d < oggi) return { v: n(def.lordo_f), c: n(def.copie_f) };
     const f = s.foto.filter(x => x.data === d), u = f[f.length - 1], p = u && f.find(x => x.dal === u.dal);
-    return u ? { v: n(u.evaso_valore) - n(p.evaso_valore), c: n(u.evaso_copie) - n(p.evaso_copie) } : null;
+    if (!u) return null;
+    const v = n(u.evaso_valore) - n(p.evaso_valore);
+    return { v, c: n(u.evaso_copie) - n(p.evaso_copie), provv: v > 0 || d === oggi };
   };
   const dati = [0, 1, 2, 3, 4, 5, 6].map(i => { const d = piuGiorni(lun, i), dp = piuGiorni(d, -7); return { d, dp, ora: valore(d), prima: valore(dp) }; });
   const tot = k => dati.reduce((t, x) => t + (x[k] ? x[k].v : 0), 0), conPrima = dati.some(x => x.prima), mancano = dati.some(x => !x.prima);
   $('g-sett-sub').textContent = `Dal ${fmtGiorno(lun)} al ${fmtGiorno(piuGiorni(lun, 6))}: ${fmtEuro0(tot('ora'))} finora. `
     + (conPrima && !mancano ? `Tutta la settimana prima: ${fmtEuro0(tot('prima'))}. ` : '')
-    + (tipo === 'evaso' ? 'Quello che Messaggerie registra come evaso in ogni giorno, totale PDE' + (s.filtrato ? ' (i filtri del pannello qui non valgono)' : '') + '.'
-        + (mancano ? ' Il dato parte dal 10/12/2026: per i giorni prima non c\'è confronto.' : '')
+    + (tipo === 'evaso' ? 'Giorni chiusi: fornito lordo dei file Messaggerie, definitivo dal mattino dopo. Oggi: dato provvisorio del portale, che può scostarsi anche molto. Totale PDE' + (s.filtrato ? ' (i filtri del pannello qui non valgono)' : '') + '.'
+        + (s.file === null ? ' File Messaggerie non letti: tutti i giorni sono provvisori.' : '')
       : 'Fornito nel giorno del DDT: gli ultimi giorni sono ancora in arrivo e crescono.' + (s.filtrato ? ' Con i filtri del pannello.' : ''));
-  $('g-sett-legenda').innerHTML = '<span><i style="background:var(--serie-1)"></i>Questa settimana</span>' + (conPrima ? '<span><i style="background:var(--serie-1);opacity:.3"></i>Settimana prima</span>' : '');
+  $('g-sett-legenda').innerHTML = '<span><i style="background:var(--serie-1)"></i>Questa settimana</span>' + (conPrima ? '<span><i style="background:var(--serie-1);opacity:.3"></i>Settimana prima</span>' : '')
+    + (dati.some(x => x.ora?.provv) ? '<span><i style="background:var(--serie-1);opacity:.6;outline:1px dashed var(--serie-1);outline-offset:1px"></i>Provvisorio</span>' : '');
   const W = box.clientWidth || 600, H = box.clientHeight || 260, m = { s: 76, d: 8, a: 22, b: 40 }, w = W - m.s - m.d, h = H - m.a - m.b;
   const max = Math.max(1, ...dati.flatMap(x => [x.ora?.v || 0, x.prima?.v || 0])), passo = Math.pow(10, Math.floor(Math.log10(max)));
   const tacca = [1, 2, 2.5, 5, 10].map(q => q * passo).find(t => max / t <= 5) || passo * 10, top = Math.ceil(max / tacca) * tacca;
   const y = v => m.a + h - Math.max(0, v) / top * h, banda = w / 7, larg = Math.max(6, Math.min(34, (banda - 12) / 2)), cx = i => m.s + banda * i + banda / 2;
-  const barra = (x, v, op) => { const yy = y(v), alt = m.a + h - yy, q = Math.min(4, alt);
-    return alt <= 0 ? '' : `<path fill="var(--serie-1)" fill-opacity="${op}" d="M${x},${m.a + h} V${yy + q} Q${x},${yy} ${x + q},${yy} H${x + larg - q} Q${x + larg},${yy} ${x + larg},${yy + q} V${m.a + h} Z" />`; };
+  const barra = (x, v, op, provv) => { const yy = y(v), alt = m.a + h - yy, q = Math.min(4, alt);
+    return alt <= 0 ? '' : `<path fill="var(--serie-1)" fill-opacity="${op}"${provv ? ' stroke="var(--serie-1)" stroke-dasharray="3 2"' : ''} d="M${x},${m.a + h} V${yy + q} Q${x},${yy} ${x + q},${yy} H${x + larg - q} Q${x + larg},${yy} ${x + larg},${yy + q} V${m.a + h} Z" />`; };
   let html = `<rect x="${cx(dati.findIndex(x => x.d === oggi)) - banda / 2}" y="0" width="${banda}" height="${H}" rx="8" fill="var(--serie-1)" fill-opacity=".1" />`;
   for (let v = 0; v <= top + 1e-9; v += tacca) html += `<line x1="${m.s}" x2="${W - m.d}" y1="${y(v)}" y2="${y(v)}" stroke="var(--griglia)" /><text class="asse" x="${m.s - 8}" y="${y(v) + 4}" text-anchor="end">${fmtAsseEuro(v)}</text>`;
   dati.forEach((x, i) => {
     const gg = new Date(x.d + 'T12:00').toLocaleDateString('it-IT', { weekday: 'short' }), f = x.d === oggi ? ' style="font-weight:700;fill:var(--text)"' : '';
-    html += (x.prima ? barra(cx(i) - larg - 1, x.prima.v, .3) : '') + (x.ora ? barra(cx(i) + 1, x.ora.v, 1) : '')
+    html += (x.prima ? barra(cx(i) - larg - 1, x.prima.v, .3) : '') + (x.ora ? barra(cx(i) + 1, x.ora.v, x.ora.provv ? .6 : 1, x.ora.provv) : '')
       + (x.ora && x.ora.v > 0 ? `<text class="asse" style="fill:var(--text);font-weight:600" x="${cx(i) + 1 + larg / 2}" y="${y(x.ora.v) - 6}" text-anchor="middle">${fmtN(Math.round(x.ora.v / 1000))}k</text>` : '')
       + `<text class="asse"${f} x="${cx(i)}" y="${H - 22}" text-anchor="middle">${esc(gg)}</text><text class="asse"${f} x="${cx(i)}" y="${H - 7}" text-anchor="middle">${x.d === oggi ? 'oggi' : fmtGiorno(x.d).slice(0, 5)}</text>`;
   });
   dati.forEach((x, i) => html += `<rect data-i="${i}" style="cursor:default" x="${m.s + banda * i}" y="0" width="${banda}" height="${H}" fill="transparent" />`);
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(SETT_TIPI.find(t => t[0] === tipo)[1])}: ${esc(dati.filter(x => x.ora).map(x => nomeGiorno(x.d) + ' ' + fmtEuro0(x.ora.v)).join(', '))}">${html}</svg><div class="tooltip hidden"></div>`;
   const tip = box.querySelector('.tooltip');
-  const riga = (x, op, manca) => x ? `<div class="tt-riga"><i style="background:var(--serie-1);opacity:${op}"></i><b>${fmtEuro0(x.v)}</b> · ${fmtN(x.c)} copie</div>` : `<div class="muto">${manca}</div>`;
+  const riga = (x, op, manca) => x ? `<div class="tt-riga"><i style="background:var(--serie-1);opacity:${op}"></i><b>${fmtEuro0(x.v)}</b> · ${fmtN(x.c)} copie${x.provv ? ' · provvisorio' : ''}</div>` : `<div class="muto">${manca}</div>`;
   box.querySelectorAll('rect[data-i]').forEach(q => {
     const x = dati[Number(q.dataset.i)];
     q.onpointermove = ev => {
@@ -2137,8 +2148,8 @@ function disegnaGiornata({ oggi, ultimo, giorni, stato, foto, reso, storico, fil
   // Evaso di oggi: ultima foto meno la prima del giorno, solo con la stessa finestra di ordini
   const prima = ult && fo.find(x => x.dal === ult.dal), x0 = g(oggi);
   let kpi = '';
-  if (ult) kpi += `<div class="kpi"><div class="kpi-l">Evaso oggi, finora</div><div class="kpi-n">${fmtEuro0(n(ult.evaso_valore) - n(prima.evaso_valore))}</div>
-        <div class="kpi-s">${fmtN(n(ult.evaso_copie) - n(prima.evaso_copie))} copie · totale PDE dalle ${oraDi(prima.quando)} alle ${oraDi(ult.quando)}</div></div>`;
+  if (ult) kpi += `<div class="kpi"><div class="kpi-l">Evaso oggi, finora (provvisorio)</div><div class="kpi-n">${fmtEuro0(n(ult.evaso_valore) - n(prima.evaso_valore))}</div>
+        <div class="kpi-s">${fmtN(n(ult.evaso_copie) - n(prima.evaso_copie))} copie · totale PDE dalle ${oraDi(prima.quando)} alle ${oraDi(ult.quando)} · definitivo domattina con il file</div></div>`;
   if (giorni !== null) kpi += `<div class="kpi"><div class="kpi-l">Con DDT datato oggi</div><div class="kpi-n">${fmtEuro0(x0 ? n(x0.valore) : 0)}</div>
         <div class="kpi-s">${x0 ? `${fmtN(n(x0.copie))} copie · ${fmtN(n(x0.righe))} righe` : 'Messaggerie non ne ha ancora caricati'}${filtrato ? ' · con i filtri del pannello' : ''}</div></div>`;
   if (ult) kpi += `<div class="kpi"><div class="kpi-l">Ordini arrivati oggi</div><div class="kpi-n">${fmtEuro0(n(ult.valore_oggi))}</div>

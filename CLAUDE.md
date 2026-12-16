@@ -79,7 +79,10 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   quasi non ci sono (3-8 righe al giorno, gli altri arrivano dal giorno dopo): non è un errore del robot. Finestra di 100 giorni
   verificata: le righe evase nuove sono le stesse della foto su un anno. "In partenza adesso" = righe 3-Completo e 4-Pallettizzato
   ancora in coda (`msg_evasioni_in_partenza`, `docs/sql/2026-12-15-evasioni-in-partenza.sql`): è una stima.
-  Istogramma lunedì-domenica (`disegnaSettimana`): evaso registrato nel giorno (foto, totale PDE, dal 10/12/2026) o per data del DDT.
+  Istogramma lunedì-domenica (`disegnaSettimana`): evaso del giorno (totale PDE) o per data del DDT. Dal 16/12/2026 i giorni già nei
+  file Messaggerie usano il fornito lordo del file meno le esclusioni (`msg_analisi_andamento`); le foto valgono solo finché il file
+  non c'è e sono segnate "provvisorio". Foto e file non coincidono (11, 14 e 15/12: +12%, -24%, +13% sul lordo del file): il portale ha
+  righe che nel file non ci sono e le foto non vedono le registrazioni tra le 21:45 e le 6. Il file porta di solito i DDT del giorno lavorativo prima.
 - Righe evase oggi (`docs/sql/2026-12-10-evasioni-coda.sql`): il portale ignora i filtri di testo su `DOCUMENTI_USCITA`
   e il filtro numerico sulla chiave; i filtri "equals" sullo stato e `nOrdini` con `allSelected: false` funzionano.
   `impegnato-sync` con `{coda: true}` (job `evasioni-coda` ogni 3 minuti, un giro all'ora) rilegge le righe negli
