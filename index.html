@@ -2011,7 +2011,7 @@ const nomeGiorno = iso => new Date(iso + 'T12:00').toLocaleDateString('it-IT', {
 const LIV_DDT = [['editore', 'Editore'], ['canale', 'Canale'], ['gruppo', 'Gruppo cliente'], ['cliente', 'Cliente'], ['tipo', 'Novità / rifornimento']];
 async function caricaGiornata(){
   const oggi = isoOggi(), ultimo = an.giorni[an.giorni.length - 1];
-  const fi = filtriImp(), filtri = { p_codici: fi.p_codici, ...(fi.p_clienti ? { p_clienti: fi.p_clienti } : {}) };
+  const fi = filtriGiornata(), filtri = { p_codici: fi.p_codici, ...(fi.p_clienti ? { p_clienti: fi.p_clienti } : {}) };
   const chiave = JSON.stringify(filtri);
   an.ddtChiave = chiave;
   const [giorni, stato, foto, reso, storico, evaso] = await Promise.all([
@@ -2111,7 +2111,7 @@ function disegnaSettimana(){
 // Un giorno del DDT per editore, canale, gruppo, cliente o tipo (con i filtri del pannello)
 async function caricaDettaglioDdt(){
   const d = an.ddtGiorno; if (!d) { $('g-det-tit').textContent = ''; $('g-det').innerHTML = ''; return; }
-  const fi = filtriImp(), liv = an.ddtLiv || (an.ddtLiv = 'editore');
+  const fi = filtriGiornata(), liv = an.ddtLiv || (an.ddtLiv = 'editore');
   const args = { p_data: d, p_livello: liv, p_codici: fi.p_codici, ...(fi.p_clienti ? { p_clienti: fi.p_clienti } : {}) };
   const chiave = JSON.stringify(args);
   an.ddtDetChiave = chiave;
@@ -2142,7 +2142,7 @@ async function caricaDettaglioDdt(){
    a partire e segna quelle spedite. Segue account, editori e clienti del pannello. */
 const LIV_EV = [['editore', 'Editore'], ['canale', 'Canale'], ['gruppo', 'Gruppo cliente'], ['cliente', 'Cliente'], ['ora', 'Ora']];
 async function caricaEvasioniGiorno(){
-  const fi = filtriImp(), liv = an.evLiv || (an.evLiv = 'editore');
+  const fi = filtriGiornata(), liv = an.evLiv || (an.evLiv = 'editore');
   const args = { p_data: isoOggi(), p_livello: liv, p_codici: fi.p_codici, ...(fi.p_clienti ? { p_clienti: fi.p_clienti } : {}) };
   const chiave = JSON.stringify(args);
   an.evGiornoChiave = chiave;
@@ -2273,6 +2273,8 @@ function disegnaGiornata({ oggi, ultimo, giorni, stato, foto, evaso, reso, stori
 // p_ean e p_clienti si mandano solo se ci sono). Con EAN o clienti si legge il dettaglio per cliente del mattino
 const filtriImp = () => { const cl = filtroClienti();
   return { p_codici: codiciEvasioni(), ...(an.evEan ? { p_ean: an.evEan } : {}), ...(cl ? { p_clienti: cl } : {}) }; };
+// Avanzamento giornata: gli stessi filtri ma senza PDE / PDE Service, che vale solo in Avanzamento evasioni
+const filtriGiornata = () => ({ ...filtriImp(), p_codici: codiciEditoriFiltro() });
 // C'è il dettaglio per cliente del giro del mattino (msg_impegnato_righe)? Senza, EAN e clienti non danno dati
 const MSG_DETT_IMP = 'Il dettaglio per cliente ed EAN di oggi non è ancora disponibile: arriva con il giro del portafoglio ordini del mattino.'
   + ' Senza filtri EAN e clienti i totali ci sono. Non è un impegnato a zero: mancano i dati.';
