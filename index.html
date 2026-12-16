@@ -1018,11 +1018,11 @@ const filtroTipi = () => an.f.tipi && an.f.tipi.size && an.f.tipi.size < 3 ? [..
 const descrizioneTipi = () => (filtroTipi() || []).map(k => TIPI.find(t => t[0] === k)[1]).join(', ');
 
 // Editori fuori da PDE Analisi, per codice Messaggerie: un codice qui non è nei filtri, nelle tabelle e nei totali di nessun
-// foglio (nel database resta). Dei 14 tolti il 15/12/2026 ne restano fuori tre, senza movimenti nel 2026; gli altri il 16/12 sono
-// rientrati con un account (ACCOUNT_AGGIUNTI)
-const EDITORI_ESCLUSI = new Set(['188', '766', '786']);
+// foglio (nel database resta). Dei 14 tolti il 15/12/2026 ne restano fuori cinque, senza movimenti nel 2026 (Passigli 368 e Comicon
+// 531 contavano solo nell'anno prima, e il daily di Tableau non li ha); gli altri il 16/12 sono rientrati con un account (ACCOUNT_AGGIUNTI)
+const EDITORI_ESCLUSI = new Set(['188', '368', '531', '766', '786']);
 // Account degli editori che non sono in ranking_editori (tabella condivisa con BookUp e il Hub: si assegnano solo qui), per codice
-const ACCOUNT_AGGIUNTI = { '368': 'PASSARINI', '456': 'VENTURA', '515': 'PALLOTTA', '531': 'CALAVETTA', '662': 'PASSARINI', '747': 'PASSARINI',
+const ACCOUNT_AGGIUNTI = { '456': 'VENTURA', '515': 'PALLOTTA', '662': 'PASSARINI', '747': 'PASSARINI',
   '853': 'PALLOTTA', 'B14': 'PASSARINI', 'C45': 'CALAVETTA', 'C73': 'PARRELLA', 'C94': 'CALAVETTA' };
 // Nomi e codici di tutti gli editori tranne gli esclusi: è il filtro che si passa quando non se ne sceglie nessuno.
 // Un nome è escluso se tutti i suoi codici lo sono

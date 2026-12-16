@@ -129,10 +129,13 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   tutto il periodo dell'anno prima. Il confronto segue tutti i filtri.
 - Sul reso le variazioni hanno i colori invertiti (un reso che cala è verde).
 
-- Editori esclusi dall'app: `EDITORI_ESCLUSI` in `index.html`, per codice Messaggerie, su tutti i fogli: 188, 766 e 786 (senza
-  movimenti nel 2026). La pagina passa alle RPC tutti gli altri editori (`an.base`), non null. Gli altri 11 tolti il 15/12 sono
+- Editori esclusi dall'app: `EDITORI_ESCLUSI` in `index.html`, per codice Messaggerie, su tutti i fogli: 188, 766, 786, Passigli 368 e
+  Comicon 531 (senza movimenti nel 2026; gli ultimi due falsavano il confronto con il 2025 rispetto al daily di Tableau). La pagina passa alle RPC tutti gli altri editori (`an.base`), non null. Gli altri 9 tolti il 15/12 sono
   rientrati il 16/12 (i totali devono coincidere con il daily) con l'account dato da Alberto in `ACCOUNT_AGGIUNTI`: solo qui, non in
   `ranking_editori`, che è condivisa con BookUp e il Hub.
+- Storico di Contrasto (698): i mensili Messaggerie prima di ottobre 2026 non ce l'hanno. Si carica dal CSV Tableau PDEANALISI con
+  `scripts/importa_tableau_editore.py` come file 900698 (`docs/sql/2026-12-16-storico-contrasto.sql`: i file da 900000 in su si
+  sommano ai riepiloghi, non li rifanno). Il netto è stimato con lo sconto medio per canale, il lancio non c'è.
 - I codici editore del portale hanno tre cifre (022), quelli di `msg_titoli` no (22): passare sempre da `codiciPortale`.
 
 ## Lavoro
