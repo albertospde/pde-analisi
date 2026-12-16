@@ -87,6 +87,11 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   file Messaggerie usano il fornito lordo del file meno le esclusioni (`msg_analisi_andamento`); le foto valgono solo finché il file
   non c'è e sono segnate "provvisorio". Foto e file non coincidono (11, 14 e 15/12: +12%, -24%, +13% sul lordo del file): il portale ha
   righe che nel file non ci sono e le foto non vedono le registrazioni tra le 21:45 e le 6. Il file porta di solito i DDT del giorno lavorativo prima.
+- Evaso reale di oggi (dal 16/12/2026, `docs/sql/2026-12-16-evaso-reale.sql`): "Evaso oggi" e i giorni senza file dell'istogramma vengono dalle
+  righe uscite dalla coda (`msg_evasioni_totali`, `msg_evasioni_giorno`), non più dalle foto (restano per ordini, impegnato e come riserva).
+  Il portale segna 5-Spedito prima di scrivere le copie evase: con evaso 0 si usano le copie ordinate (98% uguali al file). Fuori i
+  clienti non in `msg_clienti` e gli editori non ancora in carico. Riga per riga il giorno di uscita è quello del file; scarto
+  10, 11 e 15/12: +2,9%, +2,3%, +1,9%. Il 14/12 -30%: rifornimento Mondadori (9.661 righe) mai comparso in coda, si vede solo con il file.
 - Righe evase oggi (`docs/sql/2026-12-10-evasioni-coda.sql`): il portale ignora i filtri di testo su `DOCUMENTI_USCITA`
   e il filtro numerico sulla chiave; i filtri "equals" sullo stato e `nOrdini` con `allSelected: false` funzionano.
   `impegnato-sync` con `{coda: true}` (job `evasioni-coda` ogni 3 minuti, un giro all'ora) rilegge le righe negli

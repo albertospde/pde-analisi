@@ -742,7 +742,7 @@ td.muto{color:var(--muted);}
      <!-- Foglio Avanzamento giornata: fornito per data del DDT dal portafoglio ordini (docs/sql/2026-12-10-fornito-ddt.sql),
           ordini e impegnato dalle foto ogni 15 minuti, reso dall'ultimo file e dalle letture Tableau -->
      <div id="foglio-giornata" data-foglio="giornata" class="hidden">
-      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Cosa succede oggi?</b> Evaso, ordini arrivati e merce in partenza. La mattina presto è normale vedere zero.</li><li>I totali si aggiornano ogni 15 minuti, il dettaglio ogni ora.</li><li>Nel fornito per data del DDT gli ultimi giorni, segnati «in arrivo», cresceranno ancora.</li><li>I filtri valgono solo per le righe evase e per il fornito per DDT.</li></ul>
+      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Cosa succede oggi?</b> Evaso, ordini arrivati e merce in partenza. La mattina presto è normale vedere zero.</li><li>L'evaso di oggi si aggiorna ogni ora, ordini arrivati e impegnato ogni 15 minuti.</li><li>Nel fornito per data del DDT gli ultimi giorni, segnati «in arrivo», cresceranno ancora.</li><li>I filtri valgono solo per l'evaso di oggi, la merce in partenza e il fornito per DDT.</li></ul>
         <p><a href="guida/#giornata" target="_blank" rel="noopener">Guida completa con le immagini</a> · <a href="guida/PDE-Analisi-guida.pdf" target="_blank" rel="noopener">PDF</a></p></div></details>
       <div class="card">
         <div class="viz-testa"><h2>Evasioni di oggi</h2><span class="agg-ora hidden" id="g-ev-agg"></span></div>
@@ -1980,22 +1980,25 @@ async function caricaGiornata(){
   const fi = filtriImp(), filtri = { p_codici: fi.p_codici, ...(fi.p_clienti ? { p_clienti: fi.p_clienti } : {}) };
   const chiave = JSON.stringify(filtri);
   an.ddtChiave = chiave;
-  const [giorni, stato, foto, reso, storico] = await Promise.all([
+  const [giorni, stato, foto, reso, storico, evaso] = await Promise.all([
     rpc('msg_fornito_ddt_giorni', { p_dal: piuGiorni(oggi, -14), p_al: oggi, ...filtri }).catch(e => { console.warn(e); return null; }),
     rpc('msg_fornito_ddt_stato', {}).catch(e => { console.warn(e); return null; }),
     rpc('msg_portafoglio_foto', { p_date: [oggi] }).catch(e => { console.warn(e); return null; }),
     ultimo ? rpc('msg_analisi_andamento', { p_date: [ultimo], p_editori: an.base.nomi, p_ean: null, p_grana: 'giorno', p_clienti: null }).catch(e => { console.warn(e); return null; }) : null,
     rpc('msg_rese_titoli_storico', { p_giorni: 3 }).catch(e => { console.warn(e); return null; }),
+    rpc('msg_evasioni_totali', { p_dal: oggi, p_al: oggi, ...filtri }).catch(e => { console.warn(e); return null; }),
   ]);
-  // Settimana: i giorni già nei file Messaggerie usano il fornito del file (dato definitivo), gli altri le foto del portale
+  // Settimana: i giorni già nei file Messaggerie usano il fornito del file (dato definitivo), gli altri le righe evase
+  // (docs/sql/2026-12-16-evaso-reale.sql) e, se la funzione non risponde, le foto del portale
   const lunPrima = piuGiorni(lunediDi(oggi), -7);
-  const [fotoSett, file] = await Promise.all([fotoSettimane(oggi),
+  const [fotoSett, evasi, file] = await Promise.all([fotoSettimane(oggi),
+    rpc('msg_evasioni_totali', { p_dal: lunPrima, p_al: oggi, p_codici: an.base.codici }).catch(e => { console.warn(e); return null; }),
     rpc('msg_analisi_andamento', { p_date: Array.from({ length: 14 }, (_, i) => piuGiorni(lunPrima, i)), p_editori: an.base.nomi, p_ean: null, p_grana: 'giorno', p_clienti: null })
       .catch(e => { console.warn(e); return null; })]);
   if (an.ddtChiave !== chiave) return;
-  an.sett = { oggi, giorni, file, foto: [...fotoSett, ...(foto || []).filter(x => x.data === oggi)], filtrato: sceltaEditori() || !!fi.p_clienti };
+  an.sett = { oggi, giorni, file, evasi, foto: [...fotoSett, ...(foto || []).filter(x => x.data === oggi)], filtrato: sceltaEditori() || !!fi.p_clienti };
   disegnaSettimana();
-  disegnaGiornata({ oggi, ultimo, giorni, stato: stato && stato[0], foto, reso: reso && reso[0], storico, filtrato: sceltaEditori() || !!fi.p_clienti });
+  disegnaGiornata({ oggi, ultimo, giorni, stato: stato && stato[0], foto, evaso, reso: reso && reso[0], storico, filtrato: sceltaEditori() || !!fi.p_clienti });
   caricaEvasioniGiorno();
 }
 // Foto dei giorni passati di questa settimana e di quella prima: non cambiano più, si leggono una volta al giorno.
@@ -2011,8 +2014,8 @@ async function fotoSettimane(oggi){
   } catch (e) { console.warn(e); return []; }
 }
 /* Istogramma della settimana in corso, da lunedì a domenica, con la settimana prima dietro. Evaso del giorno, totale PDE:
-   dal file Messaggerie (fornito lordo meno le esclusioni, dal mattino dopo) e, finché il file non c'è, dalle foto del
-   portale (ultima meno la prima, provvisorio). Oppure fornito per data del DDT (con i filtri del pannello) */
+   dal file Messaggerie (fornito lordo meno le esclusioni, dal mattino dopo) e, finché il file non c'è, dalle righe evase
+   viste uscire dalla coda (provvisorio). Oppure fornito per data del DDT (con i filtri del pannello) */
 const SETT_TIPI = [['evaso', 'Evaso del giorno'], ['ddt', 'Per data del DDT']];
 function disegnaSettimana(){
   const s = an.sett, box = $('g-sett'); if (!s) return;
@@ -2027,6 +2030,7 @@ function disegnaSettimana(){
     if (tipo === 'ddt') { const x = ddt.get(d); return s.giorni === null ? null : { v: n(x?.valore), c: n(x?.copie) }; }
     const def = file.get(d);
     if (def && d < oggi) return { v: n(def.lordo_f), c: n(def.copie_f) };
+    if (s.evasi) { const x = s.evasi.find(e => e.data === d); return x || d === oggi ? { v: n(x?.valore), c: n(x?.copie), provv: true } : { v: 0, c: 0 }; }
     const f = s.foto.filter(x => x.data === d), u = f[f.length - 1], p = u && f.find(x => x.dal === u.dal);
     if (!u) return null;
     const v = n(u.evaso_valore) - n(p.evaso_valore);
@@ -2036,7 +2040,7 @@ function disegnaSettimana(){
   const tot = k => dati.reduce((t, x) => t + (x[k] ? x[k].v : 0), 0), conPrima = dati.some(x => x.prima), mancano = dati.some(x => !x.prima);
   $('g-sett-sub').textContent = `Dal ${fmtGiorno(lun)} al ${fmtGiorno(piuGiorni(lun, 6))}: ${fmtEuro0(tot('ora'))} finora. `
     + (conPrima && !mancano ? `Tutta la settimana prima: ${fmtEuro0(tot('prima'))}. ` : '')
-    + (tipo === 'evaso' ? 'Giorni chiusi: fornito lordo dei file Messaggerie, definitivo dal mattino dopo. Oggi: dato provvisorio del portale, che può scostarsi anche molto. Totale PDE' + (s.filtrato ? ' (i filtri del pannello qui non valgono)' : '') + '.'
+    + (tipo === 'evaso' ? 'Giorni chiusi: fornito lordo dei file Messaggerie, definitivo dal mattino dopo. Oggi: righe evase viste finora nel portale, provvisorio. Totale PDE' + (s.filtrato ? ' (i filtri del pannello qui non valgono)' : '') + '.'
         + (s.file === null ? ' File Messaggerie non letti: tutti i giorni sono provvisori.' : '')
       : 'Fornito nel giorno del DDT: gli ultimi giorni sono ancora in arrivo e crescono.' + (s.filtrato ? ' Con i filtri del pannello.' : ''));
   $('g-sett-legenda').innerHTML = '<span><i style="background:var(--serie-1)"></i>Questa settimana</span>' + (conPrima ? '<span><i style="background:var(--serie-1);opacity:.3"></i>Settimana prima</span>' : '')
@@ -2133,10 +2137,9 @@ function disegnaEvasioniGiorno(righe, st, liv, filtrato){
     agg.textContent = 'Ultimo giro alle ' + oraDi(fin); agg.classList.remove('hidden');
     agg.classList.toggle('vecchio', Date.now() - new Date(fin) > 90 * 60000);
   } else agg.classList.add('hidden');
-  $('g-ev-sub').textContent = 'Evaso che Messaggerie registra oggi nel portale: in gran parte ha il DDT di ieri o dei giorni prima, perché il portale '
-    + 'riceve i DDT in ritardo. Il totale si aggiorna ogni 15 minuti; per il dettaglio, ogni ora il robot rilegge le righe pronte a partire (inserite, pianificate, complete, pallettizzate) e cerca '
-    + 'per numero d\'ordine quelle che non ci sono più: le spedite entrano qui con le copie evase × prezzo di copertina, '
-    + 'nel giorno in cui il robot le vede uscire dalla coda (non per data del DDT, come nel riquadro sotto). ' + (filtrato ? 'Con i filtri del pannello.' : '');
+  $('g-ev-sub').textContent = 'Righe che Messaggerie ha spedito oggi, a prezzo di copertina: ogni ora il robot rilegge il portale e conta quelle uscite dalla coda. '
+    + 'Nelle prove sui giorni chiusi il totale è il 2-3% sopra il file definitivo del mattino dopo. Un grosso rifornimento che non passa dalla coda del portale '
+    + 'si vede solo il giorno dopo, con il file. ' + (filtrato ? 'Con i filtri del pannello.' : '');
   const b = (v, t) => `<button type="button" class="btn btn-sec btn-sm${liv === v ? ' attivo' : ''}" data-ev-liv="${v}" aria-pressed="${liv === v}">${esc(t)}</button>`;
   let h = `<div class="f-scelte" style="margin-bottom:10px">${LIV_EV.map(([v, t]) => b(v, t)).join('')}</div>`;
   if (righe === null) h += '<p class="nota">Dettaglio non disponibile: manca la coda delle righe evase.</p>';
@@ -2159,7 +2162,7 @@ function disegnaEvasioniGiorno(righe, st, liv, filtrato){
   box.innerHTML = h;
   box.querySelectorAll('[data-ev-liv]').forEach(x => x.onclick = () => { an.evLiv = x.dataset.evLiv; caricaEvasioniGiorno(); });
 }
-function disegnaGiornata({ oggi, ultimo, giorni, stato, foto, reso, storico, filtrato }){
+function disegnaGiornata({ oggi, ultimo, giorni, stato, foto, evaso, reso, storico, filtrato }){
   const n = v => Number(v) || 0;
   const agg = $('g-agg');
   const fin = stato && stato.ultimo_finito;
@@ -2174,10 +2177,14 @@ function disegnaGiornata({ oggi, ultimo, giorni, stato, foto, reso, storico, fil
   // Prova del 10/12/2026: il 7/12 cresceva ancora tre giorni dopo
   const inArrivo = d => d >= piuGiorni(oggi, -3);
   const fo = (foto || []).filter(x => x.data === oggi), ult = fo[fo.length - 1];
-  // Evaso di oggi: ultima foto meno la prima del giorno, solo con la stessa finestra di ordini
+  // Evaso di oggi: righe viste uscire dalla coda, con i filtri (msg_evasioni_totali; prove sul file: scarto del 2-3%).
+  // Se la funzione non risponde: ultima foto meno la prima del giorno, solo con la stessa finestra di ordini
   const prima = ult && fo.find(x => x.dal === ult.dal), x0 = g(oggi);
   let kpi = '';
-  if (ult) kpi += `<div class="kpi"><div class="kpi-l">Evaso oggi, finora (provvisorio)</div><div class="kpi-n">${fmtEuro0(n(ult.evaso_valore) - n(prima.evaso_valore))}</div>
+  if (evaso) { const e = evaso[0];
+    kpi += `<div class="kpi"><div class="kpi-l">Evaso oggi, finora</div><div class="kpi-n">${fmtEuro0(n(e?.valore))}</div>
+        <div class="kpi-s">${fmtN(n(e?.copie))} copie · ${fmtN(n(e?.righe))} righe · ${filtrato ? 'con i filtri del pannello' : 'totale PDE'} · definitivo domattina con il file</div></div>`;
+  } else if (ult) kpi += `<div class="kpi"><div class="kpi-l">Evaso oggi, finora (provvisorio)</div><div class="kpi-n">${fmtEuro0(n(ult.evaso_valore) - n(prima.evaso_valore))}</div>
         <div class="kpi-s">${fmtN(n(ult.evaso_copie) - n(prima.evaso_copie))} copie · totale PDE dalle ${oraDi(prima.quando)} alle ${oraDi(ult.quando)} · definitivo domattina con il file</div></div>`;
   if (giorni !== null) kpi += `<div class="kpi"><div class="kpi-l">Con DDT datato oggi</div><div class="kpi-n">${fmtEuro0(x0 ? n(x0.valore) : 0)}</div>
         <div class="kpi-s">${x0 ? `${fmtN(n(x0.copie))} copie · ${fmtN(n(x0.righe))} righe` : 'Messaggerie non ne ha ancora caricati'}${filtrato ? ' · con i filtri del pannello' : ''}</div></div>`;
