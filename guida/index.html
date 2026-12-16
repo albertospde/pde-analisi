@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Guida a PDE Analisi</title>
+<link rel="icon" href="../logo/favicon-64.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+<!-- Guida all'uso, una tendina per sezione. Da qui si stampa anche PDE-Analisi-guida.pdf (tutte le tendine aperte).
+     Immagini con editori, titoli e importi di esempio: il repo è pubblico, non metterci schermate vere. -->
+<style>
+*{box-sizing:border-box;margin:0;}
+body{font-family:"DM Sans",-apple-system,"Segoe UI",sans-serif;font-size:19px;line-height:1.55;color:#0b1a3a;background:#eef2f9;}
+main{max-width:1060px;margin:0 auto;padding:36px 20px 80px;}
+a{color:#005ce0;}
+.testa{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between;margin-bottom:28px;}
+.testa img{width:260px;height:auto;display:block;}
+.azioni{display:flex;flex-wrap:wrap;gap:10px;}
+.btn{display:inline-block;padding:11px 18px;border-radius:10px;font-size:17px;font-weight:600;text-decoration:none;background:#fff;color:#0b1a3a;border:1px solid #c6d2e8;}
+.btn.primo{background:#005ce0;color:#fff;border-color:#005ce0;}
+h1{font-size:46px;line-height:1.12;margin-bottom:12px;}
+.intro{font-size:22px;max-width:44em;color:#34405f;}
+.esempio{font-size:17px;color:#4a5576;margin:14px 0 30px;}
+details.sez{background:#fff;border:1px solid #cfdaec;border-radius:16px;margin-bottom:14px;scroll-margin-top:12px;}
+details.sez>summary{cursor:pointer;list-style:none;padding:22px 26px;display:flex;align-items:center;gap:20px;}
+details.sez>summary::-webkit-details-marker{display:none;}
+details.sez>summary:focus-visible{outline:3px solid #005ce0;outline-offset:2px;border-radius:16px;}
+summary h2{font-size:28px;line-height:1.2;} summary p{font-size:18px;color:#4a5576;margin-top:2px;}
+summary .freccia{margin-left:auto;flex:none;width:14px;height:14px;border-right:3px solid #005ce0;border-bottom:3px solid #005ce0;transform:rotate(45deg);transition:transform .15s;}
+details[open]>summary .freccia{transform:rotate(225deg);}
+.corpo{padding:4px 26px 30px;}
+.corpo>*+*{margin-top:16px;}
+h3{font-size:23px;line-height:1.3;} .corpo>h3{margin-top:34px;} .corpo>h3:first-child{margin-top:0;}
+ul,ol{padding-left:1.3em;} li+li{margin-top:7px;}
+figure img{width:100%;height:auto;display:block;border:1px solid #cfdaec;border-radius:12px;}
+figure.stretta{max-width:340px;} figure.copertina{margin-bottom:30px;}
+.affianco{display:grid;grid-template-columns:320px 1fr;gap:30px;align-items:start;}
+.affianco>div>*+*{margin-top:16px;}
+table{width:100%;border-collapse:collapse;font-size:18px;} th,td{text-align:left;vertical-align:top;padding:11px 12px 11px 0;border-bottom:1px solid #d9e2f1;}
+th{font-size:16px;color:#4a5576;font-weight:600;} td:first-child{font-weight:700;white-space:nowrap;padding-right:24px;}
+.nota{background:#fff0e0;border-radius:12px;padding:16px 20px;color:#5a2a08;}
+.prova{background:#e6effd;border-radius:12px;padding:16px 20px;}
+.su{color:#1f8a4c;font-weight:700;} .giu{color:#c62828;font-weight:700;}
+@media (max-width:760px){body{font-size:18px;} h1{font-size:36px;} .affianco{grid-template-columns:1fr;} .corpo,details.sez>summary{padding-left:18px;padding-right:18px;} td:first-child{white-space:normal;}}
+@page{size:A4 landscape;margin:12mm 14mm;}
+@media print{
+  body{background:#fff;font-size:15pt;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  main{max-width:none;padding:0;} .azioni,.freccia{display:none!important;}
+  h1{font-size:34pt;} .intro{font-size:17pt;} .esempio{font-size:12pt;}
+  details.sez{border:none;border-radius:0;margin:0;break-before:page;} details.sez>summary{padding:0 0 14px;border-bottom:3px solid #005ce0;margin-bottom:18px;}
+  summary h2{font-size:25pt;} summary p{font-size:14pt;} .corpo{padding:0;} h3{font-size:17pt;break-after:avoid;} table{font-size:14pt;} th{font-size:13pt;}
+  figure,.nota,.prova,table,ul{break-inside:avoid;} .salto{break-before:page;} .corpo>h3{margin-top:24px;} .affianco{grid-template-columns:300px 1fr;gap:30px;}
+  figure img{max-height:128mm;width:auto;max-width:100%;} figure.bassa img{max-height:88mm;} figure.copertina img{max-height:105mm;margin:0;}
+}
+</style>
+</head>
+<body>
+<main>
+<div class="testa">
+  <img src="../logo/pde-analisi-logo-480.png" alt="PDE Analisi">
+  <div class="azioni"><a class="btn primo" href="../">Apri PDE Analisi</a><a class="btn" href="PDE-Analisi-guida.pdf">Guida in PDF</a><button type="button" class="btn" id="tutte" style="font-family:inherit;cursor:pointer">Apri tutte</button></div>
+</div>
+<h1>Guida a PDE Analisi</h1>
+<p class="intro">PDE Analisi mostra cosa succede ai nostri libri: quanto forniamo, quanto torna indietro, quali ordini partono e quali aspettano. Apri la sezione che ti serve.</p>
+<p class="esempio">Nelle immagini editori, titoli e importi sono di esempio.</p>
+<figure class="copertina"><img src="img/app.webp" width="3000" height="2100" alt="La pagina di PDE Analisi: filtri a sinistra, fogli in alto, numeri e grafico al centro"></figure>
+
+<details class="sez" id="basi">
+<summary><div><h2>Le parole e i colori</h2><p>Quello che serve per leggere ogni numero</p></div><span class="freccia"></span></summary>
+<div class="corpo">
+<table>
+<tr><th>Parola</th><th>Che cosa vuol dire</th></tr>
+<tr><td>Fornito</td><td>Le copie spedite a librerie, catene, grossisti e negozi online.</td></tr>
+<tr><td>Reso</td><td>Le copie che i clienti ci hanno rimandato e che Messaggerie ha registrato.</td></tr>
+<tr><td>Venduto</td><td>Fornito meno reso: quello che è rimasto ai clienti. Non vuol dire che un lettore l’ha comprato.</td></tr>
+<tr><td>Sellout</td><td>Le copie passate in cassa, cioè comprate dai lettori. Sono i dati Arianna e Amazon.</td></tr>
+<tr><td>Resa</td><td>La percentuale di copie rese su quelle fornite.</td></tr>
+<tr><td>Impegnato</td><td>Ordini in lavorazione, con le copie assegnate. Devono ancora partire.</td></tr>
+<tr><td>Prenotato</td><td>Ordini che aspettano perché le copie non ci sono ancora.</td></tr>
+<tr><td>Lancio</td><td>La prima uscita di un titolo. Tutto quello che segue è rifornimento.</td></tr>
+</table>
+<h3 class="salto">I colori</h3>
+<ul>
+<li><span class="su">Verde</span>: va meglio dell’anno prima. <span class="giu">Rosso</span>: va peggio.</li>
+<li>Sul reso vale il contrario: se il reso cala è verde, se cresce è rosso.</li>
+<li>Il confronto è sempre con le stesse date dell’anno prima.</li>
+</ul>
+<h3>Valore e copie</h3>
+<p>Gli importi sono a prezzo di copertina. In molti riquadri i pulsanti <b>Valore</b> e <b>Copie</b> cambiano l’unità. Nel foglio Dati il filtro <b>Importo</b> passa dal lordo al netto.</p>
+</div>
+</details>
+
+<details class="sez" id="filtri">
+<summary><div><h2>I filtri</h2><p>Scegliere periodo, editori e clienti</p></div><span class="freccia"></span></summary>
+<div class="corpo">
+<div class="affianco">
+<figure class="stretta"><img src="img/filtri-alto.webp" width="600" height="720" alt="Colonna dei filtri: pulsante Applica, Annulla modifiche, Azzera filtri e tendina Periodo aperta"></figure>
+<div>
+<ol>
+<li>Apri una tendina nella colonna a sinistra e fai la tua scelta.</li>
+<li>Se vuoi, apri altre tendine: i filtri si sommano.</li>
+<li>Premi <b>Applica</b>. Prima di Applica i numeri non cambiano.</li>
+</ol>
+<p><b>Annulla modifiche</b> torna ai filtri già applicati. <b>Azzera filtri</b> riporta tutto com’era all’inizio.</p>
+<p class="nota">Un numero ti sembra strano? Guarda i filtri: da chiusa, ogni tendina mostra che cosa è scelto.</p>
+</div>
+</div>
+<h3>Quali filtri ci sono (ogni foglio mostra solo quelli che usa)</h3>
+<ul>
+<li><b>Periodo, Mesi, Giorni</b>: le date da guardare. Valgono nel foglio Dati.</li>
+<li><b>Account editore, Editori</b>: tutti gli editori di un account, oppure uno solo.</li>
+<li><b>Canali, Categorie, Gruppi clienti, Clienti</b>: dal canale, per esempio le catene, fino alla singola libreria.</li>
+<li><b>EAN</b>: un solo titolo. Si trova in Avanzamento evasioni e in Situazione rese.</li>
+</ul>
+</div>
+</details>
+
+<details class="sez" id="dati">
+<summary><div><h2>Dati</h2><p>Come stiamo andando?</p></div><span class="freccia"></span></summary>
+<div class="corpo">
+<h3>I numeri in alto</h3>
+<figure><img src="img/dati-numeri.webp" loading="lazy" width="2268" height="928" alt="Riquadri con fornito, reso, venduto, copie, sconto medio, resa e sellout, ognuno con l’anno prima"></figure>
+<p>Il numero grande è il periodo scelto, quello piccolo sotto è l’anno prima. La percentuale è la differenza.</p>
+<h3>Il grafico</h3>
+<figure><img src="img/dati-grafico.webp" loading="lazy" width="2268" height="778" alt="Grafico giorno per giorno: barre blu del fornito, arancio del reso, linea viola del sellout"></figure>
+<ul>
+<li>Le barre piene sono quest’anno, quelle chiare l’anno prima.</li>
+<li>Clicca una barra: tutto quello che c’è sotto mostra solo quel giorno. Cliccala di nuovo per tornare al periodo intero.</li>
+<li>Con Ctrl e clic scegli più giorni.</li>
+</ul>
+<h3>Lanci e rifornimenti</h3>
+<figure><img src="img/dati-lanci.webp" loading="lazy" width="2268" height="1088" alt="Quota di lanci, rifornimento novità e rifornimento catalogo, quest’anno e l’anno prima"></figure>
+<p>Quanto viene dalle uscite nuove e quanto dai riordini. <b>Novità</b> sono i titoli usciti nell’anno, <b>catalogo</b> quelli degli anni prima. Il segno + mostra i titoli.</p>
+<h3>Clienti</h3>
+<figure><img src="img/dati-clienti.webp" loading="lazy" width="2268" height="1158" alt="Tabella dei canali: catene, online, indie, grossisti e altro, con fornito, reso, venduto e quota"></figure>
+<p>Clicca una riga per scendere: canale, categoria, gruppo, singolo cliente. Anche il resto della pagina segue la scelta.</p>
+<h3>Editori e titoli</h3>
+<figure><img src="img/dati-editori.webp" loading="lazy" width="2268" height="884" alt="Classifica degli editori con fornito, reso, venduto, resa, sellout e quota"></figure>
+<figure><img src="img/dati-titoli.webp" loading="lazy" width="2268" height="950" alt="Classifica dei titoli con i pulsanti per ordinare per venduto, fornito o reso"></figure>
+<ul>
+<li>Clicca un editore o un titolo per vederne l’andamento.</li>
+<li>Clicca l’intestazione di una colonna per ordinare.</li>
+<li>Il campo <b>Cerca</b> trova un titolo per nome o per EAN.</li>
+</ul>
+<p class="prova"><b>Prova:</b> scegli un editore e gli ultimi 7 giorni, premi Applica. Qual è il suo titolo più venduto?</p>
+</div>
+</details>
+
+<details class="sez" id="evasioni">
+<summary><div><h2>Avanzamento evasioni</h2><p>Cosa parte e cosa manca?</p></div><span class="freccia"></span></summary>
+<div class="corpo">
+<h3>Impegnato: gli ordini in lavorazione</h3>
+<figure><img src="img/evasioni-numeri.webp" loading="lazy" width="2268" height="464" alt="Impegnato: novità, rifornimento e totale, con il prenotato in attesa"></figure>
+<p>È una fotografia scattata ogni mattina presto, che resta uguale per tutta la giornata.</p>
+<figure class="bassa"><img src="img/evasioni-stati.webp" loading="lazy" width="2268" height="892" alt="Tabella degli ordini per stato, da In trasmissione a Pallettizzato"></figure>
+<table>
+<tr><th>Stato, in ordine</th><th>A che punto è l’ordine</th></tr>
+<tr><td>0 In trasmissione</td><td>Appena arrivato.</td></tr>
+<tr><td>1 Inserito</td><td>Registrato da Messaggerie.</td></tr>
+<tr><td>2 Pianificato</td><td>In programma per la preparazione.</td></tr>
+<tr><td>3 Completo</td><td>Copie preparate.</td></tr>
+<tr><td>4 Pallettizzato</td><td>Sul bancale, pronto a partire.</td></tr>
+</table>
+<h3>Prenotato: perché le copie aspettano</h3>
+<figure><img src="img/evasioni-motivi.webp" loading="lazy" width="2268" height="862" alt="Motivi dell’attesa, per esempio titolo senza giacenza o in attesa di uscita"></figure>
+<p>Ogni riga è un motivo: il titolo deve uscire, è in ristampa, manca in magazzino. Clicca una riga per vedere i titoli.</p>
+<figure><img src="img/evasioni-titoli.webp" loading="lazy" width="2268" height="604" alt="Elenco dei titoli che aspettano, con copie, clienti e giorni di attesa"></figure>
+<p>Per ogni titolo vedi quante copie mancano, quanti clienti le aspettano e da quando.</p>
+<h3>Titoli da segnalare agli editori</h3>
+<figure><img src="img/evasioni-account.webp" loading="lazy" width="2268" height="1092" alt="Titoli da segnalare, contati per account, con il pulsante Excel"></figure>
+<p>Titoli disponibili ma finiti in magazzino, con clienti che li aspettano. Il numero rosso sulla linguetta dice quanti sono. Clicca un account per aprire i suoi titoli, oppure scarica l’Excel.</p>
+<figure><img src="img/evasioni-segnala.webp" loading="lazy" width="2268" height="576" alt="Titoli di un account con i campi Escludi, Segnalato, In arrivo il e Nota"></figure>
+<p>Un titolo segnalato torna nell’elenco se la data di arrivo passa e le copie mancano ancora. Senza data torna dopo 7 giorni.</p>
+<p class="nota"><b>Attenzione:</b> <b>Escludi</b>, <b>Segnalato</b>, <b>In arrivo il</b> e <b>Nota</b> si salvano subito e li vedono tutti. Usali solo quando serve davvero, non per prova.</p>
+<p class="prova"><b>Prova:</b> nell’elenco di un account, qual è il titolo che manca da più giorni?</p>
+</div>
+</details>
+
+<details class="sez" id="rese">
+<summary><div><h2>Situazione rese</h2><p>Quanto reso sta arrivando?</p></div><span class="freccia"></span></summary>
+<div class="corpo">
+<h3>Il reso da aspettarsi</h3>
+<figure><img src="img/rese-totale.webp" loading="lazy" width="2268" height="1012" alt="Riquadri: da aspettarsi, in viaggio, in magazzino, e sotto le rese non contate nel totale"></figure>
+<ul>
+<li><b>Da aspettarsi</b> è il numero da guardare: il reso che deve ancora entrare nei nostri numeri.</li>
+<li><b>In viaggio</b>: spedite dal cliente, non ancora prese in carico da Messaggerie.</li>
+<li><b>In magazzino</b>: arrivate, da lavorare.</li>
+<li>Le rese <b>non contate nel totale</b> sono quelle ancora in libreria, da autorizzare o già registrate.</li>
+</ul>
+<p>Se il numero è diverso da quello di Tableau, apri la riga blu sotto i riquadri: spiega la differenza voce per voce.</p>
+<h3>Il reso lavorato giorno per giorno</h3>
+<figure><img src="img/rese-giorni.webp" loading="lazy" width="2268" height="778" alt="Grafico del reso lavorato ogni giorno, con l’anno prima in chiaro"></figure>
+<p>Il reso già registrato, con l’anno prima in chiaro. Il mese o l’anno si sceglie nel riquadro, non nei filtri.</p>
+<h3>L’elenco</h3>
+<figure><img src="img/rese-elenco.webp" loading="lazy" width="2268" height="940" alt="Elenco dei titoli in reso con copie in viaggio, in magazzino e da autorizzare"></figure>
+<p>Puoi vederlo per titolo, per cliente o per singola resa. <b>Scarica Excel</b> contiene l’elenco completo.</p>
+<p class="prova"><b>Prova:</b> passa da Titoli a Clienti. Da quale cliente aspettiamo più copie?</p>
+</div>
+</details>
+
+<details class="sez" id="giornata">
+<summary><div><h2>Avanzamento giornata</h2><p>Cosa succede oggi?</p></div><span class="freccia"></span></summary>
+<div class="corpo">
+<h3>Evasioni di oggi</h3>
+<figure><img src="img/giornata-numeri.webp" loading="lazy" width="2268" height="510" alt="Evaso, DDT, ordini arrivati e impegnato di oggi"></figure>
+<ul>
+<li><b>Evaso oggi</b>: la merce che Messaggerie registra come uscita. È un dato provvisorio, quello definitivo arriva domattina. La mattina presto è normale vedere zero.</li>
+<li><b>Ordini arrivati oggi</b>: i nuovi ordini dei clienti.</li>
+</ul>
+<figure><img src="img/giornata-settimana.webp" loading="lazy" width="2268" height="774" alt="Istogramma della settimana, da lunedì a domenica"></figure>
+<figure><img src="img/giornata-partenza.webp" loading="lazy" width="2268" height="348" alt="Merce in partenza: totale, pallettizzata e completa"></figure>
+<ul>
+<li><b>La settimana</b>: le barre piene sono questa settimana, quelle chiare la settimana prima. I giorni chiusi sono definitivi, oggi è provvisorio.</li>
+<li><b>In partenza adesso</b>: merce pronta, non ancora registrata come uscita. È una stima.</li>
+</ul>
+<p>I totali si aggiornano ogni 15 minuti, il dettaglio ogni ora.</p>
+<h3>Fornito per data del DDT</h3>
+<figure><img src="img/giornata-ddt.webp" loading="lazy" width="2268" height="1044" alt="Tabella degli ultimi sette giorni per data del documento di trasporto"></figure>
+<p>La merce divisa per il giorno scritto sul documento di trasporto (DDT). Messaggerie carica i documenti nei giorni dopo: gli ultimi giorni, segnati <b>in arrivo</b>, cresceranno ancora. Non confrontarli con una settimana già completa.</p>
+<h3>Reso</h3>
+<figure><img src="img/giornata-reso.webp" loading="lazy" width="2268" height="494" alt="Reso lavorato nell’ultimo giorno e rese in magazzino da lavorare"></figure>
+<p>Il reso di un giorno arriva con il file della mattina dopo.</p>
+<p class="nota">Qui i filtri valgono solo per il dettaglio delle righe evase e per il fornito per DDT. Ordini arrivati, impegnato e reso restano il totale PDE.</p>
+</div>
+</details>
+
+<details class="sez" id="domande">
+<summary><div><h2>Domande frequenti</h2><p>Quando un numero non torna</p></div><span class="freccia"></span></summary>
+<div class="corpo">
+<h3>Ho cambiato un filtro e non è successo niente</h3>
+<p>Manca il clic su <b>Applica</b>.</p>
+<h3>Perché non vedo i dati di oggi nel foglio Dati?</h3>
+<p>Il file di Messaggerie arriva la mattina dopo: l’ultimo giorno disponibile è di solito ieri. Per oggi usa Avanzamento giornata.</p>
+<h3>Il sellout può superare il fornito?</h3>
+<p>Sì. In cassa si vendono anche copie consegnate nei mesi prima.</p>
+<h3>Il sellout degli ultimi giorni è basso</h3>
+<p>I dati recenti arrivano in ritardo e si completano nei giorni dopo.</p>
+<h3>Posso fare danni esplorando?</h3>
+<p>No, se filtri, clicchi e scarichi gli Excel. Fanno eccezione <b>Escludi</b>, <b>Segnalato</b>, <b>In arrivo il</b> e <b>Nota</b> in Avanzamento evasioni: si salvano per tutti.</p>
+</div>
+</details>
+</main>
+<script>
+const sez = [...document.querySelectorAll('details.sez')], tutte = document.getElementById('tutte');
+const daIndirizzo = () => { const d = document.getElementById(location.hash.slice(1)); if (d && d.matches('details')) { d.open = true; d.scrollIntoView(); } };
+tutte.onclick = () => { const apri = sez.some(d => !d.open); sez.forEach(d => d.open = apri); };
+sez.forEach(d => d.addEventListener('toggle', () => { tutte.textContent = sez.every(x => x.open) ? 'Chiudi tutte' : 'Apri tutte'; }));
+addEventListener('hashchange', daIndirizzo); daIndirizzo();
+// In stampa servono tutte aperte
+let prima = [];
+addEventListener('beforeprint', () => { prima = sez.map(d => d.open); sez.forEach(d => d.open = true); });
+addEventListener('afterprint', () => sez.forEach((d, i) => d.open = prima[i]));
+</script>
+</body>
+</html>

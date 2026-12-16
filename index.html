@@ -309,6 +309,10 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .rese-per button{border:0;background:transparent;color:var(--muted);padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;}
 .rese-per button.attivo{background:var(--blu);color:#fff;}
 .unita button{padding:4px 10px;font-size:12px;}
+/* Tendina "Come si usa questo foglio": la guida completa è in guida/index.html */
+.guida-foglio{background:var(--card);border:1px solid var(--border);border-radius:12px;margin-bottom:16px;font-size:15px;line-height:1.5;}
+.guida-foglio summary{cursor:pointer;font-weight:600;color:var(--blu);padding:12px 20px;}
+.guida-foglio>div{padding:0 20px 16px;} .guida-foglio ul{padding-left:20px;margin:0;} .guida-foglio li+li{margin-top:6px;} .guida-foglio p{margin:12px 0 0;} .guida-foglio a{color:var(--blu);font-weight:600;}
 .rese-conti{margin-top:14px;font-size:13px;} .rese-conti summary{cursor:pointer;font-weight:600;color:var(--blu);}
 .rese-conti table{width:100%;max-width:720px;margin-top:8px;border-collapse:collapse;} .rese-conti td{padding:6px 4px;border-bottom:1px solid var(--border);} .rese-conti td.num{text-align:right;white-space:nowrap;} .rese-conti tr.tot td{font-weight:700;}
 #a-rese-mese{width:auto;padding:4px 8px;font-size:12px;}
@@ -530,6 +534,10 @@ td.muto{color:var(--muted);}
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
           Torna a PDE Hub
         </a>
+        <a class="dropdown-item" href="guida/" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM8 6h8v2H8V6zm0 4h8v2H8v-2z"/></svg>
+          Guida
+        </a>
         <button type="button" class="dropdown-item" id="pwd-apri">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM12 17c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
           Cambia password
@@ -634,6 +642,8 @@ td.muto{color:var(--muted);}
     <div id="a-vuoto" class="empty hidden"><div class="big">📊</div><p>Nessun dato importato. Importa i file PPSVMAGG da <a href="#sftp" id="a-vai-sftp">SFTP Messaggerie</a>.</p></div>
     <div id="a-contenuto">
      <div id="foglio-dati" data-foglio="dati">
+      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Come stiamo andando?</b> Fornito, reso, venduto e sellout del periodo, con le stesse date dell’anno prima.</li><li>Scegli i filtri a sinistra e premi <b>Applica</b>: prima i numeri non cambiano.</li><li>Clicca una barra del grafico per vedere solo quel giorno; cliccala di nuovo per tornare al periodo intero.</li><li>Clicca un canale per scendere fino al cliente, un editore o un titolo per vederne l’andamento.</li><li><b>Venduto</b> = fornito meno reso. Le copie comprate dai lettori sono il <b>sellout</b>.</li></ul>
+        <p><a href="guida/#dati" target="_blank" rel="noopener">Guida completa con le immagini</a> · <a href="guida/PDE-Analisi-guida.pdf" target="_blank" rel="noopener">PDF</a></p></div></details>
       <div class="kpi-riga" id="a-kpi"></div>
       <div class="card">
         <div class="viz-testa"><h2 id="a-titolo-grafico">Fornito e reso in valore</h2>
@@ -674,6 +684,8 @@ td.muto{color:var(--muted);}
      </div>
      <!-- Foglio Avanzamento evasioni: segue solo il filtro editori -->
      <div id="foglio-evasioni" data-foglio="evasioni" class="hidden">
+      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Cosa parte e cosa manca?</b> È la fotografia degli ordini di stamattina presto, fissa per la giornata.</li><li><b>Impegnato</b>: ordini in lavorazione, con le copie assegnate. <b>Prenotato</b>: ordini che aspettano le copie.</li><li>Nel prenotato clicca un motivo per vedere i titoli; più in basso clicca un account per i titoli da segnalare agli editori.</li><li><b>Attenzione:</b> Escludi, Segnalato, In arrivo il e Nota si salvano subito e li vedono tutti.</li></ul>
+        <p><a href="guida/#evasioni" target="_blank" rel="noopener">Guida completa con le immagini</a> · <a href="guida/PDE-Analisi-guida.pdf" target="_blank" rel="noopener">PDF</a></p></div></details>
       <p class="nota hidden" id="a-imp-vuoto" style="padding:30px 0;">Nessun dato sull'impegnato per gli editori scelti.</p>
       <!-- Impegnato: fotografia del portafoglio ordini Messaggerie presa ogni mattina presto (edge function impegnato-sync) -->
       <div class="card hidden" id="a-card-impegnato">
@@ -696,6 +708,8 @@ td.muto{color:var(--muted);}
      <!-- Foglio Situazione rese: rese aperte dalla dashboard Tableau "12_Dashboard Rese" (lette ogni sera dal robot),
           lavorate dal reso dei file Messaggerie. Segue EAN, periodo, editori e clienti -->
      <div id="foglio-rese" data-foglio="rese" class="hidden">
+      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Quanto reso sta arrivando?</b> Il numero da guardare è <b>Da aspettarsi</b>: copie in viaggio più copie in magazzino da lavorare.</li><li>Nel grafico il reso già lavorato: il mese si sceglie nel riquadro, non nei filtri.</li><li>L’elenco in fondo si vede per titolo, per cliente o per resa; l’Excel lo contiene per intero.</li></ul>
+        <p><a href="guida/#rese" target="_blank" rel="noopener">Guida completa con le immagini</a> · <a href="guida/PDE-Analisi-guida.pdf" target="_blank" rel="noopener">PDF</a></p></div></details>
       <div class="card" id="a-card-rese">
         <div class="viz-testa"><h2 id="a-titolo-rese">Reso in arrivo</h2><span class="agg-ora hidden" id="a-agg-rese"></span></div>
         <p class="sub" id="a-sub-rese"></p>
@@ -728,6 +742,8 @@ td.muto{color:var(--muted);}
      <!-- Foglio Avanzamento giornata: fornito per data del DDT dal portafoglio ordini (docs/sql/2026-12-10-fornito-ddt.sql),
           ordini e impegnato dalle foto ogni 15 minuti, reso dall'ultimo file e dalle letture Tableau -->
      <div id="foglio-giornata" data-foglio="giornata" class="hidden">
+      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Cosa succede oggi?</b> Evaso, ordini arrivati e merce in partenza. La mattina presto è normale vedere zero.</li><li>I totali si aggiornano ogni 15 minuti, il dettaglio ogni ora.</li><li>Nel fornito per data del DDT gli ultimi giorni, segnati «in arrivo», cresceranno ancora.</li><li>I filtri valgono solo per le righe evase e per il fornito per DDT.</li></ul>
+        <p><a href="guida/#giornata" target="_blank" rel="noopener">Guida completa con le immagini</a> · <a href="guida/PDE-Analisi-guida.pdf" target="_blank" rel="noopener">PDF</a></p></div></details>
       <div class="card">
         <div class="viz-testa"><h2>Evasioni di oggi</h2><span class="agg-ora hidden" id="g-ev-agg"></span></div>
         <p class="sub" id="g-ev-sub"></p>
