@@ -26,6 +26,8 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   `impegnato-mattino`. La pagina legge `msg_impegnato_riepilogo(p_codici)` e `msg_impegnato_stati(p_codici)` (avanzamento per STATUS_CONSEGNA, spediti esclusi), `msg_prenotato_stati` e `msg_prenotato_titoli_elenco`
   (prenotato titolo per titolo per stato vendita - risposta editore, tabella `msg_prenotato_titoli`, 7 giorni): dato fisso per la giornata. Segue EAN, editori e clienti (canale, categoria, gruppo, cliente: `p_clienti`,
   dal 10/12/2026): con EAN o clienti le funzioni leggono il dettaglio per cliente `msg_impegnato_righe` (2 giorni).
+- Filtro PDE / PDE Service (dal 16/12/2026): solo in Avanzamento evasioni (`codiciEvasioni`, `an.f.promo`), si apre su PDE; nella pagina di un
+  account su entrambi. PDE Service = `ranking_editori.promozione`, chi non c'è conta come PDE. Gli altri fogli non lo seguono.
 - Prenotato, gestione dei titoli (dal 15/12/2026, `docs/sql/2026-12-15-prenotato-mancanti.sql`): `msg_prenotato_esclusi`
   (titoli che l'editore non fornisce: fuori dai totali del prenotato, per tutti; la pagina li sottrae, `msg_impegnato_clienti`
   li salta), `msg_prenotato_mancanti` ("manca dal" = ordine più vecchio in attesa, job `prenotato-mancanti`; se il titolo arriva
@@ -40,7 +42,7 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   (le letture Tableau, anche a mezzogiorno: workflow con `SOLO_TITOLI`). Netto stimato = fornito oggi − reso
   dell'ultimo giorno lavorato. Dal 10/12 la finestra della foto è di un anno (`dal` nella foto: la pagina confronta
   solo foto con la stessa finestra).
-- Situazione rese, calcolo nostro (dal 15/12/2026, `docs/sql/2026-12-15-rese-calcolo.sql`; sostituisce la lettura per stati):
+- Rese in entrata (fino al 16/12/2026 "Situazione rese"), calcolo nostro (dal 15/12/2026, `docs/sql/2026-12-15-rese-calcolo.sql`; sostituisce la lettura per stati):
   Messaggerie lascia aperte rese già registrate (il cliente spedisce senza il numero assegnato). La pagina legge le rese aperte riga
   per riga (`msg_rese_aperte_dati`), le abbina copia per copia al reso dei Parquet (stesso cliente ed EAN dalla data del DDT) e
   conta "da aspettarsi" (in viaggio + in magazzino) tutte le copie non registrate degli ultimi 4 mesi (`RESE_MESI`), come la

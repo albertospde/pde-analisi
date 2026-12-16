@@ -184,7 +184,7 @@ details.f-box[open]{border-color:var(--blu);}
 .f-val{font-size:13px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0;max-width:100%;overflow-wrap:anywhere;}
 .f-corpo{display:flex;flex-direction:column;gap:8px;padding:0 12px 12px;}
 .f-corpo .f-az{margin-left:0;}
-/* Fogli: Dati, Avanzamento evasioni, Situazione rese */
+/* Fogli: Dati, Avanzamento evasioni, Rese in entrata */
 .fogli{display:flex;gap:2px;border-bottom:2px solid var(--border);margin-bottom:10px;overflow-x:auto;scrollbar-width:none;}
 .foglio-btn{background:none;border:none;border-bottom:3px solid transparent;margin-bottom:-2px;padding:8px 16px;cursor:pointer;color:var(--muted);font:inherit;font-weight:600;white-space:nowrap;}
 .foglio-btn:hover{color:var(--text);}
@@ -293,7 +293,7 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .imp-copie{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;margin:2px 0 6px;}
 .kpi.imp-tot{box-shadow:inset 4px 0 0 var(--serie-1);}
 .rese-h{font-size:14px;margin:16px 0 6px;}
-/* Situazione rese (dashboard Tableau): un riquadro per stato con le barre dei mesi, sotto i dettagli per tipo di cliente */
+/* Rese in entrata (dashboard Tableau): un riquadro per stato con le barre dei mesi, sotto i dettagli per tipo di cliente */
 .rese-stati{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;}
 .rese-stato{border:1px solid var(--border);border-radius:12px;padding:14px;background:var(--card);box-shadow:inset 4px 0 0 var(--c,#1f6fe5);}
 .rese-stato.rese-grande{background:var(--card-2);}.rese-stato.rese-grande .kpi-n{font-size:32px;}
@@ -346,7 +346,7 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .tab-gest .gg{font-weight:700;white-space:nowrap;} .tab-gest .gg.vecchio{color:var(--giu);}
 .tab-gest .st-ok{color:var(--su);font-weight:600;} .tab-gest .st-no{color:var(--giu);font-weight:600;}
 .avv-soglia{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;color:var(--muted);} .avv-soglia select{width:auto;padding:4px 8px;font-size:12px;}
-body.non-gestore [data-view=sftp],body.solo-account [data-view=sftp],body.solo-account .foglio-btn:not([data-foglio=evasioni]),body.solo-account .f-box:has(#f-account){display:none;}
+body.non-gestore [data-view=sftp],body.solo-account [data-view=sftp],body.solo-account .foglio-btn:not([data-foglio=evasioni]),body.solo-account .f-box:has(#f-account),body.senza-service #f-box-promo{display:none;}
 .foglio-num{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--ko);color:#fff;font-size:11px;line-height:18px;}
 .tab-pren tfoot td{font-weight:700;border-top:2px solid var(--border);}
 .tab-stati .st-nome{width:200px;}
@@ -584,6 +584,10 @@ td.muto{color:var(--muted);}
         <!-- Ogni filtro è una tendina: chiusa mostra cosa è scelto, aperta le scelte.
              data-fogli = in quali fogli si vede (senza: solo in Dati) -->
         <p class="f-box nota" data-fogli="giornata" style="padding:10px 12px;margin:0;">Avanzamento giornata: account, editori e clienti filtrano il fornito per data del DDT e le righe evase; ordini arrivati, impegnato e reso restano il totale PDE.</p>
+        <!-- PDE / PDE Service (ranking_editori.promozione): vale solo in Avanzamento evasioni -->
+        <details class="f-box" data-fogli="evasioni" id="f-box-promo" open><summary class="f-testa"><span class="f-nome">PDE / PDE Service</span><span class="f-val" id="f-promo-val"></span></summary>
+          <div class="f-corpo"><div class="f-scelte" id="f-promo"></div>
+          <button type="button" class="btn btn-sec btn-sm" id="f-promo-inverti" style="margin-top:8px;">⇄ Inverti</button></div></details>
         <details class="f-box" data-fogli="evasioni rese" id="f-box-ean" open><summary class="f-testa"><span class="f-nome">EAN</span><span class="f-val" id="f-ean-val"></span></summary>
           <div class="f-corpo"><input type="text" id="f-ean" inputmode="numeric" maxlength="13" placeholder="EAN del titolo (13 cifre)" aria-label="EAN del titolo">
           <p class="nota" style="margin:6px 0 0;">Vuoto = tutti i titoli.</p></div></details>
@@ -632,7 +636,7 @@ td.muto{color:var(--muted);}
       <div class="fogli" role="tablist" aria-label="Fogli">
         <button type="button" class="foglio-btn attivo" role="tab" data-foglio="dati">Dati</button>
         <button type="button" class="foglio-btn" role="tab" data-foglio="evasioni">Avanzamento evasioni<span class="foglio-num hidden" id="a-avv-num" title="Titoli da segnalare agli editori"></span></button>
-        <button type="button" class="foglio-btn" role="tab" data-foglio="rese">Situazione rese</button>
+        <button type="button" class="foglio-btn" role="tab" data-foglio="rese">Rese in entrata</button>
         <button type="button" class="foglio-btn" role="tab" data-foglio="giornata">Avanzamento giornata</button>
       </div>
       <div class="filtri-barra">
@@ -705,7 +709,7 @@ td.muto{color:var(--muted);}
         <div id="a-avv-titoli"></div>
       </div>
      </div>
-     <!-- Foglio Situazione rese: rese aperte dalla dashboard Tableau "12_Dashboard Rese" (lette ogni sera dal robot),
+     <!-- Foglio Rese in entrata: rese aperte dalla dashboard Tableau "12_Dashboard Rese" (lette ogni sera dal robot),
           lavorate dal reso dei file Messaggerie. Segue EAN, periodo, editori e clienti -->
      <div id="foglio-rese" data-foglio="rese" class="hidden">
       <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Quanto reso sta arrivando?</b> Il numero da guardare è <b>Da aspettarsi</b>: copie in viaggio più copie in magazzino da lavorare.</li><li>Nel grafico il reso già lavorato: il mese si sceglie nel riquadro, non nei filtri.</li><li>L’elenco in fondo si vede per titolo, per cliente o per resa; l’Excel lo contiene per intero.</li></ul>
@@ -1007,10 +1011,18 @@ function giorniDaRegola(r){
   if (r?.mesi) return new Set(an.giorni.filter(g => r.mesi.includes(g.slice(0, 7))));
   return null;
 }
+/* PDE / PDE Service: filtro del solo Avanzamento evasioni, si apre su PDE. Conta come Service chi lo è in
+   ranking_editori.promozione (an.service = codici senza zeri davanti), gli altri sono PDE. La pagina di un account
+   si apre con entrambi: lì sono i suoi editori e non deve perdersi gli avvisi */
+const PROMO = [['pde', 'PDE'], ['service', 'PDE Service']];
+const promoIniziale = () => new Set(an.soloAccount ? ['pde', 'service'] : ['pde']);
+const promoDi = codice => an.service?.has(String(codice).replace(/^0+/, '')) ? 'service' : 'pde';
+// "PDE" o "PDE Service" se ne è scelto uno solo, altrimenti vuoto
+const descrizionePromo = (f = an.f) => f.promo.size === 1 ? PROMO.find(([k]) => f.promo.has(k))[1] : '';
 // All'apertura: il mese in corso giorno per giorno, in lordo (come Tableau)
 const filtriIniziali = () => ({ date: giorniRapido('mese'), regola: { rapido: 'mese' }, mov: new Set(['F', 'R']), imp: new Set(['lordo']), grana: 'giorno', account: null, editori: null,
-  canali: null, categorie: null, gruppi: null, clienti: null, tipi: null });
-const copiaFiltri = f => ({ ...f, date: new Set(f.date), mov: new Set(f.mov), imp: new Set(f.imp), account: f.account && new Set(f.account), editori: f.editori && new Set(f.editori),
+  canali: null, categorie: null, gruppi: null, clienti: null, tipi: null, promo: promoIniziale() });
+const copiaFiltri = f => ({ ...f, promo: new Set(f.promo), date: new Set(f.date), mov: new Set(f.mov), imp: new Set(f.imp), account: f.account && new Set(f.account), editori: f.editori && new Set(f.editori),
   tipi: f.tipi && new Set(f.tipi), ...Object.fromEntries(LIVELLI.map(l => [l.k, f[l.k] && new Set(f[l.k])])) });
 // Tipo (lancio, rifornimento novità, rifornimento catalogo): null = tutti. Con un tipo scelto i calcoli passano
 // ai Parquet (DuckDB nella pagina), che hanno il dettaglio per movimento
@@ -1190,7 +1202,7 @@ function cambiaUnita(box, u){
 }
 
 /* Fogli dell'analisi: Dati (tutto quello che segue i filtri), Avanzamento evasioni (impegnato e prenotato),
-   Situazione rese (rese in lavorazione). Gli ultimi due seguono solo il filtro editori. Si ricorda l'ultimo aperto. */
+   Rese in entrata (rese in lavorazione). Gli ultimi due seguono solo il filtro editori. Si ricorda l'ultimo aperto. */
 const FOGLI = ['dati', 'evasioni', 'rese', 'giornata'];
 function mostraFoglio(f){
   if (an.soloAccount) f = 'evasioni';
@@ -1198,15 +1210,16 @@ function mostraFoglio(f){
   document.querySelectorAll('.foglio-btn').forEach(b => { b.classList.toggle('attivo', b.dataset.foglio === f); b.setAttribute('aria-selected', b.dataset.foglio === f); });
   FOGLI.forEach(x => $('foglio-' + x).classList.toggle('hidden', x !== f));
   // Filtri a sinistra: solo quelli che valgono nel foglio (Avanzamento evasioni: EAN, account, editori e clienti;
-  // Situazione rese: gli stessi). Il riepilogo in alto (periodo, movimento…) solo nei Dati
+  // Rese in entrata: gli stessi). Il riepilogo in alto (periodo, movimento…) solo nei Dati
   document.querySelectorAll('#f-pannello .f-box').forEach(b => b.classList.toggle('hidden', !(b.dataset.fogli || 'dati').split(' ').includes(f)));
   $('f-riepilogo').classList.toggle('hidden', f !== 'dati');
   // Filtri cambiati in un altro foglio: i Dati si rileggono quando si torna lì
   if (f === 'dati' && an.datiVecchi && an.f) { an.datiVecchi = false; aggiornaAnalisi(); }
   if (!an.soloAccount) try { localStorage.setItem('pde-analisi-foglio', f); } catch (e) {}
+  if (an.b) controllaBozza();   // il filtro PDE / PDE Service conta solo in Avanzamento evasioni
   // Il grafico disegnato mentre il foglio era nascosto non conosce la sua larghezza: si ridisegna
   if (f === 'dati' && an.serie) disegnaGrafico(an.serie);
-  // Situazione rese: scarica i movimenti degli ultimi mesi, quindi si legge solo quando il foglio è aperto
+  // Rese in entrata: scarica i movimenti degli ultimi mesi, quindi si legge solo quando il foglio è aperto
   if (f === 'rese') caricaRese();
   // Avanzamento giornata: si rilegge all'apertura e ogni 5 minuti finché il foglio è aperto
   clearInterval(an.giornataTimer);
@@ -1245,11 +1258,13 @@ async function avviaAnalisi(){
   if (!an.giorni.length) return;
   // Editori e account di tutto il periodo disponibile, per le liste del pannello
   const [elencoEd, codiciEd, elencoCl, ranking] = await Promise.all([rpc('msg_analisi_elenco_editori', {}), rpc('msg_analisi_codici_editori', {}), rpc('msg_analisi_elenco_clienti', {}),
-    sb.from('ranking_editori').select('codice_editore,account_editore').eq('attivo', true).then(({ data, error }) => { if (error) console.warn('Account editori:', error); return data || []; })]);
-  aggiungiInArrivo(elencoEd, codiciEd, ranking);
+    sb.from('ranking_editori').select('codice_editore,account_editore,promozione,attivo').then(({ data, error }) => { if (error) console.warn('Account editori:', error); return data || []; })]);
+  aggiungiInArrivo(elencoEd, codiciEd, ranking.filter(x => x.attivo));
+  an.service = new Set(ranking.filter(x => x.promozione === 'PDE Service').map(x => String(x.codice_editore || '').trim().replace(/^0+/, '')));
   an.base = editoriBase(elencoEd, codiciEd);
   an.tuttiEditori = gruppiEditori(elencoEd.filter(e => !an.base.fuori.has(e.editore)), codiciEd.filter(c => !EDITORI_ESCLUSI.has(c.codice))); an.tuttiClienti = elencoCl;
   if (an.soloAccount) { an.tuttiEditori = an.tuttiEditori.filter(e => accountDi(e) === an.soloAccount); an.avvAccount = an.soloAccount; }
+  document.body.classList.toggle('senza-service', !an.tuttiEditori.some(e => (e.codici || '').split(', ').some(c => c && promoDi(c) === 'service')));
   if (!an.f) an.f = filtriIniziali();
   else {
     // Scorciatoia o mesi interi: i nuovi file importati allungano il periodo
@@ -1288,7 +1303,7 @@ function preparaPannello(){
     if (an.foglio !== 'dati') {
       // Evasioni: cambiano account, editori, clienti (e l'EAN), non il periodo. Si rileggono solo questi
       // fogli, i Dati alla prossima apertura
-      an.f = { ...an.f, account: b.account, editori: b.editori };
+      an.f = { ...an.f, account: b.account, editori: b.editori, promo: b.promo };
       LIVELLI.forEach(l => an.f[l.k] = b[l.k]);
       an.datiVecchi = true;
       caricaBozza(); caricaImpegnato(); if (!an.soloAccount) caricaRese();
@@ -1299,6 +1314,8 @@ function preparaPannello(){
     allineaMisureTipi();
     aggiornaAnalisi();
   };
+  $('f-promo-inverti').onclick = () => { const b = an.b; if (!b) return;
+    b.promo = b.promo.size === 1 ? new Set(PROMO.map(x => x[0]).filter(k => !b.promo.has(k))) : new Set(['service']); an.bCambiata = true; disegnaPannello(); };
   $('f-ean').oninput = () => { an.bCambiata = true; controllaBozza(); };
   $('f-ean').onkeydown = e => { if (e.key === 'Enter' && !$('f-applica').disabled) $('f-applica').click(); };
   $('f-editori-cerca').oninput = disegnaEditori;
@@ -1307,7 +1324,7 @@ function preparaPannello(){
   p.addEventListener('change', e => {
     const c = e.target, k = c.dataset.k, b = an.b;
     if (!k || !b) return;
-    if (k === 'mov' || k === 'imp') c.checked ? b[k].add(c.value) : b[k].delete(c.value);
+    if (k === 'mov' || k === 'imp' || k === 'promo') c.checked ? b[k].add(c.value) : b[k].delete(c.value);
     if (k === 'tipo') { if (!b.tipi) b.tipi = new Set(TIPI.map(t => t[0])); c.checked ? b.tipi.add(c.value) : b.tipi.delete(c.value); }
     if (k === 'grana') b.grana = c.value;
     if (k === 'giorno') { c.checked ? b.date.add(c.value) : b.date.delete(c.value); b.regola = regolaMesi(b.date); }
@@ -1391,6 +1408,8 @@ const riassunto = (nomi, tot) => !nomi.length ? 'Nessuno' : nomi.length === tot 
   : tot < 0 || nomi.length <= 2 ? nomi.join(', ') : `${fmtN(nomi.length)} di ${fmtN(tot)}`;
 function disegnaPannello(da, a){
   const b = an.b;
+  $('f-promo').innerHTML = PROMO.map(([k, nome]) => spunta('promo', k, b.promo.has(k), nome)).join('');
+  $('f-promo-val').textContent = riassunto(PROMO.filter(([k]) => b.promo.has(k)).map(x => x[1]), -1);
   $('f-mov').innerHTML = spunta('mov', 'F', b.mov.has('F'), 'Fornito') + spunta('mov', 'R', b.mov.has('R'), 'Reso');
   $('f-imp').innerHTML = spunta('imp', 'lordo', b.imp.has('lordo'), 'Lordo') + spunta('imp', 'netto', b.imp.has('netto'), 'Netto');
   $('f-tipi').innerHTML = TIPI.map(([k, nome, c]) => spunta('tipo', k, !b.tipi || b.tipi.has(k),
@@ -1463,7 +1482,8 @@ const eanBozza = () => { const v = $('f-ean').value.replace(/[\s-]/g, ''); retur
 // Applica solo con almeno un giorno, un movimento, un importo, un editore e un cliente
 function controllaBozza(){
   const b = an.b;
-  const err = !b.date.size ? 'Scegli almeno un giorno.' : !b.mov.size ? 'Scegli fornito, reso o entrambi.'
+  const promoVuota = an.foglio === 'evasioni' && b.promo.size === 1 && !editoriBozza().some(e => (!b.editori || b.editori.has(e.editore)) && (e.codici || '').split(', ').some(c => c && b.promo.has(promoDi(c))));
+  const err = !b.promo.size ? 'Scegli PDE, PDE Service o entrambi.' : promoVuota ? `Nessuno degli editori scelti è ${descrizionePromo(b)}.` : !b.date.size ? 'Scegli almeno un giorno.' : !b.mov.size ? 'Scegli fornito, reso o entrambi.'
     : !b.imp.size ? 'Scegli lordo, netto o entrambi.' : b.tipi && !b.tipi.size ? 'Scegli almeno un tipo tra lanci e rifornimenti.' : !editoriBozza().some(e => !b.editori || b.editori.has(e.editore)) ? 'Scegli almeno un editore.'
     : !clientiFino(b, LIVELLI.length).length ? 'Scegli almeno un cliente.'
     : eanBozza() === false ? 'L\'EAN deve avere 13 cifre.' : '';
@@ -1709,6 +1729,8 @@ async function aggiornaDettaglio(n = ++an.richiesta){
    impegnato-sync e non cambia durante la giornata. Segue solo il filtro editori (per codice editore Messaggerie);
    periodo, clienti e titolo non si applicano al portafoglio. Sotto, in piccolo, il prenotato in attesa di disponibilità. */
 // Codici editore Messaggerie degli editori filtrati (senza una scelta: tutti tranne gli esclusi)
+// Avanzamento evasioni: in più il filtro PDE / PDE Service
+const codiciEvasioni = () => codiciEditoriFiltro().filter(c => an.f.promo.has(promoDi(c)));
 const codiciEditoriFiltro = () => !sceltaEditori() ? an.base.codici
   : codiciPortale(an.tuttiEditori.filter(e => editoreAmmesso(an.f, e)).flatMap(e => e.codici ? e.codici.split(', ') : []));
 
@@ -1736,7 +1758,7 @@ async function scaricaExcel(nome, foglio, intestazioni, righe, altri = []){
     XLSX.writeFile(wb, nome + '.xlsx');
   } catch (e) { console.warn(e); alert('Scarico Excel non riuscito: ' + e.message); }
 }
-/* Situazione rese: il calcolo è nostro, non gli stati di Messaggerie (docs/sql/2026-12-15-rese-calcolo.sql).
+/* Rese in entrata: il calcolo è nostro, non gli stati di Messaggerie (docs/sql/2026-12-15-rese-calcolo.sql).
    Nella dashboard Tableau restano aperte rese la cui merce è già stata registrata: il cliente spedisce senza il numero
    assegnato, Messaggerie carica lo stesso e quel numero non si chiude più. Quindi:
    1. si leggono le rese aperte riga per riga (ultima lettura del robot, msg_rese_aperte_dati);
@@ -1932,21 +1954,28 @@ function elencoRese(per, vista){
     sommaResa(y, x); y.tot += x.c; y.rese.add(x.r.n); if (x.il && (!y.il || x.il > y.il)) y.il = x.il;
   });
   const copie = y => RESE_COLONNE[vista].reduce((t, [k]) => t + y[k].c, 0);
-  return [...m.values()].filter(y => copie(y) > 0).sort((a, b) => copie(b) - copie(a));
+  // Ordine scelto sulle intestazioni (di base dal più alto per copie); a parità, prima chi ha più copie; celle vuote in fondo
+  const o = ordineDi(ORD_RESE), chiave = y => o.col === 'nome' ? y.nome.trim() : o.col === 'data' ? y.r.data || '' : o.col === 'rese' ? y.rese.size : y[o.col] ? y[o.col].c : copie(y);
+  return [...m.values()].filter(y => copie(y) > 0).map(y => [chiave(y), y]).sort((a, b) => !a[0] - !b[0] || confronta(a[0], b[0], o.dir) || copie(b[1]) - copie(a[1])).map(x => x[1]);
 }
+const ORD_RESE = 'a-rese-elenco';
 // Per la singola resa: quanto è stato registrato, quando, e se con lo stesso DDT
 const notaResa = y => !y.registrata.c ? '' : `${Math.round(y.registrata.c / y.tot * 100)}% registrato, ultimo il ${fmtGiorno(y.il)}${y.r.visto ? ' · stesso DDT' : ''}`;
 function disegnaReseElenco(){
   if (!an.reseDati?.righe) return;
-  const per = an.resePer, vista = an.reseVista, col = RESE_COLONNE[vista], tutti = elencoRese(per, vista), el = tutti.slice(0, 300);
+  const per = an.resePer, vista = an.reseVista, col = RESE_COLONNE[vista];
+  // Cambiando elenco, un ordine su una colonna che non c'è più torna a quello di base
+  if (!['nome', per === 'resa' ? 'data' : 'rese', ...col.map(c => c[0])].includes(ordineDi(ORD_RESE).col)) delete an.ordine[ORD_RESE];
+  const ord = an.ordine[ORD_RESE], th = (c, t, num = true) => `<th class="ord${num ? ' num' : ''}" data-col="${c}" title="Clic per ordinare, di nuovo per invertire">${t}${frecciaOrd(ORD_RESE, c)}</th>`, tutti = elencoRese(per, vista), el = tutti.slice(0, 300);
   $('a-titolo-rese-elenco').textContent = (vista === 'arrivo' ? 'Da aspettarsi' : 'Già registrate') + { titolo: ' per titolo', cliente: ' per cliente', resa: ', resa per resa' }[per];
-  $('a-sub-rese-elenco').textContent = `${fmtN(tutti.length)} ${{ titolo: 'titoli', cliente: 'clienti', resa: 'rese' }[per]}${tutti.length > 300 ? ', qui i primi 300 per copie: tutti in Excel' : ''}.${per === 'titolo' ? ' Clic su un titolo per filtrare il suo EAN.' : ''}`;
+  $('a-sub-rese-elenco').textContent = `${fmtN(tutti.length)} ${{ titolo: 'titoli', cliente: 'clienti', resa: 'rese' }[per]}${tutti.length > 300 ? `, qui i primi 300 ${ord ? 'nell\'ordine scelto' : 'per copie'}: tutti in Excel` : ''}.${per === 'titolo' ? ' Clic su un titolo per filtrare il suo EAN.' : ''}`;
   if (!el.length) { $('a-rese-elenco').innerHTML = '<p class="nota">Nessuna resa con questi filtri.</p>'; return; }
-  $('a-rese-elenco').innerHTML = `<table class="classifica rese-tbl"><thead><tr><th>${{ titolo: 'Titolo', cliente: 'Cliente', resa: 'Resa' }[per]}</th>${per === 'resa' ? '<th>Data DDT</th>' : '<th class="num">Rese</th>'}`
-    + col.map(c => `<th class="num">${c[1]}</th>`).join('') + '</tr></thead><tbody>'
+  $('a-rese-elenco').innerHTML = `<table class="classifica rese-tbl"><thead><tr>${th('nome', { titolo: 'Titolo', cliente: 'Cliente', resa: 'Resa' }[per], false)}${per === 'resa' ? th('data', 'Data DDT', false) : th('rese', 'Rese')}`
+    + col.map(c => th(...c)).join('') + '</tr></thead><tbody>'
     + el.map(y => `<tr${per === 'titolo' ? ` data-ean="${esc(y.chiave)}" style="cursor:pointer"` : ''}><td><b>${esc(y.nome)}</b><br><small class="nota">${esc([y.sotto, per === 'resa' ? notaResa(y) : ''].filter(Boolean).join(' · '))}</small></td>`
       + (per === 'resa' ? `<td>${y.r.data ? fmtGiorno(y.r.data) : '—'}</td>` : `<td class="num">${fmtN(y.rese.size)}</td>`)
       + col.map(([k]) => `<td class="num">${y[k].c ? `${fmtN(y[k].c)}<br><small>${fmtEuro0(y[k].v)}</small>` : ''}</td>`).join('') + '</tr>').join('') + '</tbody></table>';
+  $('a-rese-elenco').querySelectorAll('th.ord').forEach(h => h.onclick = () => { cambiaOrdine(ORD_RESE, h.dataset.col, h.dataset.col === 'nome'); disegnaReseElenco(); });
   if (per === 'titolo') $('a-rese-elenco').querySelectorAll('tr[data-ean]').forEach(tr => tr.onclick = () => {
     an.evEan = tr.dataset.ean; $('f-ean').value = an.evEan; caricaRese(); caricaImpegnato(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 }
@@ -2243,7 +2272,7 @@ function disegnaGiornata({ oggi, ultimo, giorni, stato, foto, evaso, reso, stori
 // Filtri dell'impegnato: codici editore (null = tutti), EAN e clienti (docs/sql/2026-12-10-impegnato-filtro-clienti.sql;
 // p_ean e p_clienti si mandano solo se ci sono). Con EAN o clienti si legge il dettaglio per cliente del mattino
 const filtriImp = () => { const cl = filtroClienti();
-  return { p_codici: codiciEditoriFiltro(), ...(an.evEan ? { p_ean: an.evEan } : {}), ...(cl ? { p_clienti: cl } : {}) }; };
+  return { p_codici: codiciEvasioni(), ...(an.evEan ? { p_ean: an.evEan } : {}), ...(cl ? { p_clienti: cl } : {}) }; };
 // C'è il dettaglio per cliente del giro del mattino (msg_impegnato_righe)? Senza, EAN e clienti non danno dati
 const MSG_DETT_IMP = 'Il dettaglio per cliente ed EAN di oggi non è ancora disponibile: arriva con il giro del portafoglio ordini del mattino.'
   + ' Senza filtri EAN e clienti i totali ci sono. Non è un impegnato a zero: mancano i dati.';
@@ -2549,7 +2578,7 @@ async function excelPrenotati(nome, righe){
    Segue i filtri account ed editori. La soglia scelta si ricorda nel browser. */
 const sogliaAvviso = () => { if (!an.avvSoglia) { let x = null; try { x = JSON.parse(localStorage.getItem('pde-analisi-avviso')); } catch (e) {} an.avvSoglia = x?.giorni >= 0 && x?.copie > 0 ? x : { giorni: 7, copie: 10 }; } return an.avvSoglia; };
 async function caricaAvviso(){
-  const so = sogliaAvviso(), args = { p_codici: codiciEditoriFiltro(), p_giorni: so.giorni, p_copie: so.copie }, chiave = JSON.stringify(args);
+  const so = sogliaAvviso(), args = { p_codici: codiciEvasioni(), p_giorni: so.giorni, p_copie: so.copie }, chiave = JSON.stringify(args);
   if (an.avvChiave === chiave) return;
   an.avvChiave = chiave;
   let r;
@@ -2607,11 +2636,12 @@ function disegnaImpegnato(righe, stati){
   $('a-imp-vuoto').classList.toggle('hidden', !!righe);
   if (!righe) { card.classList.add('hidden'); return; }
   card.classList.remove('hidden');
-  const nomeEd = descrizioneEditori();
+  const nomeEd = [descrizionePromo(), descrizioneEditori()].filter(Boolean).join(' · ');
   $('a-titolo-impegnato').textContent = 'Impegnato' + (nomeEd ? ' · ' + nomeEd : '');
   if (!righe.length) {
     const fi = JSON.parse(an.impChiave || '{}'), dett = fi.p_ean || fi.p_clienti;
     $('a-sub-impegnato').textContent = dett ? 'Nessun impegnato per i filtri scelti.' : 'Nessun impegnato rilevato per gli editori scelti.';
+    if (descrizionePromo()) $('a-sub-impegnato').textContent += ` Il filtro in alto a sinistra è su ${descrizionePromo()}.`;
     $('a-impegnato').innerHTML = '';
     // Con EAN o clienti si legge il dettaglio per cliente del mattino: se manca, i numeri non sono zero, mancano
     if (dett) dettaglioImpPronto().then(ok => { if (!ok && an.impChiave === JSON.stringify(fi))
@@ -2627,7 +2657,7 @@ function disegnaImpegnato(righe, stati){
   agg.classList.remove('hidden'); agg.classList.toggle('vecchio', !oggi);
   $('a-sub-impegnato').textContent = `Portafoglio ordini Messaggerie, ordini degli ultimi ${r0.giorni || 100} giorni. Dato del `
     + `${oggi ? 'mattino' : new Date(r0.data + 'T12:00').toLocaleDateString('it-IT')}${quando ? ' (rilevato alle ' + quando.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + ')' : ''}`
-    + ', fisso per tutta la giornata. Segue i filtri EAN, account, editori e clienti.' + (an.evEan ? ` Solo l'EAN ${an.evEan}.` : '')
+    + ', fisso per tutta la giornata. Segue i filtri PDE / PDE Service, EAN, account, editori e clienti.' + (an.evEan ? ` Solo l'EAN ${an.evEan}.` : '')
     + (filtroClienti() ? ` Solo ${descrizioneClientiImp()}.` : '');
   const di = t => righe.find(x => x.tipo === t) || {};
   const tot = ['copie_impegnato', 'valore_impegnato', 'copie_prenotato', 'valore_prenotato'].reduce((o, k) => (o[k] = righe.reduce((s, x) => s + Number(x[k] || 0), 0), o), {});
