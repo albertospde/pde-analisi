@@ -2011,6 +2011,7 @@ const nomeGiorno = iso => new Date(iso + 'T12:00').toLocaleDateString('it-IT', {
 const LIV_DDT = [['editore', 'Editore'], ['canale', 'Canale'], ['gruppo', 'Gruppo cliente'], ['cliente', 'Cliente'], ['tipo', 'Novità / rifornimento']];
 /* Evaso del giorno (docs/sql/2026-12-16-evaso-documento.sql): copie evase per data del documento Messaggerie, dal robot
    evaso-memoria, senza conto estimatorio (contato a parte: nel file entra solo con la fattura, una volta al mese).
+   Le fatture (causale Y29O nel file, msg_estimatorio_fatture, docs/sql/2026-12-17-evaso-estimatorio.sql) si tolgono dai giorni chiusi.
    Se le funzioni non rispondono, riserva: le righe uscite dalla coda (msg_evasioni_*), con l'estimatorio dentro */
 const evasoTotali = args => rpc('msg_evaso_totali', args).then(righe => ({ righe: righe || [], doc: true }))
   .catch(e => { console.warn(e); return rpc('msg_evasioni_totali', args).then(righe => ({ righe: righe || [], doc: false })).catch(e2 => { console.warn(e2); return null; }); });
@@ -2032,12 +2033,13 @@ async function caricaGiornata(){
   // Settimana: i giorni già nei file Messaggerie usano il fornito del file (dato definitivo), gli altri le righe evase
   // (evasoTotali) e, se le funzioni non rispondono, le foto del portale
   const lunPrima = piuGiorni(lunediDi(oggi), -7);
-  const [fotoSett, evasi, file] = await Promise.all([fotoSettimane(oggi),
+  const [fotoSett, evasi, fatture, file] = await Promise.all([fotoSettimane(oggi),
     evasoTotali({ p_dal: lunPrima, p_al: oggi, p_codici: an.base.codici }),
+    rpc('msg_estimatorio_fatture', { p_dal: lunPrima, p_al: oggi, p_editori: an.base.nomi }).catch(e => { console.warn(e); return null; }),
     rpc('msg_analisi_andamento', { p_date: Array.from({ length: 14 }, (_, i) => piuGiorni(lunPrima, i)), p_editori: an.base.nomi, p_ean: null, p_grana: 'giorno', p_clienti: null })
       .catch(e => { console.warn(e); return null; })]);
   if (an.ddtChiave !== chiave) return;
-  an.sett = { oggi, giorni, file, evasi: evasi && evasi.righe, foto: [...fotoSett, ...(foto || []).filter(x => x.data === oggi)], filtrato: sceltaEditori() || !!fi.p_clienti };
+  an.sett = { oggi, giorni, file, evasi: evasi && evasi.righe, fatture, foto: [...fotoSett, ...(foto || []).filter(x => x.data === oggi)], filtrato: sceltaEditori() || !!fi.p_clienti };
   disegnaSettimana();
   disegnaGiornata({ oggi, ultimo, giorni, stato: stato && stato[0], foto, evaso, reso: reso && reso[0], storico, filtrato: sceltaEditori() || !!fi.p_clienti });
   caricaEvasioniGiorno();
@@ -2055,7 +2057,7 @@ async function fotoSettimane(oggi){
   } catch (e) { console.warn(e); return []; }
 }
 /* Istogramma della settimana in corso, da lunedì a domenica, con la settimana prima dietro. Evaso del giorno, totale PDE:
-   dal file Messaggerie (fornito lordo meno le esclusioni, dal mattino dopo) e, finché il file non c'è, dalle righe evase
+   dal file Messaggerie (fornito lordo meno le esclusioni e le fatture del conto estimatorio, dal mattino dopo) e, finché il file non c'è, dalle righe evase
    del portale (provvisorio, senza conto estimatorio). Oppure fornito per data del DDT (con i filtri del pannello) */
 const SETT_TIPI = [['evaso', 'Evaso del giorno'], ['ddt', 'Per data del DDT']];
 function disegnaSettimana(){
@@ -2065,12 +2067,13 @@ function disegnaSettimana(){
   $('g-sett-tipo').querySelectorAll('[data-sett]').forEach(b => b.onclick = () => { an.settTipo = b.dataset.sett; disegnaSettimana(); });
   const ddt = new Map((s.giorni || []).map(x => [x.data_ddt, x]));
   const file = new Map((s.file || []).filter(x => Number(x.lordo_f)).map(x => [String(x.periodo).slice(0, 10), x]));
+  const fatt = new Map((s.fatture || []).map(x => [x.data, x]));
   // null = dato che non c'è (giorno futuro o prima delle foto), diverso da zero
   const valore = d => {
     if (d > oggi) return null;
     if (tipo === 'ddt') { const x = ddt.get(d); return s.giorni === null ? null : { v: n(x?.valore), c: n(x?.copie) }; }
     const def = file.get(d);
-    if (def && d < oggi) return { v: n(def.lordo_f), c: n(def.copie_f) };
+    if (def && d < oggi) { const f = fatt.get(d); return { v: n(def.lordo_f) - n(f?.valore), c: n(def.copie_f) - n(f?.copie), fatt: n(f?.valore) }; }
     if (s.evasi) { const x = s.evasi.find(e => e.data === d); return x || d === oggi ? { v: n(x?.valore), c: n(x?.copie), provv: true } : { v: 0, c: 0 }; }
     const f = s.foto.filter(x => x.data === d), u = f[f.length - 1], p = u && f.find(x => x.dal === u.dal);
     if (!u) return null;
@@ -2079,10 +2082,12 @@ function disegnaSettimana(){
   };
   const dati = [0, 1, 2, 3, 4, 5, 6].map(i => { const d = piuGiorni(lun, i), dp = piuGiorni(d, -7); return { d, dp, ora: valore(d), prima: valore(dp) }; });
   const tot = k => dati.reduce((t, x) => t + (x[k] ? x[k].v : 0), 0), conPrima = dati.some(x => x.prima), mancano = dati.some(x => !x.prima);
+  const conFatt = dati.flatMap(x => [{ d: x.dp, v: x.prima?.fatt }, { d: x.d, v: x.ora?.fatt }]).filter(x => x.v > 0).sort((a, b) => a.d < b.d ? -1 : 1);
   $('g-sett-sub').textContent = `Dal ${fmtGiorno(lun)} al ${fmtGiorno(piuGiorni(lun, 6))}: ${fmtEuro0(tot('ora'))} finora. `
     + (conPrima && !mancano ? `Tutta la settimana prima: ${fmtEuro0(tot('prima'))}. ` : '')
-    + (tipo === 'evaso' ? 'Giorni chiusi: fornito lordo dei file Messaggerie, definitivo dal mattino dopo, con le fatture del conto estimatorio nel giorno in cui arrivano. Oggi: righe evase viste finora nel portale, provvisorio. Totale PDE' + (s.filtrato ? ' (i filtri del pannello qui non valgono)' : '') + '.'
+    + (tipo === 'evaso' ? 'Giorni chiusi: fornito lordo dei file Messaggerie, definitivo dal mattino dopo, ' + (s.fatture ? 'senza le fatture del conto estimatorio' : 'con le fatture del conto estimatorio nel giorno in cui arrivano') + '. Oggi: righe evase viste finora nel portale, provvisorio. Totale PDE' + (s.filtrato ? ' (i filtri del pannello qui non valgono)' : '') + '.'
         + (s.file === null ? ' File Messaggerie non letti: tutti i giorni sono provvisori.' : '')
+        + (conFatt.length ? ' Fatture del conto estimatorio (Ubik, Mondadori), a parte: ' + conFatt.map(x => `${fmtGiorno(x.d).slice(0, 5)} ${fmtEuro0(x.v)}`).join(', ') + '.' : '')
       : 'Fornito nel giorno del DDT: gli ultimi giorni sono ancora in arrivo e crescono.' + (s.filtrato ? ' Con i filtri del pannello.' : ''));
   $('g-sett-legenda').innerHTML = '<span><i style="background:var(--serie-1)"></i>Questa settimana</span>' + (conPrima ? '<span><i style="background:var(--serie-1);opacity:.3"></i>Settimana prima</span>' : '')
     + (dati.some(x => x.ora?.provv) ? '<span><i style="background:var(--serie-1);opacity:.6;outline:1px dashed var(--serie-1);outline-offset:1px"></i>Provvisorio</span>' : '');
@@ -2103,7 +2108,7 @@ function disegnaSettimana(){
   dati.forEach((x, i) => html += `<rect data-i="${i}" style="cursor:default" x="${m.s + banda * i}" y="0" width="${banda}" height="${H}" fill="transparent" />`);
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(SETT_TIPI.find(t => t[0] === tipo)[1])}: ${esc(dati.filter(x => x.ora).map(x => nomeGiorno(x.d) + ' ' + fmtEuro0(x.ora.v)).join(', '))}">${html}</svg><div class="tooltip hidden"></div>`;
   const tip = box.querySelector('.tooltip');
-  const riga = (x, op, manca) => x ? `<div class="tt-riga"><i style="background:var(--serie-1);opacity:${op}"></i><b>${fmtEuro0(x.v)}</b> · ${fmtN(x.c)} copie${x.provv ? ' · provvisorio' : ''}</div>` : `<div class="muto">${manca}</div>`;
+  const riga = (x, op, manca) => x ? `<div class="tt-riga"><i style="background:var(--serie-1);opacity:${op}"></i><b>${fmtEuro0(x.v)}</b> · ${fmtN(x.c)} copie${x.provv ? ' · provvisorio' : ''}</div>${x.fatt ? `<div class="muto">+ ${fmtEuro0(x.fatt)} di fatture del conto estimatorio</div>` : ''}` : `<div class="muto">${manca}</div>`;
   box.querySelectorAll('rect[data-i]').forEach(q => {
     const x = dati[Number(q.dataset.i)];
     q.onpointermove = ev => {

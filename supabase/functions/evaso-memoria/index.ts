@@ -4,8 +4,10 @@
 // msg_evaso_viste registra in msg_evaso_mov solo le copie in più rispetto all'ultima lettura.
 // v2: due passate. 'doc': righe per numero di documento dal più recente, finché la data è nel limite. 'ddt': righe per DDT dal
 // più recente, per quelle senza documento e quelle con più documenti (nella prima passata sono ordinate sul più vecchio).
-// I numeri di documento ripartono a gennaio: nei primi mesi dell'anno la passata 'doc' trova in cima quelli vecchi e si ferma.
-// Lavora a pezzi (msg_evaso_giro), un giro all'ora; il primo del giorno rilegge 3 giorni, gli altri da ieri.
+// v3: di giorno solo la passata 'doc' sui documenti di oggi, partendo da dove finiscono quelli con lettere (offset_doc del giro
+// prima); la passata 'ddt' si aggiunge nel primo giro del giorno (che rilegge anche i giorni prima) e dalle 19.
+// I numeri di documento ripartono a gennaio e in cima restano quelli vecchi: a gennaio e febbraio solo la passata 'ddt'.
+// Lavora a pezzi (msg_evaso_giro), un giro all'ora, nessun giro nuovo dalle 22.
 // { giorni: N } apre subito un giro di N giorni. Header x-cron-key = app_secrets.impegnato_cron. Login da impegnato-sync.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -71,7 +73,8 @@ async function login(username: string, password: string) {
   };
 }
 
-const PAGINA = 1000, BUDGET_MS = 95000;
+// PAGINE_VUOTE: i documenti di un giorno non hanno numeri tutti vicini (il 16/12 un salto di 5.900 righe)
+const PAGINA = 1000, BUDGET_MS = 95000, PAGINE_VUOTE = 7;
 const giornoRoma = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
 const meno = (iso: string, g: number) => new Date(new Date(iso + "T12:00:00Z").getTime() - g * 86400000).toISOString().slice(0, 10);
 // Tutti i documenti di una lista (si scarta il segnaposto 01/01/1900); l'ultimo per data è quello delle copie più recenti
@@ -95,9 +98,17 @@ Deno.serve(async (req) => {
     }
     if (!g || g.fine) {
       if (!chiesti && g && Date.now() - new Date(g.inizio).getTime() < 55 * 60000) return json({ ok: true, attesa: true });
-      const primoDelGiorno = !g || giornoRoma(new Date(g.inizio)) !== giorno;
-      const limite = meno(giorno, chiesti || (primoDelGiorno ? 3 : 1));
-      const { data: nuovo, error } = await sb.from("msg_evaso_giro").insert({ limite, limite_ddt: limite, fase: "doc" }).select().single();
+      const ora = Number(new Date().toLocaleString("en-GB", { timeZone: "Europe/Rome", hour: "2-digit", hour12: false }));
+      if (!chiesti && ora >= 22) return json({ ok: true, fuori_orario: true });
+      const primoDelGiorno = !g || giornoRoma(new Date(g.inizio)) !== giorno, lunedi = new Date(giorno + "T12:00:00Z").getUTCDay() === 1;
+      const inizioAnno = Number(giorno.slice(5, 7)) <= 2;
+      const limite = meno(giorno, chiesti || (primoDelGiorno ? 3 : 0));
+      // Senza passata 'ddt' limite_ddt è domani: nessuna riga entra per la data del DDT
+      const conDdt = !!chiesti || primoDelGiorno || ora >= 19 || inizioAnno;
+      const limite_ddt = meno(giorno, !conDdt ? -1 : chiesti || (primoDelGiorno || inizioAnno ? 4 : lunedi ? 3 : 1));
+      const { data: prima } = await sb.from("msg_evaso_giro").select("*").is("errore", null).not("fine", "is", null).order("id", { ascending: false }).limit(1).maybeSingle();
+      const da = !inizioAnno && prima?.offset_doc ? Math.max(0, prima.offset_doc - PAGINA) : 0;
+      const { data: nuovo, error } = await sb.from("msg_evaso_giro").insert({ limite, limite_ddt, fase: inizioAnno ? "ddt" : "doc", next_row: da }).select().single();
       if (error) throw new Error("msg_evaso_giro: " + error.message);
       g = nuovo;
     }
@@ -109,6 +120,9 @@ Deno.serve(async (req) => {
       QTA_EVASO: { filterType: "number", type: "greaterThan", filter: 0 },
     };
     let fase: string = g.fase, row: number = g.next_row, letti: number = g.letti, ultima: string | null = g.ultima_data;
+    // Colonne di v3 (docs/sql/2026-12-17-evaso-estimatorio.sql): finché non ci sono si lavora senza
+    const v3 = "offset_doc" in g, senzaDdt = g.limite_ddt > g.inizio.slice(0, 10);
+    let vuote: number = g.vuote || 0, offset: number | null = g.offset_doc ?? null;
     while (fase !== "fatto" && Date.now() - t0 < BUDGET_MS) {
       const d = await post("/api/dettaglio", {
         nOrdini: [], allSelected: true, excludedNOrdini: [], filterModel, searchMode: false, periodPreset: "all", pubPreset: "all",
@@ -116,11 +130,12 @@ Deno.serve(async (req) => {
       });
       const righe: Record<string, unknown>[] = d.rows || [], viste = [];
       let numerati = 0, dentro = 0;
-      for (const r of righe) {
+      for (const [i, r] of righe.entries()) {
         const ddtLista = String(r.DOCUMENTI_USCITA || ""), docLista = String(r.N_DATA_DOC_USCITA_LISTA || "").trim();
         const doc = documenti(docLista), ddt = ultimo(documenti(ddtLista)), u = ultimo(doc);
         // In cima all'ordine per documento ci sono pochi numeri con lettere (altri anni e tipi): non contano per fermarsi
         const guida = fase === "doc" ? (doc.length && /^\d+$/.test(doc[0].num) ? u!.data : null) : ddt?.data ?? null;
+        if (guida && fase === "doc" && v3 && offset === null) offset = row + i;
         if (guida) { numerati++; if (guida >= (fase === "doc" ? g.limite : g.limite_ddt)) dentro++; }
         const recente = (u && u.data >= g.limite) || (ddt && ddt.data >= g.limite_ddt), evase = Number(r.QTA_EVASO) || 0;
         if (!recente || !r.CHIAVE_ORDINE_VENDITA || evase <= 0) continue;
@@ -137,8 +152,9 @@ Deno.serve(async (req) => {
         if (error) throw new Error("msg_evaso_viste: " + error.message);
       }
       letti += viste.length; row += righe.length;
-      if (righe.length < PAGINA || (numerati > 0 && dentro === 0)) { fase = fase === "doc" ? "ddt" : "fatto"; row = 0; }
-      await sb.from("msg_evaso_giro").update({ fase, next_row: row, letti, ultima_data: ultima, errore: null, ...(fase === "fatto" ? { fine: new Date().toISOString() } : {}) }).eq("id", g.id);
+      vuote = numerati > 0 && dentro === 0 ? vuote + 1 : 0;
+      if (righe.length < PAGINA || vuote >= (fase === "doc" && v3 ? PAGINE_VUOTE : 1)) { fase = fase === "doc" && !senzaDdt ? "ddt" : "fatto"; row = 0; vuote = 0; }
+      await sb.from("msg_evaso_giro").update({ fase, next_row: row, letti, ultima_data: ultima, errore: null, ...(v3 ? { vuote, offset_doc: offset } : {}), ...(fase === "fatto" ? { fine: new Date().toISOString() } : {}) }).eq("id", g.id);
     }
     return json({ ok: true, giro: g.id, fase, next_row: row, letti, ultima_data: ultima });
   } catch (e) {

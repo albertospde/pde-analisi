@@ -97,6 +97,11 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   tutta insieme (Ubik 6/11 e 8/12, Mondadori 9/11 e 14/12): fuori dall'evaso, in un riquadro a parte. Scarto sul file: 14/12 +0,1%
   (contando le fatture CE), 15/12 +0,4%. Il "rifornimento Mondadori mai comparso in coda" del 14/12 era una fattura CE. I numeri di
   documento ripartono a gennaio: allora controllare che il giro non si fermi troppo presto.
+  Dal 17/12/2026 (`docs/sql/2026-12-17-evaso-estimatorio.sql`): prova del 16/12, primo giorno intero, -0,03% sul file
+  (99,97% già visto alle 22:30). Fuori anche YOM, YRUE e YBP. Le fatture CE hanno causale `Y29O` nel file (Ubik 8/12, Mondadori 14/12):
+  `msg_bolle_file` (causale di ogni riga di fornito, letta da `msg-bolle-file`, job `msg-bolle-avvia` del mattino, 60 giorni) e
+  `msg_estimatorio_fatture`; l'istogramma le toglie dai giorni chiusi e le scrive a parte, gli altri fogli no. `evaso-memoria` v3: di
+  giorno solo i documenti di oggi; la passata per DDT solo nel primo giro e dalle 19; a gennaio e febbraio solo per DDT.
 - Riserva, evaso dalla coda (16/12/2026, `docs/sql/2026-12-16-evaso-reale.sql`): "Evaso oggi" e i giorni senza file dell'istogramma vengono dalle
   righe uscite dalla coda (`msg_evasioni_totali`, `msg_evasioni_giorno`), non più dalle foto (restano per ordini, impegnato e come riserva).
   Il portale segna 5-Spedito prima di scrivere le copie evase: con evaso 0 si usano le copie ordinate (98% uguali al file). Fuori i
