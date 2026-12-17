@@ -1634,7 +1634,7 @@ async function aggiornaDettaglio(n = ++an.richiesta){
   const filtri = { ...filtriT, p_tipi: filtroTipi() };
   // Una richiesta troppo pesante (oltre 8 secondi) non ferma le altre: il suo riquadro lo dice
   const prova = r => r.catch(e => { console.warn(e); return null; });
-  const [editori, andaPrima, tipi, tipiPrima, clienti, senza, senzaPrima, canali, clientiPrima, editoriPrima, , canaliPrima, soPrima, soEd] = await Promise.all([
+  const [editori, andaPrima, tipi, tipiPrima, clienti, senza, senzaPrima, canali, clientiPrima, editoriPrima, , canaliPrima, soPrima, soEd, , soEdPrima] = await Promise.all([
     prova(rpc('msg_analisi_editori', { p_date: date, p_clienti: filtri.p_clienti, p_tipi: filtri.p_tipi })),
     prova(rpc('msg_analisi_andamento', { p_date: prima, ...filtri, p_grana: 'mese' })),
     prova(rpc('msg_analisi_tipi', { p_date: date, ...filtriT })),
@@ -1655,9 +1655,12 @@ async function aggiornaDettaglio(n = ++an.richiesta){
     // Sellout per editore nei giorni di calendario del periodo (anche sabato e domenica)
     caricaSoEditori([...datePrima(date).values()]),
     caricaSoCopertura(),
+    // Lo stesso nelle date dell'anno prima, per la variazione
+    caricaSoEditori(prima, true),
   ]);
-  an.soEditori = soEd;
   if (n !== an.richiesta) return;
+  an.soEditori = soEd; an.soEditoriPrima = soConfrontabile(prima) ? soEdPrima : null;
+  an.soGiorniPrima = new Map((soPrima || []).map(x => [x.data, Number(x.valore)]));
   an.senzaRighe = senza;
   an.tipiTitoli = null; an.tipiArgs = { date, filtri: filtriT };
   const righe = an.selGrafico.size ? an.serie.filter(x => an.selGrafico.has(x.periodo)) : an.serie;
@@ -1690,14 +1693,16 @@ async function aggiornaDettaglio(n = ++an.richiesta){
   if (an.foglio === 'giornata' && !an.giornataTimer) mostraFoglio('giornata');
   if (tipi) disegnaTipi(tipi, tipiPrima, date, prima, senza, senzaPrima); else { an.ridisegna.tipi = null; $('a-tipi').innerHTML = TROPPO; }
   disegnaTortaCanali(an.livello === 'canale' ? clienti : canali, an.livello === 'canale' ? clientiPrima : canaliPrima, date, prima);
-  an.soPerCliente = null;
+  an.soPerCliente = an.soPerClientePrima = null;
   if (clienti) {
     disegnaClienti(clienti, tot, { righe: clientiPrima, date, prima });
     // Sellout per riga (canale, categoria, gruppo, cliente) dai Parquet per cliente: arriva dopo, la tabella si ridisegna
     const liv = an.livello;
-    caricaSoPerCliente([...datePrima(date).values()]).then(m => {
+    Promise.all([caricaSoPerCliente([...datePrima(date).values()]),
+      // Stesse date dell'anno prima, per la variazione; se non riesce resta il sellout di quest'anno
+      soConfrontabile(prima) ? caricaSoPerCliente(prima, true).catch(e => { console.warn('Sellout clienti, anno prima:', e); return null; }) : null]).then(([m, mPrima]) => {
       if (!m || n !== an.richiesta || liv !== an.livello) return;
-      an.soPerCliente = m;
+      an.soPerCliente = m; an.soPerClientePrima = mPrima;
       disegnaClienti(clienti, tot, { righe: clientiPrima, date, prima });
     }).catch(e => console.warn('Sellout clienti:', e));
   } else { an.ridisegna.clienti = () => an.ridisegna.canali?.(); $('a-clienti').innerHTML = TROPPO; }
@@ -1709,11 +1714,11 @@ async function aggiornaDettaglio(n = ++an.richiesta){
   $('a-card-editori').classList.toggle('hidden', (righeEd.length <= 1 && sceltaEditori()) || !!an.ean);
   $('a-titolo-editori').textContent = 'Editori' + (quando ? ' · ' + quando : '');
   const cfEd = confrontoAnnoPrima({ righe: editoriPrima && sommaPerGruppo(editoriPrima), date, prima }, e => e.editore);
-  $('a-nota-ed').textContent = cfEd.nota + notaSellout() + notaGfk();
+  $('a-nota-ed').textContent = cfEd.nota + notaSellout() + notaSoPrima(date, prima, an.soEditori, an.soEditoriPrima) + notaGfk();
   an.ridisegna.editori = () => disegnaClassifica('a-editori', righeEd, {
     confronto: cfEd.confronto, annoPrec: cfEd.annoPrec, chiaveConfronto: e => e.editore,
     // Sellout (valore e copie) prima di GfK; segue i filtri su editori e account
-    extra: [...(an.soEditori ? colonneSo(soDiEditore, 'editori') : []), ...colonneGfk(e => an.gfk?.perEditore.get(e.editore), 'editori')],
+    extra: [...(an.soEditori ? colonneSo(soDiEditore, 'editori', undefined, an.soEditoriPrima && (e => soDiEditore(e, an.soEditoriPrima))) : []), ...colonneGfk(e => an.gfk?.perEditore.get(e.editore), 'editori')],
     titolo: 'Editore', nome: e => e.editore, sotto: e => [e.codici ? `cod. ${e.codici}` : '', `${fmtN(e.titoli)} titoli`].filter(Boolean).join(' · '),
     attr: e => `data-editore="${esc(e.editore)}"`, totale: datoUnita(tot, 'editori'),
     vuoto: editori ? '<p class="nota">Nessun editore nel periodo con questi filtri.</p>' : TROPPO,
@@ -2926,7 +2931,7 @@ function disegnaClienti(righe, tot, prec){
   // Confronto con lo stesso periodo dell'anno prima (stessi filtri): sotto ogni valore la variazione.
   // Con un Dal/Al dall'1 gennaio è il YTD contro il YTD dell'anno prima
   const { confronto, annoPrec, nota } = confrontoAnnoPrima(prec, x => x.chiave);
-  $('a-nota-ytd').textContent = nota;
+  $('a-nota-ytd').textContent = nota + notaSoPrima(prec.date, prec.prima, an.soPerCliente, an.soPerClientePrima);
   disegnaClassifica('a-clienti', ordinate, {
     titolo: nome, nome: r => r.nome, senzaResa: true, confronto, annoPrec, chiaveConfronto: r => r.chiave,
     // Sconto medio applicato al cliente: 1 − netto / lordo; sotto, la differenza in punti con l'anno prima
@@ -2936,7 +2941,8 @@ function disegnaClienti(righe, tot, prec){
         return confronto ? cellaConfronto(fmtSconto(s), fmtSconto(sp), varPunti(s, sp)) : fmtSconto(s);
       } },
       // Sellout del canale / gruppo / cliente (Parquet per cliente, segue editori e titolo)
-      ...(an.soPerCliente ? colonneSo(r => an.soPerCliente.get(r.chiave) || null, 'clienti') : [])],
+      ...(an.soPerCliente ? colonneSo(r => an.soPerCliente.get(r.chiave) || null, 'clienti', undefined,
+        an.soPerClientePrima && (r => an.soPerClientePrima.get(r.chiave) || null)) : [])],
     sotto: r => [an.livello === 'cliente' ? '' : `${fmtN(r.clienti)} clienti`, r.dettaglio].filter(Boolean).join(' · '),
     attr: r => `data-chiave="${esc(r.chiave)}"`, totale: datoUnita(tot, 'clienti'),
     vuoto: '<p class="nota">Nessun cliente nel periodo con questi filtri.</p>',
@@ -3119,34 +3125,56 @@ function kpiSellout(date, soPrima, tot, totPrima, annoK, annoKp){
 }
 const fmtPercSo = q => (q * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + '%';
 // Colonne del sellout nell'unità del riquadro (valore a prezzo di copertina o copie) e percentuale sul fornito della
-// stessa riga, nella stessa unità. dato(r) → { v, c } oppure null. conPerc = false con un filtro sui tipi: il sellout non lo segue
-function colonneSo(dato, box, conPerc = !filtroTipi()){
+// stessa riga, nella stessa unità. dato(r) → { v, c } oppure null; datoPrima(r) = lo stesso nell'anno prima: se c'è, la cella
+// ha l'anno prima sotto e la variazione, e l'intestazione "var. %". conPerc = false con un filtro sui tipi: il sellout non lo segue
+function colonneSo(dato, box, conPerc = !filtroTipi(), datoPrima = null){
   if (!an.soCop) return [];
   const vuoto = '<span class="muto">—</span>', copie = inCopie(box);
-  const so = r => { const x = dato(r); return x ? (copie ? x.c : x.v) : null; };
+  const misura = x => x ? (copie ? x.c : x.v) : null, fu = x => copie ? fmtN(x) : fmtEuro0(x);
+  const so = r => misura(dato(r)), soP = r => misura(datoPrima(r));
+  const varia = r => { const a = so(r), b = soP(r); return b > 0 ? (a || 0) / b - 1 : null; };
   const perc = r => { const x = so(r), f = Number(r[copie ? 'copie_f' : 'lordo_f']); return x != null && f > 0 ? x / f : null; };
   return [{ col: 'so', titolo: 'Sellout', cls: 'so', info: true,
     th: `Sellout nel periodo scelto, ${copie ? 'in copie vendute in cassa' : 'in euro a prezzo di copertina'}: dati Arianna + Amazon (clic sulla ⓘ)`,
     val: so,
-    html: r => { const x = so(r), q = conPerc ? perc(r) : null;
-      return x == null ? vuoto : (copie ? fmtN(x) : fmtEuro0(x)) + (q == null ? '' : `<div class="so-perc">${fmtPercSo(q)}</div>`); },
-    // Seconda riga dell'intestazione: ordina per percentuale
-    sub: conPerc ? { col: 'so_p', titolo: '% su fornito', val: perc,
-      th: `Ordina per sellout diviso fornito del periodo, ${copie ? 'in copie' : 'a prezzo di copertina'}. Sopra il 100%: venduta in cassa anche merce fornita prima` } : null }];
+    html: r => { const x = so(r), q = conPerc ? perc(r) : null, htmlPerc = q == null ? '' : `<div class="so-perc">${fmtPercSo(q)}</div>`;
+      if (datoPrima) { const p = soP(r);
+        return x == null && p == null ? vuoto : cellaConfronto(x == null ? '—' : fu(x), p == null ? '—' : fu(p), varFreccia(x || 0, p || 0)) + htmlPerc; }
+      return x == null ? vuoto : fu(x) + htmlPerc; },
+    // Sotto il titolo dell'intestazione: ordina per variazione sull'anno prima e per percentuale sul fornito
+    sub: [datoPrima ? { col: 'so_v', titolo: 'var. %', val: varia, th: 'Ordina per variazione del sellout sull\'anno prima' } : null,
+     conPerc ? { col: 'so_p', titolo: '% su fornito', val: perc,
+      th: `Ordina per sellout diviso fornito del periodo, ${copie ? 'in copie' : 'a prezzo di copertina'}. Sopra il 100%: venduta in cassa anche merce fornita prima` } : null].filter(Boolean) }];
 }
 function colonneSellout(){
   return colonneSo(t => { const c = an.sellout?.get(t.ean); return c == null ? null : { c, v: c * (Number(t.prezzo) || 0) }; }, 'titoli', !tipiTitoli() && !an.senzaYba3);
 }
 // Sellout per editore (gruppo di nomi con i suoi codici Messaggerie) nelle date scelte: Map codice → { c, v }
-const caricaSoEditori = date => !date.length ? Promise.resolve(null)
-  : filtroClienti() ? soClienti(date, 'codice_editore', { ean: null }).then(r => r && new Map(r.map(x => [x.k, { c: x.copie, v: x.valore }])))
+const caricaSoEditori = (date, annoPrec = false) => !date.length ? Promise.resolve(null)
+  : filtroClienti() ? soClienti(date, 'codice_editore', { ean: null, annoPrec }).then(r => r && new Map(r.map(x => [x.k, { c: x.copie, v: x.valore }])))
   : rpcDb('msg_sellout_editori', { p_date: date }).then(r => new Map((r || []).map(x => [x.codice_editore, { c: Number(x.copie), v: Number(x.valore) }])))
     .catch(e => { console.warn('Sellout editori:', e); return null; });
-function soDiEditore(e){
-  const m = an.soEditori; if (!m || !e.codici) return null;
+function soDiEditore(e, m = an.soEditori){
+  if (!m || !e.codici) return null;
   let t = null;
   e.codici.split(', ').forEach(k => { const x = m.get(k); if (x) { t = t || { c: 0, v: 0 }; t.c += x.c; t.v += x.v; } });
   return t;
+}
+// Il sellout dell'anno prima c'è solo dal primo giorno caricato da Tableau
+const soConfrontabile = prima => !!an.soCop && prima.some(d => d >= an.soCop.dal);
+// Avvisi sulla variazione del sellout: calcolo non riuscito, o ultimi giorni incompleti. Tableau completa i giorni in ritardo:
+// l'ultimo arrivato può essere parziale e quelli dopo mancano, mentre l'anno prima è intero. I valori restano come sono;
+// la nota dà la variazione del totale (a valore) sui soli giorni completi
+function notaSoPrima(date, prima, ora, precedente){
+  if (!ora || !prima || !soConfrontabile(prima)) return '';
+  if (!precedente) return ' Sellout dell\'anno prima non calcolato, riprova.';
+  const al = an.soCop.al, completo = piuGiorni(al, -1), coppie = [...datePrima(date)], oggi = isoGiorno(new Date());
+  if (!coppie.some(([, d]) => d >= al && d <= oggi)) return '';
+  let a = 0, b = 0;
+  coppie.forEach(([p, d]) => { if (d <= completo) { a += an.soGiorni?.get(d)?.valore || 0; b += an.soGiorniPrima?.get(p) || 0; } });
+  const v = b ? (a / b - 1) * 100 : null;
+  return ` ⚠ Sellout: in Tableau il ${fmtGiorno(al)} può essere incompleto${coppie.some(([, d]) => d > al && d < oggi) ? ' e i giorni dopo mancano' : ''}, mentre l'anno prima è intero: le variazioni sembrano peggiori del vero.`
+    + (v == null ? '' : ` Fino al ${fmtGiorno(completo)} il totale fa ${v >= 0 ? '+' : ''}${v.toLocaleString('it-IT', { maximumFractionDigits: 1 })}%.`);
 }
 function notaSellout(){
   const c = an.soCop; if (!c) return '';
@@ -3269,7 +3297,7 @@ function disegnaClassifica(id, righe, op){
   const vend = new Set(vr0.filter(v => v.vend).map(v => v.l));
   // Colonne in più dopo i valori: { col, titolo, val(r) per ordinare, html(r), cls, th (title dell'intestazione) }
   const extra = op.extra || [];
-  if (![...colonne, ...(conVar ? colonne.map(l => l + '|var') : []), ...extra.flatMap(c => [c.col, c.sub?.col]), 'nome', 'quota'].includes(ordineDi(id).col)) delete an.ordine[id];
+  if (![...colonne, ...(conVar ? colonne.map(l => l + '|var') : []), ...extra.flatMap(c => [c.col, ...(c.sub || []).map(x => x.col)]), 'nome', 'quota'].includes(ordineDi(id).col)) delete an.ordine[id];
   // Valore della quota e dell'ordine di base: quello dei filtri, o op.valore (es. Titoli in classifica per fornito)
   const vo = op.valore || (r => datoUnita(r, unita));
   const den = op.totale > 0 ? op.totale : righe.reduce((a, r) => a + Math.max(0, vo(r)), 0);
@@ -3291,13 +3319,13 @@ function disegnaClassifica(id, righe, op){
     return cellaConfronto(cella(v), pv ? cella(pv) : '—', l === 'Resa' ? (pv ? varPunti(a, b) : '') : varFreccia(a, b, /reso|rese/i.test(l)));
   };
   const o = ordineDi(id);
-  const ex = extra.flatMap(c => c.sub ? [c, c.sub] : [c]).find(c => c.col === o.col);
+  const ex = extra.flatMap(c => [c, ...(c.sub || [])]).find(c => c.col === o.col);
   const chiave = r => o.col === 'nome' ? (op.nome(r) || '') : o.col === 'quota' ? vo(r) : ex ? (ex.val(r) ?? -Infinity)
     : o.col.endsWith('|var') ? (varia(r, o.col.slice(0, -4)) ?? -Infinity) : num(r, o.col);
   const ordinate = righe.map(r => [chiave(r), r]).sort((a, b) => confronta(a[0], b[0], o.dir)).map(x => x[1]);
-  const th = (col, testo, num = true, cls = '', tit = '', senzaVar = false, info = false, sub = null) => `<th class="ord${num ? ' num' : ''}${cls ? ' ' + cls : ''}" data-col="${esc(col)}"${num ? '' : ' data-alfa="1"'}${tit ? ` title="${esc(tit)}"` : ''}>${esc(testo)}${info ? '<span class="so-i" role="button" tabindex="0" aria-label="Da dove vengono i dati">ⓘ</span>' : ''}${frecciaOrd(id, col)}`
+  const th = (col, testo, num = true, cls = '', tit = '', senzaVar = false, info = false, sub = []) => `<th class="ord${num ? ' num' : ''}${cls ? ' ' + cls : ''}" data-col="${esc(col)}"${num ? '' : ' data-alfa="1"'}${tit ? ` title="${esc(tit)}"` : ''}>${esc(testo)}${info ? '<span class="so-i" role="button" tabindex="0" aria-label="Da dove vengono i dati">ⓘ</span>' : ''}${frecciaOrd(id, col)}`
     + (num && conVar && !senzaVar && col !== 'quota' && col !== 'Resa' ? `<div class="th-var" data-col="${esc(col)}|var" title="Ordina per variazione sull'anno prima">var. %${frecciaOrd(id, col + '|var')}</div>` : '')
-    + (sub ? `<div class="th-var" data-col="${sub.col}" title="${esc(sub.th)}">${esc(sub.titolo)}${frecciaOrd(id, sub.col)}</div>` : '') + '</th>';
+    + sub.map(x => `<div class="th-var" data-col="${x.col}" title="${esc(x.th)}">${esc(x.titolo)}${frecciaOrd(id, x.col)}</div>`).join('') + '</th>';
   box.innerHTML = `<div class="tbl-wrap" style="max-height:520px;"><table class="classifica">
     <tr><th></th>${th('nome', op.titolo, false)}${anniTab ? '<th></th>' : ''}${colonne.map(l => th(l, l, true, vend.has(l) ? 'vend' : '')).join('')}${extra.map(c => th(c.col, c.titolo, true, c.cls || '', c.th || '', true, c.info, c.sub)).join('')}${th('quota', 'Quota')}</tr>
     ${ordinate.map((r, i) => {
@@ -3981,7 +4009,7 @@ async function preparaSoClienti(date){
 async function soClienti(date, per, f = {}){
   const p = await preparaSoClienti(date).catch(e => { console.warn('Sellout clienti:', e); return null; });
   if (!p) return null;
-  SOC.parziale = p.mancano;
+  if (!f.annoPrec) SOC.parziale = p.mancano;   // la nota riguarda i giorni del periodo, non quelli dell'anno prima
   if (!p.giorni.length) return [];
   const clienti = f.clienti !== undefined ? f.clienti : filtroClienti(), editori = f.editori !== undefined ? f.editori : filtroEditori(),
     ean = f.ean !== undefined ? f.ean : an.ean;
@@ -3997,8 +4025,8 @@ async function soClienti(date, per, f = {}){
   return r.toArray().map(x => ({ k: x.k, copie: Number(x.copie), valore: Number(x.valore) }));
 }
 // Sellout per riga della tabella Clienti (canale, categoria, gruppo o cliente): Map chiave → { c, v }
-async function caricaSoPerCliente(date){
-  const r = await soClienti(date, 'codice_cliente');
+async function caricaSoPerCliente(date, annoPrec = false){
+  const r = await soClienti(date, 'codice_cliente', { annoPrec });
   if (!r) return null;
   const per = new Map(r.map(x => [x.k, x])), liv = an.livello, out = new Map();
   an.tuttiClienti.forEach(c => {
