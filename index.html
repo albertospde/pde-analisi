@@ -139,6 +139,28 @@ td.ko{color:var(--ko);}
 @keyframes gira{to{transform:rotate(360deg);}}
 .gira{display:inline-block;animation:gira 1s linear infinite;}
 
+/* ── Attesa: pagina ingrigita e riquadro al centro; "piccola" = etichetta in basso, senza coprire la pagina ── */
+.attesa{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(7,11,34,.55);animation:att-entra .18s ease-out;}
+html[data-theme="light"] .attesa{background:rgba(90,104,140,.42);}
+@keyframes att-entra{from{opacity:0;}}
+.att-box{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:26px 30px 22px;width:min(360px,100%);text-align:center;}
+.att-libri{display:flex;align-items:flex-end;justify-content:center;gap:5px;height:58px;margin-bottom:6px;}
+.att-libri i{width:13px;height:var(--h);border-radius:3px 3px 1px 1px;background:var(--c);position:relative;animation:att-salta 1.3s ease-in-out infinite;animation-delay:calc(var(--n) * .13s);}
+.att-libri i::after{content:'';position:absolute;left:2px;right:2px;top:7px;height:3px;border-radius:1px;background:rgba(255,255,255,.65);}
+@keyframes att-salta{0%,55%,100%{transform:translateY(0);}25%{transform:translateY(-15px);}}
+.att-mensola{height:4px;border-radius:2px;background:var(--border);width:150px;margin:0 auto 16px;overflow:hidden;}
+.att-mensola::after{content:'';display:block;height:100%;width:40%;border-radius:2px;background:var(--blu);animation:att-scorre 1.3s ease-in-out infinite;}
+@keyframes att-scorre{from{transform:translateX(-100%);}to{transform:translateX(250%);}}
+.att-titolo{font-size:16px;font-weight:700;} .att-frase{color:var(--muted);font-size:13px;margin-top:4px;min-height:19px;}
+.att-box .btn{margin-top:14px;}
+.attesa.piccola{inset:auto auto 18px 50%;transform:translateX(-50%);background:none;padding:0;pointer-events:none;animation:none;}
+html[data-theme="light"] .attesa.piccola{background:none;}
+.piccola .att-box{display:flex;align-items:center;gap:10px;width:auto;padding:9px 16px;border-radius:999px;border-color:var(--blu);box-shadow:var(--shadow);}
+.piccola .att-libri{height:22px;gap:2px;margin:0;} .piccola .att-libri i{width:5px;height:calc(var(--h) * .42);animation-name:att-salta-poco;} .piccola .att-libri i::after{display:none;}
+@keyframes att-salta-poco{0%,55%,100%{transform:translateY(0);}25%{transform:translateY(-5px);}}
+.piccola .att-mensola,.piccola .att-frase,.piccola .btn{display:none;} .piccola .att-titolo{font-size:13px;white-space:nowrap;}
+@media (prefers-reduced-motion:reduce){.attesa,.att-libri i{animation:none;}}
+
 /* ── Analisi ── */
 /* --serie-3 = sellout (violetto) */
 :root{ --serie-1:#3987e5; --serie-2:#d95926; --serie-3:#a78bfa; --griglia:rgba(255,255,255,.08); }
@@ -860,6 +882,75 @@ const UTENTI_ACCOUNT = {
   'amaranta.valzasina@pde.it': 'VALZASINA',
   'gabriele.ventura@pde.it': 'VENTURA',
 };
+
+/* ═════════ ATTESA ═════════
+   Vale per tutta la pagina, senza toccare le singole funzioni: si contano i lavori lenti (richieste in rete, calcoli DuckDB,
+   Excel) partiti per un gesto dell'utente e finché non sono finiti la pagina è ingrigita con il riquadro "Sto…".
+   - compare solo se l'attesa dura più di 0,35 secondi, e resta almeno mezzo secondo per non lampeggiare;
+   - mentre si scrive in una casella e in SFTP (che ha il suo avanzamento) c'è solo l'etichetta in basso;
+   - dopo 5 secondi si può tornare alla pagina: resta l'etichetta finché i dati non sono completi;
+   - le riletture automatiche (ogni 5 minuti) non partono da un gesto e non si vedono.
+   Per un lavoro che non passa dalla rete: ATTESA.segui(promessa). */
+const ATTESA = (() => {
+  const FRASI = ['Sfoglio le pagine…', 'Conto le copie, una per una…', 'Confronto con l\'anno prima…', 'Rimetto i libri sullo scaffale…', 'Ci sono quasi…'];
+  const GESTO = 700, RITARDO = 350, QUIETE = 300, MINIMO = 500, USCITA = 5000;
+  let gesto = null, sess = null, box = null, frasi = 0;
+  const nuovo = (titolo, piccola, per = GESTO) => { gesto = { titolo, piccola, scade: Date.now() + per, n: 0, visto: 0 }; };
+  function titoloDi(el){
+    const b = el.closest('button,summary,a,select,input,tr,label,[role="tab"]') || el, t = (b.textContent || '').trim();
+    if (b.id === 'f-applica') return 'Sto applicando i filtri';
+    if (b.matches('.foglio-btn')) return `Sto aprendo il foglio ${t.replace(/\s*\d+$/, '')}`;
+    if (/excel/i.test(t)) return 'Sto preparando l\'Excel';
+    return 'Sto ragionando';
+  }
+  function disegna(){
+    const s = sess;
+    if (!s || s.chiusa) return;
+    if (!box) { box = document.createElement('div'); box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite'); document.body.append(box); }
+    box.className = 'attesa' + (s.piccola ? ' piccola' : '');
+    const libri = [[44, '#005ce0'], [36, '#3f9be8'], [50, '#1a2d6b'], [40, '#e8693c'], [47, '#6fb6ea']];
+    box.innerHTML = `<div class="att-box"><div class="att-libri" aria-hidden="true">${libri.map(([h, c], i) => `<i style="--h:${h}px;--c:${c};--n:${i}"></i>`).join('')}</div><div class="att-mensola" aria-hidden="true"></div>
+      <div class="att-titolo"></div><div class="att-frase" aria-hidden="true"></div><button type="button" class="btn btn-sec btn-sm hidden">Guarda intanto la pagina</button></div>`;
+    box.querySelector('.att-titolo').textContent = s.titolo + '…';
+    box.querySelector('button').onclick = rimpicciolisci;
+    s.visto = s.visto || Date.now();
+    clearInterval(frasi); let i = 0;
+    const frase = () => { const f = box?.querySelector('.att-frase'); if (f) f.textContent = FRASI[Math.min(i++, FRASI.length - 1)]; };
+    frase(); frasi = setInterval(frase, 2500);
+    setTimeout(() => { if (sess === s && box) box.querySelector('button').classList.remove('hidden'); }, USCITA);
+  }
+  function rimpicciolisci(){ if (sess && box && !sess.piccola) { sess.piccola = true; disegna(); } }
+  function togli(){ clearInterval(frasi); box?.remove(); box = null; }
+  function chiudi(s){
+    if (s.n || s.chiusa) return;
+    const manca = s.visto ? s.visto + MINIMO - Date.now() : 0;
+    if (manca > 0) return void setTimeout(() => chiudi(s), manca);
+    s.chiusa = true;
+    if (sess === s) { sess = null; togli(); }
+  }
+  function inizio(){
+    const s = gesto && Date.now() < gesto.scade && !gesto.chiusa ? gesto : sess;
+    if (!s || s.chiusa) return () => {};
+    if (s !== sess) { sess = s; if (box) disegna(); else setTimeout(() => { if (sess === s && !s.chiusa && !box) disegna(); }, RITARDO); }
+    s.n++;
+    let finito = false;
+    return () => { if (finito) return; finito = true; if (!--s.n) setTimeout(() => chiudi(s), QUIETE); };
+  }
+  const segui = p => { const fine = inizio(); Promise.resolve(p).then(fine, fine); return p; };
+  const rete = window.fetch.bind(window);
+  window.fetch = (...a) => segui(rete(...a));
+  // Il gesto si registra prima che lo vedano i pulsanti (fase di cattura)
+  const inSftp = el => !!el.closest('#view-sftp'), scrive = el => el.matches('input:not([type=checkbox]):not([type=radio]),textarea');
+  ['click', 'change'].forEach(t => document.addEventListener(t, e => { const el = e.target;
+    if (!(el instanceof Element) || el.closest('.attesa')) return;
+    nuovo(titoloDi(el), inSftp(el) || t === 'change' && scrive(el)); }, true));
+  document.addEventListener('input', e => { if (e.target instanceof Element && scrive(e.target)) nuovo('Sto cercando', true, 900); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') rimpicciolisci(); else if (e.key === 'Enter' && e.target instanceof Element) nuovo(titoloDi(e.target), inSftp(e.target)); }, true);
+  nuovo('Sto caricando i dati', false, 3000);
+  // Mostra l'attesa senza ritardo e lascia al browser il tempo di disegnarla, prima di un calcolo che blocca la pagina
+  const subito = () => { if (sess && !box) disegna(); return new Promise(ok => setTimeout(ok, 60)); };
+  return { segui, subito };
+})();
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
@@ -1758,9 +1849,11 @@ const caricaSheetJs = () => sheetJs || (sheetJs = new Promise((ok, ko) => {
 }));
 const dataExcel = iso => iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00') : null;
 // altri = altri fogli dello stesso file: [nome foglio, intestazioni, righe]
-async function scaricaExcel(nome, foglio, intestazioni, righe, altri = []){
+const scaricaExcel = (...a) => ATTESA.segui(creaExcel(...a));
+async function creaExcel(nome, foglio, intestazioni, righe, altri = []){
   try {
     const XLSX = await caricaSheetJs();
+    if (righe.length + altri.reduce((t, x) => t + x[2].length, 0) > 2000) await ATTESA.subito();   // il file si scrive tutto d'un colpo: prima si mostra l'attesa
     const wb = XLSX.utils.book_new();
     [[foglio, intestazioni, righe], ...altri].forEach(([titolo, testa, dati]) => {
       const ws = XLSX.utils.aoa_to_sheet([testa, ...dati], { cellDates: true, dateNF: 'dd/mm/yyyy' });
@@ -3962,7 +4055,7 @@ const sqlIn = (col, v) => !v.length ? 'false' : `${col} in (${v.map(sqlTesto).jo
 
 // Una sola istanza: le richieste partono insieme e senza la promessa condivisa ognuna avviava il suo motore
 function duckdb(){
-  if (!PQ.avvio) PQ.avvio = avviaDuckdb().catch(e => { PQ.avvio = null; throw e; });
+  if (!PQ.avvio) PQ.avvio = ATTESA.segui(avviaDuckdb()).catch(e => { PQ.avvio = null; throw e; });
   return PQ.avvio;
 }
 async function avviaDuckdb(){
@@ -3973,6 +4066,8 @@ async function avviaDuckdb(){
   await PQ.db.instantiate(b.mainModule, b.pthreadWorker);
   URL.revokeObjectURL(w);
   PQ.con = await PQ.db.connect();
+  const query = PQ.con.query.bind(PQ.con);
+  PQ.con.query = (...a) => ATTESA.segui(query(...a));
   return PQ.con;
 }
 
@@ -3994,7 +4089,7 @@ async function scaricaParquet(mappa, file){
       mappa.set(f.chiave, p);
     });
   }
-  return Promise.all(file.map(f => mappa.get(f.chiave)));
+  return ATTESA.segui(Promise.all(file.map(f => mappa.get(f.chiave))));
 }
 
 // Parquet delle date scelte (scaricati una volta per sessione) e tabella dei titoli con editore e uscita
