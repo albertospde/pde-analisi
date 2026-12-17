@@ -51,6 +51,9 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   riquadro dice quanta parte ha il DDT di oltre 30 giorni fa.
   "Perché non è lo stesso numero di Tableau?" (`disegnaReseConti`) riconcilia con il riepilogo della dashboard. Il robot salva il
   totale per ultimo: `msg_rese_tableau` usa l'ultimo giorno con il totale, così una lettura a metà non si vede.
+  "Reso previsto" (dal 17/12/2026, `calcolaPrevisto` / `disegnaPrevisto`): media degli ultimi 20 giorni lavorativi × (rapporto del 2025
+  tra ±3 giorni intorno alla data e le stesse date) ^ 0,7. Errore sul 2026: 40% sul giorno, 22% su 5 giorni; forchetta = errori degli ultimi
+  120 giorni lavorativi. Tutto nella pagina, niente nel database. Il portale rese non anticipa il file: il 17/12 alle 10, 15 e 19:30 nessuna resa lavorata del giorno.
   Grafico "Reso lavorato giorno per giorno" (`disegnaReseGiorni`): reso dei file per data, con l'anno prima; il mese o l'anno si
   sceglie nel riquadro, il foglio non segue il periodo del pannello.
   Posizioni 99-106 delle righe di reso = DDT della libreria: l'importazione automatica lo salva in `msg_reso_ddt` (azione

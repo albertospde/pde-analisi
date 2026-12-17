@@ -712,7 +712,7 @@ td.muto{color:var(--muted);}
      <!-- Foglio Rese in entrata: rese aperte dalla dashboard Tableau "12_Dashboard Rese" (lette ogni sera dal robot),
           lavorate dal reso dei file Messaggerie. Segue EAN, periodo, editori e clienti -->
      <div id="foglio-rese" data-foglio="rese" class="hidden">
-      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Quanto reso sta arrivando?</b> Il numero da guardare è <b>Rese in entrata</b>: copie in viaggio più copie in magazzino da lavorare.</li><li>Nel grafico il reso già lavorato: il mese si sceglie nel riquadro, non nei filtri.</li><li>L’elenco in fondo si vede per titolo, per cliente o per resa; l’Excel lo contiene per intero.</li></ul>
+      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Quanto reso sta arrivando?</b> Il numero da guardare è <b>Rese in entrata</b>: copie in viaggio più copie in magazzino da lavorare.</li><li><b>Reso previsto</b>: quanto reso verrà lavorato nei prossimi giorni. È una stima, guarda la forchetta.</li><li>Nel grafico il reso già lavorato: il mese si sceglie nel riquadro, non nei filtri.</li><li>L’elenco in fondo si vede per titolo, per cliente o per resa; l’Excel lo contiene per intero.</li></ul>
         <p><a href="guida/#rese" target="_blank" rel="noopener">Guida completa con le immagini</a> · <a href="guida/PDE-Analisi-guida.pdf" target="_blank" rel="noopener">PDF</a></p></div></details>
       <div class="card" id="a-card-rese">
         <div class="viz-testa"><h2 id="a-titolo-rese">Reso in arrivo</h2><span class="agg-ora hidden" id="a-agg-rese"></span></div>
@@ -721,6 +721,14 @@ td.muto{color:var(--muted);}
         <h3 class="rese-h">Non contate nel totale</h3>
         <div class="rese-stati" id="a-rese-altre"></div>
         <details class="rese-conti hidden" id="a-rese-conti"><summary>Perché non è lo stesso numero di Tableau?</summary><div id="a-rese-conti-corpo"></div></details>
+      </div>
+      <!-- Reso previsto: stima nostra dal reso dei file (andamento del periodo e stesso periodo dell'anno prima) -->
+      <div class="card hidden" id="a-card-previsto">
+        <div class="viz-testa"><h2>Reso previsto</h2>
+          <div class="rese-per unita" data-unita="rese" role="group" aria-label="Valore o copie"><button type="button" data-u="v" class="attivo" aria-pressed="true">Valore</button><button type="button" data-u="c" aria-pressed="false">Copie</button></div></div>
+        <p class="sub" id="a-sub-previsto"></p>
+        <div class="rese-stati" id="a-previsto"></div>
+        <details class="rese-conti"><summary>Come è calcolato e quanto ci prende</summary><div id="a-previsto-conti"></div></details>
       </div>
       <div class="card">
         <div class="viz-testa"><h2>Reso lavorato giorno per giorno</h2>
@@ -1884,11 +1892,74 @@ function disegnaReseConti(d, s){
     ${riga('Rese in entrata', s.viaggio.v + s.magazzino.v, 'tot')}</table>
     <p class="nota" style="margin:8px 0 0;">Il lavorato: Tableau lo mette nel mese in cui la resa è nata, qui nel giorno in cui è stata registrata. Torna il totale, non il singolo mese.</p>`;
 }
+/* Reso previsto: media degli ultimi 20 giorni lavorativi, corretta con l'anno prima. La correzione è il rapporto, nel 2025, tra i
+   giorni intorno alla data da prevedere (±3) e le stesse date dei 20 giorni; pesa 0,7 (in esponente) perché un anno solo è poco.
+   Provato sul 2026 (17/12/2026): sul singolo giorno sbaglia del 40% circa come ogni altra formula, su 5 giorni del 22% contro
+   il 30% della media degli ultimi 5 giorni. Il giorno della settimana non migliora niente. La forchetta viene dagli errori
+   degli ultimi 120 giorni lavorativi (8 volte su 10), rifatti qui con gli stessi filtri. */
+const PREVISTO = { giorni: 20, intorno: 3, peso: .7, prova: 120, avanti: 5 };
+function pasquetta(a){   // lunedì dell'Angelo (algoritmo di Gauss, gregoriano)
+  const c = Math.floor(a / 100), n = a % 19, e = (19 * n + c - Math.floor(c / 4) - Math.floor((c - Math.floor((c + 8) / 25) + 1) / 3) + 15) % 30,
+    l = (32 + 2 * (c % 4) + 2 * Math.floor((a % 100) / 4) - e - (a % 100) % 4) % 7, m = Math.floor((n + 11 * e + 22 * l) / 451), x = e + l - 7 * m + 114;
+  return piuGiorni(`${a}-${String(Math.floor(x / 31)).padStart(2, '0')}-${String(x % 31 + 1).padStart(2, '0')}`, 1);
+}
+const FESTE = new Set(['01-01', '01-06', '04-25', '05-01', '06-02', '08-15', '11-01', '12-08', '12-25', '12-26']);
+const lavorativo = g => ![0, 6].includes(new Date(g + 'T12:00').getDay()) && !FESTE.has(g.slice(5)) && g !== pasquetta(Number(g.slice(0, 4)));
+function calcolaPrevisto(lav, u){
+  // Serie dei giorni lavorativi; il reso con data di un giorno festivo va sul lavorativo prima
+  const giorni = [], val = [], ultimo = an.giorni[an.giorni.length - 1];
+  for (let g = an.giorni[0]; g <= ultimo; g = piuGiorni(g, 1)) {
+    const v = lav.get(g)?.[u] || 0;
+    if (lavorativo(g)) { giorni.push(g); val.push(v); } else if (val.length) val[val.length - 1] += v;
+  }
+  const P = PREVISTO, media = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0, tra = (a, b) => val.filter((_, i) => giorni[i] >= a && giorni[i] <= b);
+  // Previsione per la data g conoscendo i file fino al giorno i
+  const stima = (i, g) => {
+    const da = i - P.giorni + 1, livello = media(val.slice(da, i + 1)), prima = media(tra(annoPrima(giorni[da]), annoPrima(giorni[i])));
+    const c = annoPrima(g), attesa = media(tra(piuGiorni(c, -P.intorno), piuGiorni(c, P.intorno)));
+    return { v: prima ? livello * Math.pow(attesa / prima, P.peso) : livello, livello, prima, attesa };
+  };
+  const n = giorni.length, primo = giorni.findIndex(g => annoPrima(g) >= giorni[0]), inizio = Math.max(primo + P.giorni, n - P.prova);
+  if (primo < 0 || n - inizio < 40) return null;
+  const somma = l => l.reduce((a, b) => a + b, 0), prove = h => {
+    const out = [];
+    for (let i = inizio; i + h <= n; i++) out.push({ g: giorni[i], p: somma(giorni.slice(i, i + h).map(g => stima(i - 1, g).v)), r: somma(val.slice(i, i + h)) });
+    return out;
+  };
+  const errori = l => { const q = l.filter(x => x.p > 0).map(x => x.r / x.p).sort((a, b) => a - b), a = t => q[Math.min(q.length - 1, Math.floor(t * q.length))];
+    return { l, basso: a(.1), alto: a(.9), err: somma(l.map(x => Math.abs(x.p - x.r))) / somma(l.map(x => x.r)) }; };
+  const uno = errori(prove(1)), cinque = errori(prove(P.avanti));
+  if (!somma(val.slice(-P.giorni)) || !uno.alto || !(cinque.err <= .6)) return null;   // reso troppo raro: la stima non direbbe niente
+  const avanti = [];
+  for (let g = piuGiorni(ultimo, 1); avanti.length < P.avanti; g = piuGiorni(g, 1)) if (lavorativo(g)) avanti.push({ g, ...stima(n - 1, g) });
+  return { ultimo, avanti, uno, cinque };
+}
+function disegnaPrevisto(d){
+  const u = inCopie('rese') ? 'c' : 'v', x = d.lav && calcolaPrevisto(d.lav, u), card = $('a-card-previsto');
+  card.classList.toggle('hidden', !d.lav);
+  if (!d.lav) return;
+  card.querySelector('details').classList.toggle('hidden', !x);
+  if (!x) { $('a-sub-previsto').textContent = 'Troppo poco reso con questi filtri per fare una previsione.'; $('a-previsto').innerHTML = ''; return; }
+  const tondo = v => { const p = v >= 100000 ? 5000 : v >= 10000 ? 1000 : v >= 1000 ? 100 : 10; return fmtUnita('rese', Math.round(v / p) * p); };
+  const forch = (v, e) => `tra ${tondo(v * e.basso)} e ${tondo(v * e.alto)}`, data = g => new Date(g + 'T12:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+  const [uno] = x.avanti, fine = x.avanti[x.avanti.length - 1], tot = x.avanti.reduce((a, y) => a + y.v, 0), anno = Number(uno.g.slice(0, 4)) - 1;
+  $('a-sub-previsto').textContent = `Stima nostra, non un dato di Messaggerie: andamento degli ultimi ${PREVISTO.giorni} giorni lavorativi e stesso periodo del ${anno}. L'ultimo file è del ${fmtGiorno(x.ultimo)}.`;
+  const tile = (nome, v, riga, nota, classe = '') => `<div class="rese-stato ${classe}" style="--c:var(--serie-2)"><h3>${esc(nome)}</h3><div class="kpi-n">${v}</div><div class="rese-num">${riga}</div><div class="rese-avviso">${nota}</div></div>`;
+  $('a-previsto').innerHTML = tile(`Prossimi ${PREVISTO.avanti} giorni lavorativi`, 'circa ' + tondo(tot), forch(tot, x.cinque), `Dal ${fmtGiorno(uno.g)} al ${fmtGiorno(fine.g)}. È il numero più affidabile.`, 'rese-grande')
+    + tile('Prossimo file: ' + data(uno.g), 'circa ' + tondo(uno.v), forch(uno.v, x.uno), 'Il singolo giorno oscilla molto: guarda la forchetta.');
+  const perc = v => Math.round(v * 100) + '%', riga = c => `<tr>${c.map((t, i) => `<td class="${i ? 'num' : ''}">${t}</td>`).join('')}</tr>`, titolo = c => `<tr class="tot">${c.map((t, i) => `<td class="${i ? 'num' : ''}">${t}</td>`).join('')}</tr>`;
+  $('a-previsto-conti').innerHTML = `<p style="margin:8px 0 0;">Si parte dalla media degli ultimi ${PREVISTO.giorni} giorni lavorativi (<b>${fmtUnita('rese', Math.round(uno.livello))}</b> al giorno) e la si corregge con il ${anno}: se in queste date il reso calava, cala anche la previsione. Con un solo anno di confronto la correzione non pesa per intero.</p>
+    <table>${titolo(['Giorno', 'Previsto', 'Di solito tra'])}${x.avanti.map(y => riga([esc(data(y.g)), tondo(y.v), forch(y.v, x.uno).slice(4)])).join('')}</table>
+    <h3 class="rese-h">Com'è andata negli ultimi giorni</h3>
+    <table>${titolo(['Giorno', 'La formula diceva', 'Reso vero'])}${x.uno.l.slice(-5).reverse().map(y => riga([esc(data(y.g)), tondo(y.p), fmtUnita('rese', y.r)])).join('')}</table>
+    <p class="nota" style="margin:8px 0 0;">Rifacendo la previsione sugli ultimi ${x.uno.l.length} giorni lavorativi, l'errore medio è del ${perc(x.uno.err)} sul singolo giorno e del ${perc(x.cinque.err)} su ${PREVISTO.avanti} giorni. La forchetta contiene il reso vero 8 volte su 10.</p>`;
+}
 // Reso lavorato (registrato nei file Messaggerie) giorno per giorno, con lo stesso giorno dell'anno prima dietro, come il
 // grafico dei Dati. Il periodo si sceglie qui: un mese (barre per giorno) oppure un anno intero (barre per mese)
 function disegnaReseGiorni(){
   const d = an.reseDati, box = $('a-rese-giorni'), sel = $('a-rese-mese'), sub = $('a-sub-rese-giorni');
   if (!d) return;
+  disegnaPrevisto(d);
   if (!d.lav) { box.innerHTML = '<p class="nota">Reso lavorato non disponibile.</p>'; sub.textContent = ''; return; }
   const ultimo = an.giorni[an.giorni.length - 1], mesi = [...new Set(an.giorni.map(g => g.slice(0, 7)))].sort().reverse(), anni = [...new Set(mesi.map(m => m.slice(0, 4)))];
   if (!an.reseMese || ![...mesi, ...anni].includes(an.reseMese)) an.reseMese = ultimo.slice(0, 7);
