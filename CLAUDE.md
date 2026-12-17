@@ -45,7 +45,7 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
 - Rese in entrata (fino al 16/12/2026 "Situazione rese"), calcolo nostro (dal 15/12/2026, `docs/sql/2026-12-15-rese-calcolo.sql`; sostituisce la lettura per stati):
   Messaggerie lascia aperte rese già registrate (il cliente spedisce senza il numero assegnato). La pagina legge le rese aperte riga
   per riga (`msg_rese_aperte_dati`), le abbina copia per copia al reso dei Parquet (stesso cliente ed EAN dalla data del DDT) e
-  conta "da aspettarsi" (in viaggio + in magazzino) tutte le copie non registrate degli ultimi 4 mesi (`RESE_MESI`), come la
+  conta "rese in entrata" (fino al 17/12/2026 "da aspettarsi"; in viaggio + in magazzino) tutte le copie non registrate degli ultimi 4 mesi (`RESE_MESI`), come la
   dashboard che guarda l'utente: i conti devono tornare con quella. Niente regola dei 30 giorni, niente rese con DDT più vecchio. Fuori dal totale: già registrate, da autorizzare, in libreria (Tableau, ultimi 4 mesi interi).
   "In viaggio" = senza protocollo di magazzino, "in magazzino" = con protocollo: è una deduzione, Tableau le dà insieme; il
   riquadro dice quanta parte ha il DDT di oltre 30 giorni fa.
