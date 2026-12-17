@@ -99,7 +99,7 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   documento ripartono a gennaio: allora controllare che il giro non si fermi troppo presto.
   Dal 17/12/2026 (`docs/sql/2026-12-17-evaso-estimatorio.sql`): prova del 16/12, primo giorno intero, -0,03% sul file
   (99,97% già visto alle 22:30). Fuori anche YOM, YRUE e YBP. Le fatture CE hanno causale `Y29O` nel file (Ubik 8/12, Mondadori 14/12):
-  `msg_bolle_file` (causale di ogni riga di fornito, letta da `msg-bolle-file`, job `msg-bolle-avvia` del mattino, 60 giorni) e
+  `msg_bolle_file` (causale di ogni riga di fornito, letta da `msg-bolle-file`, copia in `supabase/functions`, job `msg-bolle-avvia` del mattino, 60 giorni) e
   `msg_estimatorio_fatture`; l'istogramma le toglie dai giorni chiusi e le scrive a parte, gli altri fogli no. `evaso-memoria` v3: di
   giorno solo i documenti di oggi; la passata per DDT solo nel primo giro e dalle 19; a gennaio e febbraio solo per DDT.
 - Riserva, evaso dalla coda (16/12/2026, `docs/sql/2026-12-16-evaso-reale.sql`): "Evaso oggi" e i giorni senza file dell'istogramma vengono dalle
