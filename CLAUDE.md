@@ -107,6 +107,8 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   `msg_bolle_file` (causale di ogni riga di fornito, letta da `msg-bolle-file`, copia in `supabase/functions`, job `msg-bolle-avvia` del mattino, 60 giorni) e
   `msg_estimatorio_fatture`; l'istogramma le toglie dai giorni chiusi e le scrive a parte, gli altri fogli no. `evaso-memoria` v3: di
   giorno solo i documenti di oggi; la passata per DDT solo nel primo giro e dalle 19; a gennaio e febbraio solo per DDT.
+  Dal 18/12/2026 (`docs/sql/2026-12-18-evaso-prudente.sql`) l'evaso del portale non deve mai superare il file (scelta di Alberto):
+  esclusioni per editore e cliente come nei riepiloghi; righe viste la prima volta già con più documenti contano una sola copia.
 - Riserva, evaso dalla coda (16/12/2026, `docs/sql/2026-12-16-evaso-reale.sql`): "Evaso oggi" e i giorni senza file dell'istogramma vengono dalle
   righe uscite dalla coda (`msg_evasioni_totali`, `msg_evasioni_giorno`), non più dalle foto (restano per ordini, impegnato e come riserva).
   Il portale segna 5-Spedito prima di scrivere le copie evase: con evaso 0 si usano le copie ordinate (98% uguali al file). Fuori i
