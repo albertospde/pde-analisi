@@ -13,8 +13,8 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   loro editori (limite della pagina, non del database). Stessi indirizzi in `data-solo-per` e in `anche` di
   `PDE HUB/assets/pde-accesso.js`. `?account=CALAVETTA` fa vedere ai gestori la pagina come quell'account.
 - Fornito e sellout per canale (dal 18/12/2026, `caricaCanali` / `disegnaCanali`): in fondo al foglio Dati due moduli col totale
-  (sopra quest'anno, sotto l'anno prima, stessa scala; dal 18/12 sera non più uno per canale), colonne e linee. Sopra, gli stessi filtri
-  della tabella Clienti (`disegnaFiltriSellout`, `filtraVoceClienti`: livello, voci, ricerca, ✕), che agiscono su tutta la pagina. Con fornito lordo, fatturato (netto) o copie, sellout Arianna + Amazon e sellout / fornito.
+  (sopra quest'anno, sotto l'anno prima, stessa scala; dal 18/12 sera non più uno per canale), solo linee. Sopra, gli stessi filtri
+  della tabella Clienti (`disegnaFiltriSellout`: livello, voci, ricerca, ✕), che agiscono su tutta la pagina; il clic su una voce resta sullo stesso livello. Con fornito lordo, fatturato (netto) o copie, sellout Arianna + Amazon e sellout / fornito.
   Tutto dai Parquet in DuckDB (`analisiParquet('canali_giorno')`, `soClienti(…, 'canale_data')`, tabella `clienti_canali`): segue
   tutti i filtri; si legge solo quando il riquadro è in vista (IntersectionObserver), per non scaricare i Parquet a chi non scorre.
 - Attesa (dal 17/12/2026, oggetto `ATTESA` in `index.html`): pagina ingrigita con i libri che saltellano per ogni lavoro oltre 0,35 s partito da un

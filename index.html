@@ -425,8 +425,8 @@ html[data-theme="light"]{ --so-bg:#f3eeff; --so-bordo:#cfbdf7; }
 .so-voci{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
 .so-voce,.so-attivo{font:inherit;font-size:12px;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:999px;padding:4px 10px;cursor:pointer;}
 .so-voce:hover{border-color:var(--blu);}
+.so-voce.scelta{border-color:var(--blu);background:var(--blu);color:#fff;}
 .so-attivo{border-color:var(--blu);background:color-mix(in srgb, var(--blu) 15%, var(--card));}
-#a-card-canali .grafico .linea-f,#a-card-canali .grafico .linea-so{stroke-width:1.5;opacity:.8;}
 .tooltip{position:absolute;pointer-events:none;background:var(--card-2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:var(--shadow);white-space:nowrap;z-index:5;}
 .tooltip b{font-variant-numeric:tabular-nums;}
 .tooltip .tt-riga{display:flex;align-items:center;gap:6px;}
@@ -3158,10 +3158,20 @@ function filtraVoceClienti(chiave){
   aggiornaAnalisi();
 }
 // Filtri sopra Fornito e sellout, gli stessi della tabella Clienti: filtri attivi (✕ per toglierli), livello, ricerca e
-// le voci del livello dalla più grande (come la tabella). Agiscono su tutta la pagina, come il pannello a sinistra
+// le voci del livello dalla più grande (come la tabella). Agiscono su tutta la pagina, come il pannello a sinistra.
+// A differenza della tabella, il clic su una voce resta sullo stesso livello: le altre voci restano lì per cambiare scelta
+an.vociOrdine = {};
 function disegnaFiltriSellout(){
   const box = $('a-so-filtri');
   if (!box || !an.vociClienti) return;
+  const i = LIVELLI_TAB.findIndex(l => l[0] === an.livello), k = LIVELLI_TAB[i][2], li = LIVELLI.findIndex(l => l.k === k);
+  // Ordine delle voci (dalla più grande): quello della tabella quando il livello non ha ancora un filtro suo
+  const chiaveOrd = JSON.stringify([an.livello, LIVELLI.slice(0, li).map(l => an.f[l.k] ? [...an.f[l.k]] : null)]);
+  if (!an.f[k]?.size) an.vociOrdine[chiaveOrd] = an.vociClienti.map(r => String(r.chiave));
+  const ordine = new Map((an.vociOrdine[chiaveOrd] || []).map((c, j) => [c, j]));
+  const nomeTab = new Map(an.vociClienti.map(r => [String(r.chiave), r.nome]));
+  const tutteVoci = valoriLivello(an.f, li).filter(v => v != null && v !== '').map(String)
+    .sort((x, y) => (ordine.get(x) ?? 1e9) - (ordine.get(y) ?? 1e9) || x.localeCompare(y));
   const cerca = box.querySelector('input[type=search]')?.value || '';
   const nomeValore = (l, v) => l.k === 'clienti' ? (nomeCliente(an.tuttiClienti.find(c => String(c.codice_cliente) === String(v))) || v) : v;
   const attivi = LIVELLI.filter(l => an.f[l.k]?.size);
@@ -3172,11 +3182,20 @@ function disegnaFiltriSellout(){
   const voci = box.querySelector('.so-voci'), MAX = 30;
   const disegnaVoci = () => {
     const q = box.querySelector('input[type=search]').value.trim().toLowerCase();
-    const tutte = an.vociClienti.filter(r => !q || String(r.nome).toLowerCase().includes(q) || String(r.chiave).toLowerCase().includes(q));
-    voci.innerHTML = tutte.slice(0, MAX).map(r => `<button type="button" class="so-voce" data-chiave="${esc(r.chiave)}">${esc(r.nome)}</button>`).join('')
+    const scelte = an.f[k] || new Set();
+    const tutte = tutteVoci.map(c => ({ chiave: c, nome: nomeTab.get(c) || nomeValore(LIVELLI[li], c) }))
+      .filter(r => !q || String(r.nome).toLowerCase().includes(q) || r.chiave.toLowerCase().includes(q))
+      .sort((x, y) => scelte.has(y.chiave) - scelte.has(x.chiave));
+    voci.innerHTML = tutte.slice(0, MAX).map(r => `<button type="button" class="so-voce${scelte.has(r.chiave) ? ' scelta' : ''}" data-chiave="${esc(r.chiave)}" aria-pressed="${scelte.has(r.chiave)}">${esc(r.nome)}</button>`).join('')
       + (tutte.length > MAX ? `<span class="nota">e altre ${fmtN(tutte.length - MAX)}: usa Cerca</span>` : '')
       + (!tutte.length ? '<span class="nota">Nessuna voce.</span>' : '');
-    voci.querySelectorAll('.so-voce').forEach(x => x.onclick = () => filtraVoceClienti(x.dataset.chiave));
+    // Clic: filtra la voce e resta su questo livello; di nuovo sulla voce scelta = toglie il filtro
+    voci.querySelectorAll('.so-voce').forEach(x => x.onclick = () => {
+      const c = x.dataset.chiave;
+      an.f[k] = an.f[k]?.size === 1 && an.f[k].has(c) ? null : new Set([c]);
+      LIVELLI.slice(li + 1).forEach(l => an.f[l.k] = null);
+      aggiornaAnalisi();
+    });
   };
   disegnaVoci();
   box.querySelector('input[type=search]').oninput = disegnaVoci;
@@ -3725,7 +3744,7 @@ function evidenziaGrafico(){
 
 /* ── Fornito e sellout ──
    Due moduli col totale di tutti i canali: sopra quest'anno, sotto le stesse date dell'anno prima (stessa scala),
-   con colonne e linee del fornito e del sellout (dati Arianna + Amazon) periodo per periodo. I dati si leggono per canale.
+   con le linee del fornito e del sellout (dati Arianna + Amazon) periodo per periodo. I dati si leggono per canale.
    Fornito = lordo a prezzo di copertina, Fatturato = netto dopo gli sconti, Copie = copie fornite; il sellout è sempre
    a prezzo di copertina (o in copie). Segue periodo, raggruppamento, editori, titolo, tipi e i filtri sui clienti
    (canale, categoria, gruppo, cliente).
@@ -3856,22 +3875,11 @@ function graficoCanale(box, dati, { valF, valS, fmt, nomeF, copie, max, conRappo
   const ogni = Math.max(1, Math.ceil(dati.length / Math.floor(w / 58)));
   // Fornito fino all'ultimo giorno con dati, sellout fino all'ultimo giorno caricato per cliente (quest'anno)
   const conSo = p => (!soUltimo || p <= soUltimo) && (!cop || (p <= cop.al && periodoDi(cop.dal) <= p));
-  // Colonne affiancate (fornito a sinistra, sellout a destra) come in "Fornito e reso", e sopra le linee che le uniscono
-  const larg = Math.max(1, Math.min(28, (banda - 8) / 2 - 1));
-  const barra = (x, v, colore) => {
-    const yy = y(v), alt = m.a + h - yy;
-    if (alt <= 0) return '';
-    const rr = Math.min(4, larg / 2, alt);
-    return `<path fill="${colore}" fill-opacity=".85" d="M${x},${m.a + h} V${yy + rr} Q${x},${yy} ${x + rr},${yy} H${x + larg - rr} Q${x + larg},${yy} ${x + larg},${yy + rr} V${m.a + h} Z" />`;
-  };
+  // Solo le linee (l'andamento), un punto per periodo
   const lF = [], lSo = [];
   dati.forEach((r, i) => {
-    const cx = m.s + banda * i + banda / 2, xF = cx - larg - 1, xS = cx + 1;
-    if (r.periodo <= ultimoDato) {
-      html += barra(xF, valF(r.f), 'var(--serie-1)');
-      lF.push(`${xF + larg / 2},${y(valF(r.f))}`);
-      if (conSo(r.periodo)) { html += barra(xS, valS(r.so), 'var(--serie-3)'); lSo.push(`${xS + larg / 2},${y(valS(r.so))}`); }
-    }
+    const cx = m.s + banda * i + banda / 2;
+    if (r.periodo <= ultimoDato) { lF.push(`${cx},${y(valF(r.f))}`); if (conSo(r.periodo)) lSo.push(`${cx},${y(valS(r.so))}`); }
     if (i % ogni === 0) html += `<text class="asse" x="${cx}" y="${H - 7}" text-anchor="middle">${esc(etiAsse(r.periodo))}</text>`;
   });
   const linea = (l, cls) => l.length > 1 ? `<polyline class="${cls}" points="${l.join(' ')}" />` : '';
