@@ -409,6 +409,18 @@ html[data-theme="light"]{ --so-bg:#f3eeff; --so-bordo:#cfbdf7; }
 .grafico [data-barre]{transition:opacity .15s;}
 .grafico .spenta{opacity:.2;filter:grayscale(1);}
 .grafico .asse{font-size:11px;fill:var(--muted);font-variant-numeric:tabular-nums;}
+/* Fornito e sellout per canale: un piccolo grafico per canale */
+.canali-griglia{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(460px,100%),1fr));gap:14px;}
+.canale-box{border:1px solid var(--border);border-radius:10px;padding:10px 12px 4px;min-width:0;}
+.canale-testa{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:4px;}
+.canale-nome{font-weight:700;font-size:15px;background:none;border:0;padding:0;color:var(--text);cursor:pointer;font-family:inherit;}
+.canale-nome:hover{text-decoration:underline;}
+.canale-nome i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;}
+.canale-num{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;}
+.canale-num b{color:var(--text);font-size:13px;}
+.canale-num .vf{margin-left:4px;}
+.canale-box .grafico{height:210px;}
+.grafico .linea-so-prec{fill:none;stroke:var(--serie-3);stroke-width:1.5;stroke-dasharray:4 3;stroke-linejoin:round;opacity:.75;pointer-events:none;}
 .tooltip{position:absolute;pointer-events:none;background:var(--card-2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:var(--shadow);white-space:nowrap;z-index:5;}
 .tooltip b{font-variant-numeric:tabular-nums;}
 .tooltip .tt-riga{display:flex;align-items:center;gap:6px;}
@@ -668,7 +680,7 @@ td.muto{color:var(--muted);}
     <div id="a-vuoto" class="empty hidden"><div class="big">📊</div><p>Nessun dato importato. Importa i file PPSVMAGG da <a href="#sftp" id="a-vai-sftp">SFTP Messaggerie</a>.</p></div>
     <div id="a-contenuto">
      <div id="foglio-dati" data-foglio="dati">
-      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Come stiamo andando?</b> Fornito, reso, venduto e sellout del periodo, con le stesse date dell’anno prima.</li><li>Scegli i filtri a sinistra e premi <b>Applica</b>: prima i numeri non cambiano.</li><li>Clicca una barra del grafico per vedere solo quel giorno; cliccala di nuovo per tornare al periodo intero.</li><li>Clicca un canale per scendere fino al cliente, un editore o un titolo per vederne l’andamento.</li><li><b>Venduto</b> = fornito meno reso. Le copie comprate dai lettori sono il <b>sellout</b>.</li></ul>
+      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Come stiamo andando?</b> Fornito, reso, venduto e sellout del periodo, con le stesse date dell’anno prima.</li><li>Scegli i filtri a sinistra e premi <b>Applica</b>: prima i numeri non cambiano.</li><li>Clicca una barra del grafico per vedere solo quel giorno; cliccala di nuovo per tornare al periodo intero.</li><li>Clicca un canale per scendere fino al cliente, un editore o un titolo per vederne l’andamento.</li><li><b>Venduto</b> = fornito meno reso. Le copie comprate dai lettori sono il <b>sellout</b>.</li><li>In fondo, <b>Fornito e sellout per canale</b>: un grafico per canale con l’anno prima; scegli Fornito, Fatturato o Copie.</li></ul>
         <p><a href="guida/#dati" target="_blank" rel="noopener">Guida completa con le immagini</a> · <a href="guida/PDE-Analisi-guida.pdf" target="_blank" rel="noopener">PDF</a></p></div></details>
       <div class="kpi-riga" id="a-kpi"></div>
       <div class="card">
@@ -706,6 +718,15 @@ td.muto{color:var(--muted);}
         <div class="tit-scelte" id="a-tit-scelte"></div>
         <p class="sub" id="a-sub-titoli">I primi 300. Clic su un titolo per vederne l'andamento.</p>
         <div id="a-titoli"></div>
+      </div>
+      <!-- Fornito (o fatturato, o copie) e sellout Arianna + Amazon per canale, periodo per periodo, con l'anno prima.
+           Segue periodo, raggruppamento, editori, titolo, clienti e tipi; si legge dai Parquet quando il riquadro è in vista -->
+      <div class="card" id="a-card-canali">
+        <div class="viz-testa"><h2 id="a-titolo-canali">Fornito e sellout per canale</h2>
+          <div class="tab-strumenti"><div class="legenda" id="a-legenda-canali"></div>
+            <div class="rese-per" id="a-canali-misura" role="group" aria-label="Fornito, fatturato o copie"><button type="button" data-m="lordo" class="attivo" aria-pressed="true">Fornito</button><button type="button" data-m="netto" aria-pressed="false">Fatturato</button><button type="button" data-m="copie" aria-pressed="false">Copie</button></div></div></div>
+        <p class="sub" id="a-sub-canali"></p>
+        <div class="canali-griglia" id="a-canali"></div>
       </div>
      </div>
      <!-- Foglio Avanzamento evasioni: segue solo il filtro editori -->
@@ -1318,6 +1339,7 @@ function mostraFoglio(f){
   if (an.b) controllaBozza();   // il filtro PDE / PDE Service conta solo in Avanzamento evasioni
   // Il grafico disegnato mentre il foglio era nascosto non conosce la sua larghezza: si ridisegna
   if (f === 'dati' && an.serie) disegnaGrafico(an.serie);
+  if (f === 'dati' && an.canali) { disegnaCanali(); caricaCanali(); }
   // Rese in entrata: scarica i movimenti degli ultimi mesi, quindi si legge solo quando il foglio è aperto
   if (f === 'rese') caricaRese();
   // Avanzamento giornata: si rilegge all'apertura e ogni 5 minuti finché il foglio è aperto
@@ -1347,6 +1369,7 @@ async function avviaAnalisi(){
       disegnaReseElenco();
     });
     $('a-rese-xls').onclick = scaricaReseExcel;
+    preparaCanali();
     document.querySelectorAll('[data-unita] button').forEach(b => b.onclick = () => cambiaUnita(b.closest('[data-unita]').dataset.unita, b.dataset.u));
     let ultimo = null; try { ultimo = localStorage.getItem('pde-analisi-foglio'); } catch (e) {}
     mostraFoglio(FOGLI.includes(ultimo) ? ultimo : 'dati');
@@ -1677,6 +1700,7 @@ async function aggiornaAnalisi(){
   an.selGrafico = new Set([...an.selGrafico].filter(p => anda.some(x => x.periodo === p)));
   an.ridisegna.grafico = () => { titoloGrafico(); disegnaGrafico(an.serie); };
   an.ridisegna.grafico();
+  caricaCanali();   // Fornito e sellout per canale: solo se il riquadro è in vista
   await aggiornaDettaglio(n);
 }
 function titoloGrafico(){
@@ -3653,6 +3677,182 @@ function evidenziaGrafico(){
   const s = an.selGrafico;
   $('a-grafico').querySelectorAll('[data-barre]').forEach(g => g.classList.toggle('spenta', s.size > 0 && !s.has(an.serie[Number(g.dataset.barre)]?.periodo)));
 }
+
+/* ── Fornito e sellout per canale ──
+   Un grafico per canale (Catene, Online, Grossisti, Indie, Altro): barre del fornito periodo per periodo, linea del
+   sellout (dati Arianna + Amazon), e dietro le stesse date dell'anno prima (barre chiare e linee tratteggiate).
+   Fornito = lordo a prezzo di copertina, Fatturato = netto dopo gli sconti, Copie = copie fornite; il sellout è sempre
+   a prezzo di copertina (o in copie). Segue periodo, raggruppamento, editori, titolo, tipi e i filtri sui clienti
+   (con un canale, una categoria, un gruppo o un cliente scelti restano solo i loro canali, con i soli clienti scelti).
+   Movimenti e sellout per cliente vengono dai Parquet (DuckDB): si leggono solo quando il riquadro arriva in vista. */
+const CANALI_ORDINE = ['CATENE', 'ONLINE', 'GROSSISTI', 'INDIE', 'ALTRO'];
+const NOME_CANALE = c => c ? c.charAt(0) + c.slice(1).toLowerCase() : 'Senza canale';
+const coloreCanale = c => COLORE_CANALE[c] || 'var(--muted)';
+an.canaliMisura = 'lordo'; an.canaliReq = 0; an.canali = null;
+function preparaCanali(){
+  document.querySelectorAll('#a-canali-misura button').forEach(b => b.onclick = () => {
+    an.canaliMisura = b.dataset.m;
+    document.querySelectorAll('#a-canali-misura button').forEach(x => { const si = x === b; x.classList.toggle('attivo', si); x.setAttribute('aria-pressed', si); });
+    disegnaCanali();
+  });
+  // Si legge quando il riquadro è (quasi) in vista: scaricare i Parquet di due anni per chi non scorre fin qui non serve
+  new IntersectionObserver(v => { an.canaliInVista = v.some(x => x.isIntersecting); if (an.canaliInVista) caricaCanali(); }, { rootMargin: '300px' }).observe($('a-card-canali'));
+  window.addEventListener('resize', () => { if (an.canali && an.foglio === 'dati') disegnaCanali(); });
+}
+async function caricaCanali(){
+  if (!an.f || !an.canaliInVista || an.foglio !== 'dati') return;
+  const scelte = dateScelte();
+  if (!scelte.length) return;
+  const f = { p_editori: filtroEditori(), p_ean: an.ean, p_clienti: filtroClienti(), p_tipi: filtroTipi() };
+  const chiave = JSON.stringify([scelte, an.f.grana, f, intervalloDi(an.f)]);
+  if (an.canali?.chiave === chiave || an.canaliInCorso === chiave) return;
+  an.canaliInCorso = chiave;
+  const n = ++an.canaliReq;
+  // Giorni dell'anno prima con il giorno di quest'anno a cui corrispondono (anno intero o dal/al: tutto il periodo);
+  // a grana giorno quelli senza un giorno con dati quest'anno restano fuori, come nel grafico in alto
+  const iv = intervalloDi(an.f), sceltiSet = new Set(scelte), prima = datePrima(scelte, true);
+  const verso = new Map([...prima].map(([p, g]) => [p, an.f.grana === 'giorno' && !sceltiSet.has(g) && !iv ? null : periodoDi(g)]));
+  $('a-canali').innerHTML = '<p class="nota">Carico fornito e sellout per canale…</p>';
+  const prova = p => Promise.resolve(p).catch(e => { console.warn('Fornito e sellout per canale:', e); return null; });
+  const [mov, movPrima, so, soPrima] = await Promise.all([
+    prova(analisiParquet('canali_giorno', { p_date: scelte, ...f })),
+    prova(analisiParquet('canali_giorno', { p_date: [...prima.keys()], ...f })),
+    // sellout: tutti i giorni di calendario del periodo (i negozi vendono anche sabato e domenica)
+    prova(soClienti([...prima.values()], 'canale_data', { annoPrec: true })),
+    prova(soClienti([...prima.keys()], 'canale_data', { annoPrec: true })),
+    caricaSoCopertura(),
+  ]);
+  if (an.canaliInCorso === chiave) an.canaliInCorso = null;
+  if (n !== an.canaliReq) return;
+  // canale → periodo → { f: fornito quest'anno, fp: anno prima, so, sop }
+  const per = new Map(), cella = (c, p) => {
+    if (!per.has(c)) per.set(c, new Map());
+    const m = per.get(c);
+    if (!m.has(p)) m.set(p, { f: null, fp: null, so: null, sop: null });
+    return m.get(p);
+  };
+  const aggiungi = (x, k, d) => { const t = x[k] || (x[k] = { copie: 0, lordo: 0, netto: 0, valore: 0 });
+    Object.keys(d).forEach(j => t[j] += Number(d[j] || 0)); };
+  (mov || []).forEach(r => aggiungi(cella(r.canale, periodoDi(r.giorno)), 'f', { copie: r.copie_f, lordo: r.lordo_f, netto: r.netto_f }));
+  (movPrima || []).forEach(r => { const p = verso.get(r.giorno); if (p) aggiungi(cella(r.canale, p), 'fp', { copie: r.copie_f, lordo: r.lordo_f, netto: r.netto_f }); });
+  const giornoCur = new Set([...prima.values()].map(periodoDi));
+  (so || []).forEach(r => { const [c, g] = r.k.split('|'); if (giornoCur.has(periodoDi(g))) aggiungi(cella(c, periodoDi(g)), 'so', { copie: r.copie, valore: r.valore }); });
+  (soPrima || []).forEach(r => { const [c, g] = r.k.split('|'), p = verso.get(g); if (p) aggiungi(cella(c, p), 'sop', { copie: r.copie, valore: r.valore }); });
+  // Totali in testa a ogni grafico: tutti i giorni del periodo e dell'anno prima, sabati e domeniche compresi (come
+  // l'indicatore in alto); nel grafico a grana giorno il sellout dei giorni senza file non ha una barra
+  const tot = new Map(), totDi = c => tot.get(c) || (tot.set(c, {}), tot.get(c));
+  (mov || []).forEach(r => aggiungi(totDi(r.canale), 'f', { copie: r.copie_f, lordo: r.lordo_f, netto: r.netto_f }));
+  (movPrima || []).forEach(r => aggiungi(totDi(r.canale), 'fp', { copie: r.copie_f, lordo: r.lordo_f, netto: r.netto_f }));
+  (so || []).forEach(r => aggiungi(totDi(r.k.split('|')[0]), 'so', { copie: r.copie, valore: r.valore }));
+  (soPrima || []).forEach(r => aggiungi(totDi(r.k.split('|')[0]), 'sop', { copie: r.copie, valore: r.valore }));
+  // Ultimo giorno con il sellout per cliente: dopo, la linea si ferma invece di cadere a zero
+  const soUltimo = (so || []).reduce((u, r) => { const g = r.k.split('|')[1]; return g > u ? g : u; }, '');
+  // Periodi sull'asse: quelli dei giorni scelti; con anno intero o dal/al tutto il periodo, anche i giorni non ancora arrivati
+  const periodi = [...new Set([...scelte, ...(iv ? [...prima.values()] : [])].map(periodoDi))].sort();
+  an.canali = { chiave, per, tot, periodi, soUltimo: soUltimo ? periodoDi(soUltimo) : '', errore: !mov, erroreSo: !so, conPrima: !!movPrima?.length };
+  disegnaCanali();
+}
+function disegnaCanali(){
+  const d = an.canali, box = $('a-canali');
+  if (!d) return;
+  const mis = an.canaliMisura, copie = mis === 'copie', kSo = copie ? 'copie' : 'valore';
+  const nomeF = { lordo: 'Fornito', netto: 'Fatturato', copie: 'Copie fornite' }[mis];
+  $('a-titolo-canali').textContent = `${{ lordo: 'Fornito', netto: 'Fatturato', copie: 'Copie fornite' }[mis]} e sellout per canale`;
+  $('a-legenda-canali').innerHTML = `<span><i style="background:var(--serie-1)"></i>${nomeF}</span><span><i style="background:var(--serie-3)"></i>${etiSo()}</span><span><i class="leg-prec"></i>Anno precedente</span>`;
+  $('a-sub-canali').textContent = `${copie ? 'In copie.' : mis === 'netto' ? 'Fatturato = netto dopo gli sconti ai clienti; il sellout resta a prezzo di copertina.' : 'A prezzo di copertina.'} `
+    + 'Segue periodo, raggruppamento e tutti i filtri a sinistra (il sellout non segue i tipi di uscita). I totali in alto contano tutti i giorni, sabati e domeniche compresi. '
+    + (d.tot.has('') ? '"Senza canale" = sellout di clienti che non sono nell\'anagrafica clienti Messaggerie. ' : '') + 'Clic sul nome di un canale per filtrarlo.'
+    + (d.erroreSo ? ' Sellout per cliente non disponibile.' : '');
+  if (d.errore) { box.innerHTML = TROPPO; return; }
+  // Canali da mostrare: i cinque, o solo quelli dei clienti filtrati; in coda un eventuale gruppo senza canale
+  const ammessi = filtroClienti() ? new Set(clientiFino(an.f, LIVELLI.length).map(c => c.canale_gruppo)) : null;
+  const canali = CANALI_ORDINE.filter(c => !ammessi || ammessi.has(c));
+  [...d.per.keys()].forEach(c => { if (!canali.includes(c) && (!ammessi || ammessi.has(c))) canali.push(c); });
+  box.innerHTML = '';
+  const valF = x => x ? (x[mis] || 0) : 0, valS = x => x ? (x[kSo] || 0) : 0;
+  canali.forEach(c => {
+    const m = d.per.get(c) || new Map();
+    const righe = d.periodi.map(p => ({ periodo: p, ...(m.get(p) || {}) }));
+    const t = d.tot.get(c) || {};
+    const [F, Fp, S, Sp] = [valF(t.f), valF(t.fp), valS(t.so), valS(t.sop)];
+    const fmt = v => copie ? fmtN(Math.round(v)) : fmtEuro0(v);
+    const el = document.createElement('div');
+    el.className = 'canale-box';
+    el.innerHTML = `<div class="canale-testa"><button type="button" class="canale-nome" title="Filtra questo canale"><i style="background:${coloreCanale(c)}"></i>${esc(NOME_CANALE(c))}</button>
+      <span class="canale-num">${esc(nomeF)} <b>${fmt(F)}</b>${d.conPrima ? varFreccia(F, Fp) : ''}</span>
+      <span class="canale-num">Sellout <b>${fmt(S)}</b>${Sp ? varFreccia(S, Sp) : ''}</span>
+      ${F && mis !== 'netto' ? `<span class="canale-num" title="Sellout diviso ${esc(nomeF.toLowerCase())} del periodo">sellout / ${esc(nomeF.toLowerCase())} <b>${fmtPerc(S, F)}</b></span>` : ''}</div>
+      <div class="grafico"></div>`;
+    box.appendChild(el);
+    el.querySelector('.canale-nome').onclick = () => {
+      if (!c || (an.f.canali && an.f.canali.size === 1 && an.f.canali.has(c))) return;
+      an.f.canali = new Set([c]);
+      LIVELLI.slice(1).forEach(l => an.f[l.k] = null);
+      an.livello = 'categoria';
+      aggiornaAnalisi();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    graficoCanale(el.querySelector('.grafico'), righe, { valF, valS, fmt, nomeF, copie, soUltimo: d.soUltimo });
+  });
+  if (!canali.length) box.innerHTML = '<p class="nota">Nessun canale con questi filtri.</p>';
+}
+function graficoCanale(box, dati, { valF, valS, fmt, nomeF, copie, soUltimo }){
+  if (!dati.length) { box.innerHTML = '<p class="nota" style="padding:20px 0;">Nessun periodo scelto.</p>'; return; }
+  const W = box.clientWidth || 460, H = box.clientHeight || 210;
+  const m = { s: 66, d: 6, a: 8, b: 24 }, w = W - m.s - m.d, h = H - m.a - m.b;
+  const max = Math.max(1, ...dati.map(r => Math.max(valF(r.f), valF(r.fp), valS(r.so), valS(r.sop))));
+  const passo = Math.pow(10, Math.floor(Math.log10(max)));
+  const tacca = [1, 2, 2.5, 5, 10].map(k => k * passo).find(t => max / t <= 4) || passo * 10;
+  const top = Math.ceil(max / tacca) * tacca, y = v => m.a + h - v / top * h;
+  const banda = w / dati.length, larg = Math.max(1, Math.min(26, banda - 6));
+  const asse = v => copie ? fmtN(v) : fmtAsseEuro(v);
+  let html = '';
+  for (let v = 0; v <= top + 1e-9; v += tacca)
+    html += `<line x1="${m.s}" x2="${W - m.d}" y1="${y(v)}" y2="${y(v)}" stroke="var(--griglia)" /><text class="asse" x="${m.s - 6}" y="${y(v) + 4}" text-anchor="end">${asse(v)}</text>`;
+  const barra = (x, v, l, extra = '') => { const yy = y(v), alt = m.a + h - yy; if (alt <= 0) return '';
+    const r = Math.min(3, l / 2, alt);
+    return `<path fill="var(--serie-1)" ${extra} d="M${x},${m.a + h} V${yy + r} Q${x},${yy} ${x + r},${yy} H${x + l - r} Q${x + l},${yy} ${x + l},${yy + r} V${m.a + h} Z" />`; };
+  const ogni = Math.max(1, Math.ceil(dati.length / Math.floor(w / 58)));
+  const cop = an.soCop, conSo = p => (!soUltimo || p <= soUltimo) && (!cop || (p <= cop.al && periodoDi(cop.dal) <= p));
+  const lFp = [], lSo = [], lSop = [];
+  dati.forEach((r, i) => {
+    const cx = m.s + banda * i + banda / 2;
+    if (r.fp) html += barra(cx - larg / 2 - 3, valF(r.fp), larg + 6, 'fill-opacity=".22"');
+    if (r.f) html += barra(cx - larg / 2, valF(r.f), larg);
+    if (r.fp) lFp.push(`${cx},${y(valF(r.fp))}`);
+    if (conSo(r.periodo) && (r.so || r.f)) lSo.push(`${cx},${y(valS(r.so))}`);
+    if (r.sop) lSop.push(`${cx},${y(valS(r.sop))}`);
+    if (i % ogni === 0) html += `<text class="asse" x="${cx}" y="${H - 7}" text-anchor="middle">${an.f.grana === 'mese' ? new Date(r.periodo + 'T12:00:00').toLocaleDateString('it-IT', { month: 'short' }) : fmtGiorno(r.periodo).slice(0, 5)}</text>`;
+  });
+  const punti = (l, cls, r) => l.map(pt => { const [px, py] = pt.split(','); return `<circle class="${cls}" cx="${px}" cy="${py}" r="${r}"${cls === 'punto-prec' ? ' stroke="var(--serie-1)"' : ''} />`; }).join('');
+  if (lFp.length > 1) html += `<polyline class="linea-prec" points="${lFp.join(' ')}" stroke="var(--serie-1)" />`;
+  if (lSop.length > 1) html += `<polyline class="linea-so-prec" points="${lSop.join(' ')}" />`;
+  if (lSo.length > 1) html += `<polyline class="linea-so" points="${lSo.join(' ')}" />`;
+  html += punti(lSo, 'punto-so', 2.5);
+  dati.forEach((r, i) => html += `<rect data-i="${i}" x="${m.s + banda * i}" y="${m.a}" width="${banda}" height="${h}" fill="transparent" />`);
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(nomeF)} e sellout per periodo">${html}</svg><div class="tooltip hidden"></div>`;
+  const tip = box.querySelector('.tooltip'), grana = an.f.grana;
+  box.querySelectorAll('rect[data-i]').forEach(rc => {
+    rc.style.cursor = 'default';
+    rc.onpointermove = ev => {
+      const r = dati[Number(rc.dataset.i)];
+      const etich = grana === 'mese' ? new Date(r.periodo + 'T12:00:00').toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
+        : grana === 'settimana' ? `settimana dal ${fmtGiorno(r.periodo)}` : fmtGiorno(r.periodo);
+      const riga = (col, v, eti, op = 1) => `<div class="tt-riga"><i style="background:${col};opacity:${op}"></i><b>${fmt(v)}</b> ${esc(eti)}</div>`;
+      tip.innerHTML = `<div style="margin-bottom:4px">${esc(etich)}</div>`
+        + riga('var(--serie-1)', valF(r.f), nomeF.toLowerCase()) + riga('var(--serie-3)', valS(r.so), 'sellout')
+        + (r.f && valF(r.f) && nomeF !== 'Fatturato' ? `<div class="muto" style="margin-top:2px">sellout / ${esc(nomeF.toLowerCase())}: ${fmtPerc(valS(r.so), valF(r.f))}</div>` : '')
+        + (r.fp || r.sop ? `<div class="tt-prec"><div class="muto">Anno prec.${grana === 'giorno' ? ' (' + fmtGiorno(annoPrima(r.periodo)) + ')' : ''}</div>`
+          + `<div class="tt-riga"><i style="background:var(--serie-1);opacity:.4"></i><b>${fmt(valF(r.fp))}</b> ${esc(nomeF.toLowerCase())} ${variazione(valF(r.f), valF(r.fp))}</div>`
+          + `<div class="tt-riga"><i style="background:var(--serie-3);opacity:.4"></i><b>${fmt(valS(r.sop))}</b> sellout ${variazione(valS(r.so), valS(r.sop))}</div></div>` : '');
+      tip.classList.remove('hidden');
+      const bb = box.getBoundingClientRect(), px = ev.clientX - bb.left;
+      tip.style.left = Math.min(Math.max(0, px + 12), bb.width - tip.offsetWidth) + 'px';
+      tip.style.top = '6px';
+    };
+    rc.onpointerleave = () => tip.classList.add('hidden');
+  });
+}
 document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => mostraVista(b.dataset.view));
 
 /* ═════════ SFTP MESSAGGERIE ═════════
@@ -4120,6 +4320,18 @@ async function tabellaTitoliPQ(con){
   }
   await PQ.titoli.catch(e => { PQ.titoli = null; throw e; });
 }
+// Clienti → canale (msg_clienti_gruppo.canale_gruppo) in DuckDB, una volta per sessione
+async function tabellaCanaliPQ(con){
+  if (!PQ.canali) {
+    PQ.canali = (async () => {
+      const pulito = v => String(v ?? '').replace(/[\t\n\r]/g, ' ');
+      await PQ.db.registerFileText('canali.tsv', 'codice_cliente\tcanale\n' + an.tuttiClienti.map(c => pulito(c.codice_cliente) + '\t' + pulito(c.canale_gruppo)).join('\n'));
+      await con.query(`create or replace table clienti_canali as select * from read_csv('canali.tsv', delim='\t', header=true, quote='', escape='',
+        nullstr='', columns={'codice_cliente':'VARCHAR','canale':'VARCHAR'})`);
+    })();
+  }
+  await PQ.canali.catch(e => { PQ.canali = null; throw e; });
+}
 async function regoleEsclusioniPQ(con){
   if (!PQ.regole) {
     PQ.regole = (async () => {
@@ -4185,9 +4397,13 @@ async function soClienti(date, per, f = {}){
   if (ean) w.push(`s.ean = ${sqlTesto(ean)}`);
   if (f.eans) w.push(sqlIn('s.ean', f.eans));
   if (p.esclusi) w.push(`not coalesce(${p.esclusi}, false)`);
-  const col = per === 'data' ? `strftime(s.data, '%Y-%m-%d')` : per === 'codice_editore' ? 't.codice_editore' : `s.${per}`;
+  // 'canale_data' = canale del cliente e giorno, chiave "CANALE|aaaa-mm-gg" (riquadro Fornito e sellout per canale)
+  const perCanale = per === 'canale_data';
+  if (perCanale) await tabellaCanaliPQ(p.con);
+  const col = perCanale ? `coalesce(cl.canale, '') || '|' || strftime(s.data, '%Y-%m-%d')` : per === 'data' ? `strftime(s.data, '%Y-%m-%d')` : per === 'codice_editore' ? 't.codice_editore' : `s.${per}`;
   const r = await p.con.query(`select ${col} k, sum(s.copie)::double copie, sum(s.copie * coalesce(pr.prezzo, 0))::double valore
-    from ${p.sorgente} s left join titoli t using (ean) left join so_prezzi pr using (ean) where ${w.join(' and ')} group by 1`);
+    from ${p.sorgente} s left join titoli t using (ean) left join so_prezzi pr using (ean)${perCanale ? ' left join clienti_canali cl on cl.codice_cliente = s.codice_cliente::varchar' : ''}
+    where ${w.join(' and ')} group by 1`);
   return r.toArray().map(x => ({ k: x.k, copie: Number(x.copie), valore: Number(x.valore) }));
 }
 // Sellout per riga della tabella Clienti (canale, categoria, gruppo o cliente): Map chiave → { c, v }
@@ -4233,6 +4449,12 @@ async function analisiParquet(nome, a){
   if (nome === 'msg_analisi_andamento') {
     const u = a.p_grana === 'mese' ? 'month' : a.p_grana === 'settimana' ? 'week' : 'day';
     return righe(`select strftime(date_trunc('${u}', data)::date, '%Y-%m-%d') periodo, ${SOMME_PQ} from ${m} group by 1 order by 1`);
+  }
+  // Fornito, reso e copie per canale del cliente e giorno (riquadro Fornito e sellout per canale)
+  if (nome === 'canali_giorno') {
+    await tabellaCanaliPQ(con);
+    return righe(`select coalesce(cl.canale, '') canale, strftime(x.data, '%Y-%m-%d') as giorno, ${SOMME_PQ}
+      from ${m} x left join clienti_canali cl on cl.codice_cliente = x.codice_cliente::varchar group by 1, 2`);
   }
   const TIPO_PQ = `case when lancio then 'lancio' when data_uscita is not null and data < make_date(year(data_uscita) + 1, 1, 1) then 'novita' else 'classico' end`;
   if (nome === 'msg_analisi_tipi') return righe(`select ${TIPO_PQ} tipo, ${SOMME_PQ} from ${m} group by 1`);

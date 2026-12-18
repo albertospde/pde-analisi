@@ -12,6 +12,10 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   Dal 15/12/2026 entrano anche gli 8 account editori (`UTENTI_ACCOUNT`, indirizzo → account): solo Avanzamento evasioni e solo i
   loro editori (limite della pagina, non del database). Stessi indirizzi in `data-solo-per` e in `anche` di
   `PDE HUB/assets/pde-accesso.js`. `?account=CALAVETTA` fa vedere ai gestori la pagina come quell'account.
+- Fornito e sellout per canale (dal 18/12/2026, `caricaCanali` / `disegnaCanali`): in fondo al foglio Dati un grafico per canale
+  (Catene, Online, Grossisti, Indie, Altro) con fornito lordo, fatturato (netto) o copie, sellout Arianna + Amazon e l'anno prima.
+  Tutto dai Parquet in DuckDB (`analisiParquet('canali_giorno')`, `soClienti(…, 'canale_data')`, tabella `clienti_canali`): segue
+  tutti i filtri; si legge solo quando il riquadro è in vista (IntersectionObserver), per non scaricare i Parquet a chi non scorre.
 - Attesa (dal 17/12/2026, oggetto `ATTESA` in `index.html`): pagina ingrigita con i libri che saltellano per ogni lavoro oltre 0,35 s partito da un
   gesto; conta da sola `fetch` e DuckDB. Un lavoro lento che non passa di lì va avvolto in `ATTESA.segui(promessa)`. Ricerche e SFTP: solo etichetta in basso.
 - `guida/`: guida all'uso a tendine (`index.html`) e il suo PDF, aperti dalla tendina "Come si usa questo foglio"
