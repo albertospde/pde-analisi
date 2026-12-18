@@ -420,6 +420,12 @@ html[data-theme="light"]{ --so-bg:#f3eeff; --so-bordo:#cfbdf7; }
 .grafico .linea-f{fill:none;stroke:var(--serie-1);stroke-width:2.5;stroke-linejoin:round;pointer-events:none;}
 .grafico .punto-f{fill:var(--serie-1);stroke:var(--card);stroke-width:1.5;pointer-events:none;}
 .canale-box .grafico{height:260px;}
+.so-filtri{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px;}
+.so-filtri-riga{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+.so-voci{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+.so-voce,.so-attivo{font:inherit;font-size:12px;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:999px;padding:4px 10px;cursor:pointer;}
+.so-voce:hover{border-color:var(--blu);}
+.so-attivo{border-color:var(--blu);background:color-mix(in srgb, var(--blu) 15%, var(--card));}
 #a-card-canali .grafico .linea-f,#a-card-canali .grafico .linea-so{stroke-width:1.5;opacity:.8;}
 .tooltip{position:absolute;pointer-events:none;background:var(--card-2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:var(--shadow);white-space:nowrap;z-index:5;}
 .tooltip b{font-variant-numeric:tabular-nums;}
@@ -680,7 +686,7 @@ td.muto{color:var(--muted);}
     <div id="a-vuoto" class="empty hidden"><div class="big">📊</div><p>Nessun dato importato. Importa i file PPSVMAGG da <a href="#sftp" id="a-vai-sftp">SFTP Messaggerie</a>.</p></div>
     <div id="a-contenuto">
      <div id="foglio-dati" data-foglio="dati">
-      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Come stiamo andando?</b> Fornito, reso, venduto e sellout del periodo, con le stesse date dell’anno prima.</li><li>Scegli i filtri a sinistra e premi <b>Applica</b>: prima i numeri non cambiano.</li><li>Clicca una barra del grafico per vedere solo quel giorno; cliccala di nuovo per tornare al periodo intero.</li><li>Clicca un canale per scendere fino al cliente, un editore o un titolo per vederne l’andamento.</li><li><b>Venduto</b> = fornito meno reso. Le copie comprate dai lettori sono il <b>sellout</b>.</li><li>In fondo, <b>Fornito e sellout</b>: il totale di quest’anno e sotto quello dell’anno prima, per data; segue i filtri (canale, gruppo, cliente…); scegli Fornito, Fatturato o Copie.</li></ul>
+      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Come stiamo andando?</b> Fornito, reso, venduto e sellout del periodo, con le stesse date dell’anno prima.</li><li>Scegli i filtri a sinistra e premi <b>Applica</b>: prima i numeri non cambiano.</li><li>Clicca una barra del grafico per vedere solo quel giorno; cliccala di nuovo per tornare al periodo intero.</li><li>Clicca un canale per scendere fino al cliente, un editore o un titolo per vederne l’andamento.</li><li><b>Venduto</b> = fornito meno reso. Le copie comprate dai lettori sono il <b>sellout</b>.</li><li>In fondo, <b>Fornito e sellout</b>: il totale di quest’anno e sotto quello dell’anno prima, per data; sopra, gli stessi filtri della tabella Clienti (valgono per tutta la pagina); scegli Fornito, Fatturato o Copie.</li></ul>
         <p><a href="guida/#dati" target="_blank" rel="noopener">Guida completa con le immagini</a> · <a href="guida/PDE-Analisi-guida.pdf" target="_blank" rel="noopener">PDF</a></p></div></details>
       <div class="kpi-riga" id="a-kpi"></div>
       <div class="card">
@@ -726,6 +732,8 @@ td.muto{color:var(--muted);}
           <div class="tab-strumenti"><div class="legenda" id="a-legenda-canali"></div>
             <div class="rese-per" id="a-canali-misura" role="group" aria-label="Fornito, fatturato o copie"><button type="button" data-m="lordo" class="attivo" aria-pressed="true">Fornito</button><button type="button" data-m="netto" aria-pressed="false">Fatturato</button><button type="button" data-m="copie" aria-pressed="false">Copie</button></div></div></div>
         <p class="sub" id="a-sub-canali"></p>
+        <!-- Gli stessi filtri della tabella Clienti: livello, voci da cliccare, ricerca. Agiscono su tutta la pagina -->
+        <div class="so-filtri" id="a-so-filtri"></div>
         <div class="canali-griglia" id="a-canali"></div>
       </div>
      </div>
@@ -3136,12 +3144,49 @@ function disegnaClienti(righe, tot, prec){
     vuoto: '<p class="nota">Nessun cliente nel periodo con questi filtri.</p>',
     piede: righe.length > 500 ? `<p class="nota" style="margin-top:6px;">I primi 500 di ${fmtN(righe.length)}.</p>` : '',
     cerca: ['a-cerca-clienti', 'a-conta-clienti', [nome.toLowerCase(), k]],
-    clic: tr => {
-      an.f[k] = new Set([tr.dataset.chiave]);
-      LIVELLI.slice(LIVELLI.findIndex(l => l.k === k) + 1).forEach(l => an.f[l.k] = null);
-      if (i < LIVELLI_TAB.length - 1) an.livello = LIVELLI_TAB[i + 1][0];
-      aggiornaAnalisi();
-    },
+    clic: tr => filtraVoceClienti(tr.dataset.chiave),
+  });
+  an.vociClienti = ordinate;
+  disegnaFiltriSellout();
+}
+// Clic su una voce (riga della tabella Clienti o pulsante sopra Fornito e sellout): la filtra e scende al livello sotto
+function filtraVoceClienti(chiave){
+  const i = LIVELLI_TAB.findIndex(l => l[0] === an.livello), k = LIVELLI_TAB[i][2];
+  an.f[k] = new Set([chiave]);
+  LIVELLI.slice(LIVELLI.findIndex(l => l.k === k) + 1).forEach(l => an.f[l.k] = null);
+  if (i < LIVELLI_TAB.length - 1) an.livello = LIVELLI_TAB[i + 1][0];
+  aggiornaAnalisi();
+}
+// Filtri sopra Fornito e sellout, gli stessi della tabella Clienti: filtri attivi (✕ per toglierli), livello, ricerca e
+// le voci del livello dalla più grande (come la tabella). Agiscono su tutta la pagina, come il pannello a sinistra
+function disegnaFiltriSellout(){
+  const box = $('a-so-filtri');
+  if (!box || !an.vociClienti) return;
+  const cerca = box.querySelector('input[type=search]')?.value || '';
+  const nomeValore = (l, v) => l.k === 'clienti' ? (nomeCliente(an.tuttiClienti.find(c => String(c.codice_cliente) === String(v))) || v) : v;
+  const attivi = LIVELLI.filter(l => an.f[l.k]?.size);
+  box.innerHTML = `<div class="so-filtri-riga">${attivi.map(l => `<button type="button" class="so-attivo" data-k="${l.k}" title="Togli questo filtro">${esc(l.nome)}: <b>${esc([...an.f[l.k]].map(v => nomeValore(l, v)).join(', '))}</b> ✕</button>`).join('')}
+      <div class="f-scelte" role="group" aria-label="Livello">${LIVELLI_TAB.map(([v, t]) => `<label><input type="radio" name="a-so-livello" value="${v}"${an.livello === v ? ' checked' : ''}>${t}</label>`).join('')}</div>
+      <input type="search" class="cerca-mini" placeholder="Cerca…" aria-label="Cerca tra le voci" value="${esc(cerca)}"></div>
+    <div class="so-voci"></div>`;
+  const voci = box.querySelector('.so-voci'), MAX = 30;
+  const disegnaVoci = () => {
+    const q = box.querySelector('input[type=search]').value.trim().toLowerCase();
+    const tutte = an.vociClienti.filter(r => !q || String(r.nome).toLowerCase().includes(q) || String(r.chiave).toLowerCase().includes(q));
+    voci.innerHTML = tutte.slice(0, MAX).map(r => `<button type="button" class="so-voce" data-chiave="${esc(r.chiave)}">${esc(r.nome)}</button>`).join('')
+      + (tutte.length > MAX ? `<span class="nota">e altre ${fmtN(tutte.length - MAX)}: usa Cerca</span>` : '')
+      + (!tutte.length ? '<span class="nota">Nessuna voce.</span>' : '');
+    voci.querySelectorAll('.so-voce').forEach(x => x.onclick = () => filtraVoceClienti(x.dataset.chiave));
+  };
+  disegnaVoci();
+  box.querySelector('input[type=search]').oninput = disegnaVoci;
+  box.querySelectorAll('input[name=a-so-livello]').forEach(c => c.onchange = () => { an.livello = c.value; aggiornaDettaglio(); });
+  // ✕ su un filtro: lo toglie con quelli sotto e torna a quel livello
+  box.querySelectorAll('.so-attivo').forEach(x => x.onclick = () => {
+    const j = LIVELLI.findIndex(l => l.k === x.dataset.k);
+    LIVELLI.slice(j).forEach(l => an.f[l.k] = null);
+    an.livello = LIVELLI_TAB[j][0];
+    aggiornaAnalisi();
   });
 }
 // Canali come in Lanci e rifornimenti: una barra orizzontale per anno, un pezzo per canale lungo quanto la sua quota
