@@ -77,7 +77,8 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   clienti, non l'EAN. Le foto restano per ordini arrivati e impegnato.
 - Sellout Arianna + Amazon da Tableau (`scripts/tableau.mjs`, job `sellout` del workflow Tableau e mensili): la sera
   ultimi 7 giorni + storico + sellout per cliente in Parquet; a mezzogiorno (dal lunedì al sabato, `SOLO_RECENTI`)
-  solo gli ultimi 7 giorni. Tableau completa i giorni recenti in ritardo e GitHub a volte salta il lancio serale:
+  solo gli ultimi 7 giorni (senza sellout per cliente). Se salta, lanciare a mano il workflow "Tableau e mensili" con
+  `solo_sellout` (dal 18/12/2026, `SENZA_STORICO`: ultimi 7 giorni anche per cliente, pochi minuti, si può di giorno). Tableau completa i giorni recenti in ritardo e GitHub a volte salta il lancio serale:
   prima di spiegare un sellout strano guardare `msg_sellout_caricati` (copie e ora di caricamento per giorno).
   Dal 13/12/2026 il giro serale lo avvia Supabase (pg_cron `tableau-mensili-avvio` 19:35 UTC → `tableau_mensili_avvia`,
   workflow_dispatch): lo schedule GitHub partiva con ore di ritardo. Ieri e l'altro ieri non ancora in Tableau non

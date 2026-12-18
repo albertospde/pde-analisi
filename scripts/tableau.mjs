@@ -391,7 +391,9 @@ async function main() {
   // A mezzogiorno (SOLO_RECENTI=1, dal 10/12/2026) solo gli ultimi 7 giorni, senza storico né sellout per cliente:
   // recupera i giorni che Tableau completa in ritardo e le sere in cui GitHub salta il lancio a orario
   const soloRecenti = !!process.env.SOLO_RECENTI;
-  const storico = soloRecenti ? [] : giorniTra(INIZIO_STORICO, ieri).filter((g) => !giaFatti.has(g) && !recenti.includes(g)).reverse().slice(0, MAX_STORICO);
+  // Lancio a mano "solo sellout recenti" (SENZA_STORICO=1, dal 18/12/2026): ultimi 7 giorni, anche per cliente, senza storico
+  const senzaStorico = soloRecenti || !!process.env.SENZA_STORICO;
+  const storico = senzaStorico ? [] : giorniTra(INIZIO_STORICO, ieri).filter((g) => !giaFatti.has(g) && !recenti.includes(g)).reverse().slice(0, MAX_STORICO);
   const coda = [...recenti.reverse(), ...storico];
   console.log(`Sell-out: ${recenti.length} giorni recenti, ${storico.length} dello storico (già caricati ${giaFatti.size})`);
 
@@ -432,7 +434,7 @@ async function main() {
     if (!soloRecenti) try {
       const fattiCli = new Set(((await job("sellout-clienti-giorni")).giorni || []).map((g) => g.data));
       const recentiCli = giorniTra(iso(new Date(Date.now() - GIORNI_RECENTI * 86400000)), ieri).reverse();
-      const storicoCli = giorniTra(INIZIO_STORICO, ieri).filter((g) => !fattiCli.has(g) && !recentiCli.includes(g)).reverse().slice(0, MAX_STORICO_CLI);
+      const storicoCli = senzaStorico ? [] : giorniTra(INIZIO_STORICO, ieri).filter((g) => !fattiCli.has(g) && !recentiCli.includes(g)).reverse().slice(0, MAX_STORICO_CLI);
       const codaCli = [...recentiCli, ...storicoCli];
       console.log(`Sell-out per cliente: ${recentiCli.length} giorni recenti, ${storicoCli.length} dello storico (già salvati ${fattiCli.size})`);
       mkdirSync(CARTELLA_CLI, { recursive: true });

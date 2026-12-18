@@ -26,6 +26,10 @@ on:
         description: "Solo le rese titolo per titolo (pochi secondi)"
         type: boolean
         default: false
+      solo_sellout:
+        description: "Solo il sellout degli ultimi 7 giorni, anche per cliente (pochi minuti, si può lanciare di giorno: quando salta il giro di mezzogiorno)"
+        type: boolean
+        default: false
 
 concurrency:
   group: tableau-mensili
@@ -33,7 +37,7 @@ concurrency:
 
 jobs:
   mensili:
-    if: ${{ !inputs.solo_rese && !inputs.solo_titoli && github.event.schedule != '0 11 * * 1-6' }}
+    if: ${{ !inputs.solo_rese && !inputs.solo_titoli && !inputs.solo_sellout && github.event.schedule != '0 11 * * 1-6' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -51,6 +55,7 @@ jobs:
   # Situazione rese dalla dashboard Tableau 12_Dashboard Rese (scripts/tableau.mjs con PARTE=rese, ~30 minuti):
   # rese aperte titolo per titolo (msg_rese_titoli) e totali per editore (msg_rese_tableau)
   rese:
+    if: ${{ !inputs.solo_sellout }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -88,6 +93,7 @@ jobs:
           node scripts/tableau.mjs
         env:
           SOLO_RECENTI: ${{ github.event.schedule == '0 11 * * 1-6' && '1' || '' }}
+          SENZA_STORICO: ${{ inputs.solo_sellout && '1' || '' }}
           MSG_IMPORT_CRON_KEY: ${{ secrets.MSG_IMPORT_CRON_KEY }}
       # Sellout per cliente: i giorni scaricati da tableau.mjs nei Parquet mensili (anche se qualche giorno è fallito);
       # non a mezzogiorno, dove il sellout per cliente non si scarica
