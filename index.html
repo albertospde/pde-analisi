@@ -1164,9 +1164,9 @@ const EDITORI_ESCLUSI = new Set(['188', '368', '531', '766', '786']);
 // Account degli editori che non sono in ranking_editori (tabella condivisa con BookUp e il Hub: si assegnano solo qui), per codice
 const ACCOUNT_AGGIUNTI = { '456': 'VENTURA', '515': 'PALLOTTA', '662': 'PASSARINI', '747': 'PASSARINI',
   '853': 'PALLOTTA', 'B14': 'PASSARINI', 'C45': 'CALAVETTA', 'C73': 'PARRELLA', 'C94': 'CALAVETTA' };
-// Mesi nascosti di un editore, a tempo: Contrasto (698) gennaio-settembre 2025 e 2026 fuori da fornito, reso e fatturato fino al
+// Mesi nascosti di un editore, a tempo: Contrasto (698) da gennaio 2025 a settembre 2026 fuori da fornito, reso e fatturato fino al
 // 31/12/2026 compreso; dal 1° gennaio 2027 torna tutto da solo. I dati nel database e nei Parquet restano interi
-const NASCOSTI = { editori: ['CONTRASTO'], nome: 'Contrasto', fino: '2026-12-31', periodi: [['2025-01-01', '2025-09-30'], ['2026-01-01', '2026-09-30']] };
+const NASCOSTI = { editori: ['CONTRASTO'], nome: 'Contrasto', fino: '2026-12-31', periodi: [['2025-01-01', '2026-09-30']] };
 const nascostiAttivi = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' }) <= NASCOSTI.fino;
 const giornoNascosto = g => NASCOSTI.periodi.some(([da, a]) => g >= da && g <= a);
 // Nomi e codici di tutti gli editori tranne gli esclusi: è il filtro che si passa quando non se ne sceglie nessuno.
@@ -1650,7 +1650,7 @@ function disegnaRiepilogo(){
     ...LIVELLI.map(l => f[l.k] ? chip(esc(`${l.nome}: ${descrizioneLivello(l)}`), l.k) : ''),
     an.ean ? chip(esc('Titolo: ' + (an.titoloEan || an.ean)), 'ean') : '',
     nascostiAttivi() && filtroEditori().some(e => NASCOSTI.editori.includes(e)) && [...d, ...datePrima(d).keys()].some(giornoNascosto)
-      ? chip(esc(`${NASCOSTI.nome} senza gennaio-settembre fino al 31/12`)) : '',
+      ? chip(esc(`${NASCOSTI.nome} solo da ottobre 2026, fino al 31/12`)) : '',
     an.selGrafico.size ? chip(esc('Sul grafico: ' + descrizioneSelezione()), 'grafico') : '',
   ].join('');
   $('f-riepilogo').querySelectorAll('[data-togli]').forEach(x => x.onclick = () => {
