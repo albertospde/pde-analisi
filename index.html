@@ -1164,6 +1164,11 @@ const EDITORI_ESCLUSI = new Set(['188', '368', '531', '766', '786']);
 // Account degli editori che non sono in ranking_editori (tabella condivisa con BookUp e il Hub: si assegnano solo qui), per codice
 const ACCOUNT_AGGIUNTI = { '456': 'VENTURA', '515': 'PALLOTTA', '662': 'PASSARINI', '747': 'PASSARINI',
   '853': 'PALLOTTA', 'B14': 'PASSARINI', 'C45': 'CALAVETTA', 'C73': 'PARRELLA', 'C94': 'CALAVETTA' };
+// Mesi nascosti di un editore, a tempo: Contrasto (698) gennaio-settembre 2025 e 2026 fuori da fornito, reso e fatturato fino al
+// 31/12/2026 compreso; dal 1° gennaio 2027 torna tutto da solo. I dati nel database e nei Parquet restano interi
+const NASCOSTI = { editori: ['CONTRASTO'], nome: 'Contrasto', fino: '2026-12-31', periodi: [['2025-01-01', '2025-09-30'], ['2026-01-01', '2026-09-30']] };
+const nascostiAttivi = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' }) <= NASCOSTI.fino;
+const giornoNascosto = g => NASCOSTI.periodi.some(([da, a]) => g >= da && g <= a);
 // Nomi e codici di tutti gli editori tranne gli esclusi: è il filtro che si passa quando non se ne sceglie nessuno.
 // Un nome è escluso se tutti i suoi codici lo sono
 function editoriBase(elenco, codici){
@@ -1644,6 +1649,8 @@ function disegnaRiepilogo(){
     f.editori ? chip(esc('Editori: ' + descrizioneEditori()), 'editori') : '',
     ...LIVELLI.map(l => f[l.k] ? chip(esc(`${l.nome}: ${descrizioneLivello(l)}`), l.k) : ''),
     an.ean ? chip(esc('Titolo: ' + (an.titoloEan || an.ean)), 'ean') : '',
+    nascostiAttivi() && filtroEditori().some(e => NASCOSTI.editori.includes(e)) && [...d, ...datePrima(d).keys()].some(giornoNascosto)
+      ? chip(esc(`${NASCOSTI.nome} senza gennaio-settembre fino al 31/12`)) : '',
     an.selGrafico.size ? chip(esc('Sul grafico: ' + descrizioneSelezione()), 'grafico') : '',
   ].join('');
   $('f-riepilogo').querySelectorAll('[data-togli]').forEach(x => x.onclick = () => {
@@ -1960,7 +1967,7 @@ async function caricaRese(){
     reseAbbinate().catch(e => { console.warn('Rese:', e); return null; }),
     // "In libreria" Tableau la dà solo a mesi interi (fino a 4) e per editore, senza EAN né clienti
     ean || clienti ? null : rpc('msg_rese_tableau', { p_codici: codici }).catch(e => { console.warn(e); return null; }),
-    rpc('msg_analisi_andamento', { p_date: an.giorni, p_editori: filtroEditori(), p_ean: ean, p_grana: 'giorno', p_clienti: clienti }).catch(e => { console.warn(e); return null; }),
+    rpc('msg_analisi_andamento', { p_date: an.giorni, p_editori: filtroEditori(), p_ean: ean, p_grana: 'giorno', p_clienti: clienti, p_intero: true }).catch(e => { console.warn(e); return null; }),
     // Senza filtro sugli editori il confronto parte dal totale della dashboard, editori esclusi compresi
     tuttiEd && !ean && !clienti ? rpc('msg_rese_tableau', { p_codici: null }).catch(e => { console.warn(e); return null; }) : null,
   ]);
@@ -4281,8 +4288,43 @@ function leggiPpsvmagg(testo){
 
 async function rpc(nome, args){
   if (usaParquet(nome, args)) return analisiParquet(nome, args);
-  if ('p_tipi' in args) { args = { ...args }; delete args.p_tipi; }   // le RPC del database non hanno il tipo
-  return rpcDb(nome, args);
+  const intero = args.p_intero;
+  if ('p_tipi' in args || 'p_intero' in args) { args = { ...args }; delete args.p_tipi; delete args.p_intero; }   // le RPC del database non li hanno
+  return !intero && conNascosti(nome, args) ? rpcNascosti(nome, args) : rpcDb(nome, args);
+}
+/* Mesi nascosti di un editore (NASCOSTI) nei riepiloghi del database: due richieste, gli altri editori su tutte le date e
+   l'editore solo sulle date visibili, poi si uniscono (i titoli dei due gruppi sono diversi, quindi i conteggi si sommano).
+   Nei Parquet basta un filtro in più (analisiParquet). p_intero: true = dato completo, serve al confronto delle rese con Tableau */
+function conNascosti(nome, a){
+  return nascostiAttivi() && /^msg_analisi_(andamento|editori|tipi|titoli|novita_senza_yba3|tipi_titoli)$/.test(nome) && (a.p_date || []).some(giornoNascosto)
+    && (a.p_editori == null || a.p_editori.some(e => NASCOSTI.editori.includes(e)));
+}
+async function rpcNascosti(nome, a){
+  const visibili = a.p_date.filter(g => !giornoNascosto(g)), suo = r => NASCOSTI.editori.includes(r.editore);
+  if (nome === 'msg_analisi_editori') {
+    const [tutti, soli] = await Promise.all([rpcDb(nome, a), visibili.length ? rpcDb(nome, { ...a, p_date: visibili }) : []]);
+    return [...tutti.filter(r => !suo(r)), ...soli.filter(suo)].sort((x, y) => (y.netto_f - y.netto_r) - (x.netto_f - x.netto_r));
+  }
+  if (nome === 'msg_analisi_andamento' && a.p_ean != null) {   // qui il database guarda solo il titolo, non l'editore
+    const { data, error } = await sb.from('msg_titoli').select('editore').eq('ean', a.p_ean).maybeSingle();
+    if (error) throw new Error('Titolo: ' + error.message);
+    return data && suo(data) ? (visibili.length ? rpcDb(nome, { ...a, p_date: visibili }) : []) : rpcDb(nome, a);
+  }
+  const nomi = a.p_editori ?? an.base.nomi, altri = nomi.filter(e => !NASCOSTI.editori.includes(e));
+  const [x, y] = await Promise.all([altri.length ? rpcDb(nome, { ...a, p_editori: altri }) : [],
+    visibili.length ? rpcDb(nome, { ...a, p_editori: nomi.filter(e => NASCOSTI.editori.includes(e)), p_date: visibili }) : []]);
+  if (nome === 'msg_analisi_titoli') {
+    const [t, m] = String(a.p_ordine || 'netto').split('_'), v = r => m ? Number(r[`${t}_${m}`]) : r[t + '_f'] - r[t + '_r'];
+    return [...x, ...y].sort((p, q) => v(q) - v(p)).slice(0, a.p_limite ?? 300);
+  }
+  if (nome === 'msg_analisi_novita_senza_yba3') return [...x, ...y];
+  const chiave = nome === 'msg_analisi_andamento' ? 'periodo' : 'tipo', out = new Map();
+  [...x, ...y].forEach(r => {
+    const t = out.get(r[chiave]);
+    if (!t) { out.set(r[chiave], { ...r }); return; }
+    Object.keys(r).forEach(k => { if (k !== chiave) t[k] = Number(t[k] || 0) + Number(r[k] || 0); });
+  });
+  return [...out.values()].sort((p, q) => p[chiave] < q[chiave] ? -1 : 1);
 }
 async function rpcDb(nome, args){
   const { data, error } = await sb.rpc(nome, args);
@@ -4494,6 +4536,8 @@ async function analisiParquet(nome, a){
   filtri.push(`not exists (select 1 from escl_ing i where i.editore = t.editore and m.data < i.dal)`,
     `not exists (select 1 from escl_cli x where x.editore = t.editore and x.codice_cliente = m.codice_cliente
       and (x.dal is null or m.data >= x.dal) and (x.al is null or m.data <= x.al))`);
+  if (!a.p_intero && nascostiAttivi()) filtri.push(`not (coalesce(t.editore, '') in (${NASCOSTI.editori.map(sqlTesto).join(',')})
+    and (${NASCOSTI.periodi.map(([da, al]) => `m.data between date ${sqlTesto(da)} and date ${sqlTesto(al)}`).join(' or ')}))`);
   const m = `(select m.*, t.editore, t.codice_editore, t.data_uscita from ${sorgente} m left join titoli t using (ean) where ${filtri.join(' and ')})`;
   const righe = async sql => (await con.query(sql)).toArray().map(r => ({ ...r }));
 
