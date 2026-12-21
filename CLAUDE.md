@@ -41,6 +41,10 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   e poi manca di nuovo è un caso nuovo) e `msg_prenotato_segnalazioni` (segnalato all'editore, in arrivo il, nota: vale fino
   alla data di arrivo, senza data 7 giorni). L'avviso per account (`msg_prenotato_avviso`, soglia scelta in pagina, di base
   7 giorni e 10 copie) si ricalcola ogni giorno; solo nell'app, nessuna mail.
+  Dal 21/12/2026 (`docs/sql/2026-12-21-prenotato-carica-date.sql`): scaricare l'Excel dei titoli senza giacenza li segna come segnalati
+  (`scaricaPren`, con Annulla; non tocca quelli con la data passata). L'Excel compilato (In arrivo il, Escludi, Nota) si ricarica con
+  `msg_prenotato_carica` (prima prova, poi conferma; casella vuota = non cambia). Elenchi: nuovi in alto, già segnalati in basso
+  (`gruppoPren`). Data di arrivo passata e titolo ancora senza copie: finestra una volta al giorno (`avvisaRitardi`) e riquadro rosso.
 - Avanzamento giornata (dal 10/12/2026, `docs/sql/2026-12-10-fornito-oggi.sql`): `impegnato-sync` con `{foto: true}`
   fotografa ogni 15 minuti (job pg_cron `portafoglio-foto`, 5-20 UTC) i totali del portafoglio ordini in
   `msg_portafoglio_foto`. Il portale non dà la data di evasione: fornito di oggi = ultima foto − prima foto del giorno
