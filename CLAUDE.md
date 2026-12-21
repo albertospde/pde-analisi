@@ -168,6 +168,9 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
 - Storico di Contrasto (698): i mensili Messaggerie prima di ottobre 2026 non ce l'hanno. Si carica dal CSV Tableau PDEANALISI con
   `scripts/importa_tableau_editore.py` come file 900698 (`docs/sql/2026-12-16-storico-contrasto.sql`: i file da 900000 in su si
   sommano ai riepiloghi, non li rifanno). Il netto è stimato con lo sconto medio per canale, il lancio non c'è.
+- Contrasto nascosto a tempo (dal 21/12/2026, `NASCOSTI` in `index.html`): da gennaio 2025 a settembre 2026 fuori da fornito, reso e
+  fatturato fino al 31/12/2026; dal 1° gennaio 2027 la pagina lo mostra da sola. Solo nella pagina, database e Parquet interi.
+  Il sellout e il foglio Rese (che deve tornare con Tableau) non lo seguono. Scaduto il termine il codice si può togliere.
 - I codici editore del portale hanno tre cifre (022), quelli di `msg_titoli` no (22): passare sempre da `codiciPortale`.
 
 ## Lavoro
