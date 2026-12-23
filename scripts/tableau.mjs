@@ -51,6 +51,9 @@ async function job(azione, dati = {}) {
 }
 
 const iso = (d) => d.toISOString().slice(0, 10);
+// Data italiana di N giorni fa (dal 23/12/2026): con l'ora UTC un giro partito tra mezzanotte e l'una (le due d'estate)
+// credeva di essere ancora al giorno prima e saltava il giorno appena chiuso
+const giorniFa = (n, adesso = new Date()) => iso(new Date(Date.parse(adesso.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })) - n * 86400000));
 function giorniTra(dal, al) {
   const out = [];
   for (let d = new Date(dal + "T00:00:00Z"); iso(d) <= al; d.setUTCDate(d.getUTCDate() + 1)) out.push(iso(d));
@@ -130,7 +133,7 @@ async function entra(page) {
   await passo("ritorno a Tableau", () =>
     page.waitForURL((u) => u.hostname.endsWith("online.tableau.com") && !u.hostname.startsWith("sso."), { timeout: 120000 }));
   // Prova che la sessione funziona: la testata del CSV
-  const prova = await scaricaGiorno(page, iso(new Date(Date.now() - 2 * 86400000)));
+  const prova = await scaricaGiorno(page, giorniFa(2));
   if (!prova.ok) throw new Error(`Accesso a Tableau non riuscito (CSV: ${prova.stato})`);
 }
 
@@ -385,9 +388,9 @@ async function main() {
   UTENZA = await job("tableau-accesso");
   if (!UTENZA?.utente || !UTENZA?.password) throw new Error("Utenza Tableau mancante nel Vault (tableau_utente, tableau_password)");
   if (process.env.PARTE === "rese") return mainRese();
-  const ieri = iso(new Date(Date.now() - 86400000));
+  const ieri = giorniFa(1);
   const giaFatti = new Set(((await job("sellout-giorni")).giorni || []).map((g) => g.data));
-  const recenti = giorniTra(iso(new Date(Date.now() - GIORNI_RECENTI * 86400000)), ieri);
+  const recenti = giorniTra(giorniFa(GIORNI_RECENTI), ieri);
   // A mezzogiorno (SOLO_RECENTI=1, dal 10/12/2026) solo gli ultimi 7 giorni, senza storico né sellout per cliente:
   // recupera i giorni che Tableau completa in ritardo e le sere in cui GitHub salta il lancio a orario
   const soloRecenti = !!process.env.SOLO_RECENTI;
@@ -403,7 +406,7 @@ async function main() {
   // Ieri e l'altro ieri possono non essere ancora in Tableau (lo aggiorna in mattinata): se il CSV non ha i dati
   // non è un errore, il giorno resta da caricare e lo riprende il giro successivo (dal 13/12/2026: GitHub lancia
   // spesso il giro delle 19:30 UTC la mattina dopo, quando "ieri" è il giorno appena chiuso)
-  const recente = (g) => g >= iso(new Date(Date.now() - 2 * 86400000));
+  const recente = (g) => g >= giorniFa(2);
   const nonPronti = new Set();
   try {
     await entra(page);
@@ -433,7 +436,7 @@ async function main() {
     // Sellout per cliente: ultimi giorni e un pezzo di storico, finché c'è tempo (non a mezzogiorno)
     if (!soloRecenti) try {
       const fattiCli = new Set(((await job("sellout-clienti-giorni")).giorni || []).map((g) => g.data));
-      const recentiCli = giorniTra(iso(new Date(Date.now() - GIORNI_RECENTI * 86400000)), ieri).reverse();
+      const recentiCli = giorniTra(giorniFa(GIORNI_RECENTI), ieri).reverse();
       const storicoCli = senzaStorico ? [] : giorniTra(INIZIO_STORICO, ieri).filter((g) => !fattiCli.has(g) && !recentiCli.includes(g)).reverse().slice(0, MAX_STORICO_CLI);
       const codaCli = [...recentiCli, ...storicoCli];
       console.log(`Sell-out per cliente: ${recentiCli.length} giorni recenti, ${storicoCli.length} dello storico (già salvati ${fattiCli.size})`);

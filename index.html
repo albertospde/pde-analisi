@@ -375,7 +375,7 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 #pren-dlg{width:620px;} #pren-dlg .corpo{max-height:50vh;overflow:auto;font-size:13px;margin-bottom:14px;} #pren-dlg .corpo p{margin:0 0 8px;} #pren-dlg ul{margin:0 0 10px;padding-left:18px;} #pren-dlg li{margin:4px 0;}
 .avviso-fatto{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:80;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 32px);background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:10px 14px;box-shadow:var(--shadow);font-size:13px;}
 .avv-soglia{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;color:var(--muted);} .avv-soglia select{width:auto;padding:4px 8px;font-size:12px;}
-body.non-gestore [data-view=sftp],body.solo-account [data-view=sftp],body.solo-account .foglio-btn:not([data-foglio=evasioni]),body.solo-account .f-box:has(#f-account),body.senza-service #f-box-promo{display:none;}
+body.non-gestore [data-view=sftp],body.solo-account [data-view=sftp],body.non-gestore .solo-gestori,body.solo-account .solo-gestori,body.solo-account .foglio-btn:not([data-foglio=evasioni]),body.solo-account .f-box:has(#f-account),body.senza-service #f-box-promo{display:none;}
 .foglio-num{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--ko);color:#fff;font-size:11px;line-height:18px;}
 .tab-pren tfoot td{font-weight:700;border-top:2px solid var(--border);}
 .tab-stati .st-nome{width:200px;}
@@ -749,7 +749,7 @@ td.muto{color:var(--muted);}
      </div>
      <!-- Foglio Avanzamento evasioni: segue solo il filtro editori -->
      <div id="foglio-evasioni" data-foglio="evasioni" class="hidden">
-      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Cosa parte e cosa manca?</b> È la fotografia degli ordini di stamattina presto, fissa per la giornata.</li><li><b>Impegnato</b>: ordini in lavorazione, con le copie assegnate. <b>Prenotato</b>: ordini che aspettano le copie.</li><li>Nel prenotato clicca un motivo per vedere i titoli; più in basso clicca un account per i titoli da segnalare agli editori.</li><li>Quando scarichi l’Excel dei titoli senza giacenza, i titoli diventano <b>Segnalati</b>. Nel file compila <b>In arrivo il</b>, <b>Escludi</b> (SI/NO) e <b>Nota</b>, poi usa <b>Carica Excel</b>.</li><li><b>Cosa manca in magazzino, giorno per giorno</b>: clicca un giorno del grafico per vedere i titoli che mancavano, le copie nuove e chi le ha ordinate.</li><li><b>Attenzione:</b> Escludi, Segnalato, In arrivo il e Nota si salvano subito e li vedono tutti.</li></ul>
+      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Cosa parte e cosa manca?</b> È la fotografia degli ordini di stamattina presto, fissa per la giornata.</li><li><b>Impegnato</b>: ordini in lavorazione, con le copie assegnate. <b>Prenotato</b>: ordini che aspettano le copie.</li><li>Nel prenotato clicca un motivo per vedere i titoli; più in basso clicca un account per i titoli da segnalare agli editori.</li><li>Quando scarichi l’Excel dei titoli senza giacenza, i titoli diventano <b>Segnalati</b>. Nel file compila <b>In arrivo il</b>, <b>Escludi</b> (SI/NO) e <b>Nota</b>, poi usa <b>Carica Excel</b>.</li><li class="solo-gestori"><b>Cosa manca in magazzino, giorno per giorno</b>: clicca un giorno del grafico per vedere i titoli che mancavano, le copie nuove e chi le ha ordinate.</li><li><b>Attenzione:</b> Escludi, Segnalato, In arrivo il e Nota si salvano subito e li vedono tutti.</li></ul>
         <p><a href="guida/#evasioni" target="_blank" rel="noopener">Guida completa con le immagini</a> · <a href="guida/PDE-Analisi-guida.pdf" target="_blank" rel="noopener">PDF</a></p></div></details>
       <p class="nota hidden" id="a-imp-vuoto" style="padding:30px 0;">Nessun dato sull'impegnato per gli editori scelti.</p>
       <!-- Impegnato: fotografia del portafoglio ordini Messaggerie presa ogni mattina presto (edge function impegnato-sync) -->
@@ -2968,6 +2968,8 @@ const giornoLungo = g => new Date(g + 'T12:00').toLocaleDateString('it-IT', { we
 const fmtManc = (c, v) => MANC.u === 'c' ? fmtN(Math.round(c)) : fmtEuro0(v);
 const filtriManc = () => ({ ...filtriImp(), p_senza: MANC.senza });
 async function caricaMancanti(){
+  // Solo per i tre gestori finché Alberto non la apre ad altri (regola delle funzioni nuove)
+  if (!an.gestore || an.soloAccount) return;
   if (an.foglio !== 'evasioni' || !an.f || !an.base) return;
   const card = $('a-card-mancanti'), oggi = oggiIso(), m = MANC.periodo;
   const [dal, al] = m ? [m + '-01', piuGiorni(piuGiorni(m + '-28', 4).slice(0, 8) + '01', -1)] : [piuGiorni(oggi, -30), oggi];

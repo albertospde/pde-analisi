@@ -46,7 +46,7 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   `msg_prenotato_carica` (prima prova, poi conferma; casella vuota = non cambia). Elenchi: nuovi in alto, già segnalati in basso
   (`gruppoPren`). Data di arrivo passata e titolo ancora senza copie: finestra una volta al giorno (`avvisaRitardi`) e riquadro rosso.
 - Cosa manca in magazzino, giorno per giorno (dal 23/12/2026, `docs/sql/2026-12-23-mancanti-giornaliero.sql`, `caricaMancanti` / `MANC` in
-  `index.html`, foglio Avanzamento evasioni): storico del prenotato dal 16/12, per cliente dal 22/12 (ordini nuovi dal 23/12). Il job
+  `index.html`, foglio Avanzamento evasioni, solo per i tre gestori): storico del prenotato dal 16/12, per cliente dal 22/12 (ordini nuovi dal 23/12). Il job
   `mancanti-storico` (`_msg_mancanti_aggiorna`) dopo il giro del mattino salva solo i cambiamenti, righe valide da `dal` ad `al`:
   `msg_mancanti_titoli`, `msg_mancanti_clienti`, `msg_mancanti_impegnato` (per editore), `msg_mancanti_foto` (giorni letti). Nuove e uscite = differenza
   cliente per cliente con la fotografia prima (dentro anche chi passa da impegnato a prenotato e chi esce dai 100 giorni del portafoglio).
@@ -94,6 +94,9 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   Dal 13/12/2026 il giro serale lo avvia Supabase (pg_cron `tableau-mensili-avvio` 19:35 UTC → `tableau_mensili_avvia`,
   workflow_dispatch): lo schedule GitHub partiva con ore di ritardo. Ieri e l'altro ieri non ancora in Tableau non
   sono errori (log "non ancora in Tableau"): si riprendono al giro successivo.
+  Dal 23/12/2026 (`docs/sql/2026-12-23-sellout-mezzogiorno.sql`) anche il giro di mezzogiorno parte da Supabase (pg_cron
+  `tableau-mezzogiorno-avvio` 11 UTC lun-sab → `tableau_giro_avvia('mezzogiorno')`); `tableau_giro_avvia('solo_sellout')` è il lancio
+  a mano. "Ieri" nello script è in ora italiana (`giorniFa`). Il sellout di ieri arriva di solito a mezzogiorno, non la sera stessa.
 - Esclusioni del sellout (dal 14/12/2026, `docs/sql/2026-12-14-sellout-esclusioni.sql`), **solo PDE Analisi**: regole
   editore + gruppo clienti in `msg_sellout_esclusioni` (oggi Amazon per Mediterranee 58, Arkeios 934, Studio Tesi 992,
   Amrita 995, Hermes 308). `msg_sellout_giorno` e i riepiloghi restano interi (li legge anche la Publisher Edition,
