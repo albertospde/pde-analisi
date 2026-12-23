@@ -368,6 +368,8 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .tab-gest .gg{font-weight:700;white-space:nowrap;} .tab-gest .gg.vecchio{color:var(--giu);}
 .tab-gest .st-ok{color:var(--su);font-weight:600;} .tab-gest .st-no{color:var(--giu);font-weight:600;}
 .tab-gest tr.gruppo-pren td{background:color-mix(in srgb, var(--serie-1) 10%, var(--card));font-weight:700;} .tab-gest tr.gruppo-pren.ritardo td{color:var(--giu);}
+.manc-nuove{color:var(--serie-2);white-space:nowrap;} #a-manc-grafico{height:330px;} #a-manc-elenco .btn.attivo{background:var(--blu);border-color:var(--blu);color:#fff;} #a-manc-mese{width:auto;padding:4px 8px;font-size:12px;}
+.manc-peso{display:flex;flex-wrap:wrap;gap:4px 18px;} .manc-dett td{background:var(--card-2);} .manc-dett ul{margin:4px 0;padding-left:18px;max-height:260px;overflow:auto;} .manc-dett li{margin:3px 0;}
 .avv-azioni{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px;}
 .avv-ritardo{border:1px solid var(--giu);border-radius:12px;padding:12px 14px;margin:0 0 14px;} .avv-ritardo h3{margin:0;color:var(--giu);}
 #pren-dlg{width:620px;} #pren-dlg .corpo{max-height:50vh;overflow:auto;font-size:13px;margin-bottom:14px;} #pren-dlg .corpo p{margin:0 0 8px;} #pren-dlg ul{margin:0 0 10px;padding-left:18px;} #pren-dlg li{margin:4px 0;}
@@ -747,7 +749,7 @@ td.muto{color:var(--muted);}
      </div>
      <!-- Foglio Avanzamento evasioni: segue solo il filtro editori -->
      <div id="foglio-evasioni" data-foglio="evasioni" class="hidden">
-      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Cosa parte e cosa manca?</b> È la fotografia degli ordini di stamattina presto, fissa per la giornata.</li><li><b>Impegnato</b>: ordini in lavorazione, con le copie assegnate. <b>Prenotato</b>: ordini che aspettano le copie.</li><li>Nel prenotato clicca un motivo per vedere i titoli; più in basso clicca un account per i titoli da segnalare agli editori.</li><li>Quando scarichi l’Excel dei titoli senza giacenza, i titoli diventano <b>Segnalati</b>. Nel file compila <b>In arrivo il</b>, <b>Escludi</b> (SI/NO) e <b>Nota</b>, poi usa <b>Carica Excel</b>.</li><li><b>Attenzione:</b> Escludi, Segnalato, In arrivo il e Nota si salvano subito e li vedono tutti.</li></ul>
+      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Cosa parte e cosa manca?</b> È la fotografia degli ordini di stamattina presto, fissa per la giornata.</li><li><b>Impegnato</b>: ordini in lavorazione, con le copie assegnate. <b>Prenotato</b>: ordini che aspettano le copie.</li><li>Nel prenotato clicca un motivo per vedere i titoli; più in basso clicca un account per i titoli da segnalare agli editori.</li><li>Quando scarichi l’Excel dei titoli senza giacenza, i titoli diventano <b>Segnalati</b>. Nel file compila <b>In arrivo il</b>, <b>Escludi</b> (SI/NO) e <b>Nota</b>, poi usa <b>Carica Excel</b>.</li><li><b>Cosa manca in magazzino, giorno per giorno</b>: clicca un giorno del grafico per vedere i titoli che mancavano, le copie nuove e chi le ha ordinate.</li><li><b>Attenzione:</b> Escludi, Segnalato, In arrivo il e Nota si salvano subito e li vedono tutti.</li></ul>
         <p><a href="guida/#evasioni" target="_blank" rel="noopener">Guida completa con le immagini</a> · <a href="guida/PDE-Analisi-guida.pdf" target="_blank" rel="noopener">PDF</a></p></div></details>
       <p class="nota hidden" id="a-imp-vuoto" style="padding:30px 0;">Nessun dato sull'impegnato per gli editori scelti.</p>
       <!-- Impegnato: fotografia del portafoglio ordini Messaggerie presa ogni mattina presto (edge function impegnato-sync) -->
@@ -759,6 +761,18 @@ td.muto{color:var(--muted);}
         <div id="a-impegnato-stati"></div>
         <div id="a-imp-clienti"></div>
         <div id="a-prenotato"></div>
+      </div>
+      <!-- Cosa manca in magazzino giorno per giorno: storico del prenotato, con gli ordini nuovi di ogni giorno -->
+      <div class="card hidden" id="a-card-mancanti">
+        <div class="viz-testa"><h2>Cosa manca in magazzino, giorno per giorno</h2>
+          <div class="tab-strumenti"><div class="rese-per unita" role="group" aria-label="Quali titoli"><button type="button" data-manc-s="1">Senza giacenza</button><button type="button" data-manc-s="0">Tutto il prenotato</button></div>
+            <select id="a-manc-mese" aria-label="Periodo del grafico"></select>
+            <div class="rese-per unita" role="group" aria-label="Valore o copie"><button type="button" data-manc-u="v">Valore</button><button type="button" data-manc-u="c">Copie</button></div></div></div>
+        <p class="sub" id="a-manc-sub"></p>
+        <div class="legenda"><span><i style="background:var(--serie-1)"></i>Mancano</span><span><i style="background:var(--serie-2)"></i>Nuove nel giorno</span><span><i style="background:var(--tipo-classico)"></i>Uscite nel giorno</span><span>Sotto, scala diversa</span></div>
+        <div class="grafico" id="a-manc-grafico"></div>
+        <div class="kpi-riga" id="a-manc-kpi" style="margin-top:14px"></div>
+        <div id="a-manc-elenco"></div>
       </div>
       <!-- Avviso agli account: titoli senza copie con ordini in attesa, non ancora segnalati all'editore -->
       <div class="card hidden" id="a-card-avviso">
@@ -1366,6 +1380,7 @@ function mostraFoglio(f){
   if (f === 'dati' && an.canali) { disegnaCanali(); caricaCanali(); }
   // Rese in entrata: scarica i movimenti degli ultimi mesi, quindi si legge solo quando il foglio è aperto
   if (f === 'rese') caricaRese();
+  if (f === 'evasioni') caricaMancanti();
   // Avanzamento giornata: si rilegge all'apertura e ogni 5 minuti finché il foglio è aperto
   clearInterval(an.giornataTimer);
   if (f === 'giornata' && an.giorni?.length) { caricaGiornata(); an.giornataTimer = setInterval(caricaGiornata, 5 * 60000); }
@@ -1378,7 +1393,10 @@ async function avviaAnalisi(){
     let attesa;
     $('a-cerca').oninput = () => { clearTimeout(attesa); attesa = setTimeout(caricaTitoli, 350); };
     $('a-vai-sftp').onclick = e => { e.preventDefault(); mostraVista('sftp'); };
-    window.addEventListener('resize', () => { if (an.serie) disegnaGrafico(an.serie); if (an.foglio === 'rese') disegnaReseGiorni(); if (an.foglio === 'giornata') disegnaSettimana(); });
+    window.addEventListener('resize', () => { if (an.serie) disegnaGrafico(an.serie); if (an.foglio === 'rese') disegnaReseGiorni(); if (an.foglio === 'giornata') disegnaSettimana(); if (an.foglio === 'evasioni' && MANC.dati?.ultimo) disegnaMancanti(); });
+    $('a-manc-mese').onchange = e => { MANC.periodo = e.target.value; MANC.giorno = null; MANC.aperto = null; caricaMancanti(); };
+    document.querySelectorAll('[data-manc-u]').forEach(b => b.onclick = () => { MANC.u = b.dataset.mancU; disegnaMancanti(); });
+    document.querySelectorAll('[data-manc-s]').forEach(b => b.onclick = () => { MANC.senza = b.dataset.mancS === '1'; MANC.aperto = null; caricaMancanti(); });
     $('a-rese-mese').onchange = e => { an.reseMese = e.target.value; disegnaReseGiorni(); };
     an.ridisegna.rese = disegnaReseGiorni;
     document.querySelectorAll('.foglio-btn').forEach(b => b.onclick = () => mostraFoglio(b.dataset.foglio));
@@ -2527,6 +2545,7 @@ async function caricaImpegnato(){
   const fi = filtriImp();
   const chiave = JSON.stringify(fi);
   caricaAvviso();
+  caricaMancanti();
   caricaImpClienti(fi);
   if (an.impChiave === chiave && an.impRighe) return disegnaImpegnato(an.impRighe, an.impStati);
   an.impChiave = chiave;
@@ -2815,7 +2834,7 @@ function tabellaPrenotati(box, righe, { escludi, segnala, gruppi = segnala, tutt
 // Dopo un'esclusione si rileggono avviso, elenchi e totali (riquadri, stati, clienti)
 async function ricaricaPrenotato(){
   const pos = [...document.querySelectorAll('#a-avv-titoli .tbl-wrap, #a-pren-tab .tbl-wrap')].map(w => [w.closest('[id]').id, w.scrollTop]);
-  an.avvChiave = null; an.impChiave = null; an.impCliChiave = null;
+  an.avvChiave = null; an.impChiave = null; an.impCliChiave = null; MANC.chiave = null; MANC.gChiave = null;
   await caricaImpegnato();   // rilegge anche l'avviso
   // L'elenco sotto si ridisegna poco dopo: si torna dov'era lo scorrimento
   const rimetti = () => pos.forEach(([id, y]) => { const w = $(id)?.querySelector('.tbl-wrap'); if (w && !w.scrollTop) w.scrollTop = y; });
@@ -2938,6 +2957,181 @@ async function avvisaRitardi(l){
     `<p>La data di arrivo è passata e la giacenza è ancora a zero. <b>Aggiorna la data di arrivo.</b></p><ul>${l.slice(0, 10).map(r =>
       `<li><b>${esc(r.titolo || r.ean)}</b> · ${esc(r.editore_des || '')} · previsto il ${fmtGiorno(r.arrivo)}</li>`).join('')}${l.length > 10 ? `<li>e altri ${fmtN(l.length - 10)}</li>` : ''}</ul>`, 'Aggiorna le date', 'Più tardi');
   if (vai) { mostraFoglio('evasioni'); $('a-avv-ritardo').scrollIntoView({ block: 'center' }); }
+}
+
+/* Cosa manca in magazzino, giorno per giorno (docs/sql/2026-12-23-mancanti-giornaliero.sql). Lo storico lo scrive il database
+   ogni mattina dopo la fotografia del portafoglio: un aggiornamento al giorno, qui si legge soltanto.
+   Sopra le copie che mancavano, sotto con una scala sua le copie nuove (ordini entrati dalla fotografia prima) e le uscite.
+   Clic su un giorno → i titoli che mancavano quel giorno e i clienti dei nuovi ordini. Segue gli stessi filtri del foglio. */
+const MANC = { u: 'c', senza: true, periodo: '', giorno: null, vista: 'titoli', aperto: null, ord: { titoli: ['copie', -1], editori: ['copie', -1], clienti: ['nuove', -1] } };
+const giornoLungo = g => new Date(g + 'T12:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+const fmtManc = (c, v) => MANC.u === 'c' ? fmtN(Math.round(c)) : fmtEuro0(v);
+const filtriManc = () => ({ ...filtriImp(), p_senza: MANC.senza });
+async function caricaMancanti(){
+  if (an.foglio !== 'evasioni' || !an.f || !an.base) return;
+  const card = $('a-card-mancanti'), oggi = oggiIso(), m = MANC.periodo;
+  const [dal, al] = m ? [m + '-01', piuGiorni(piuGiorni(m + '-28', 4).slice(0, 8) + '01', -1)] : [piuGiorni(oggi, -30), oggi];
+  const args = { ...filtriManc(), p_dal: dal, p_al: al }, chiave = JSON.stringify(args);
+  if (MANC.chiave === chiave) { if (MANC.dati) disegnaMancanti(); return; }
+  MANC.chiave = chiave;
+  let r;
+  try { r = await rpc('msg_mancanti_giorni', args); } catch (e) { console.warn('Mancanti per giorno:', e); r = null; }
+  if (MANC.chiave !== chiave) return;
+  if (!r) MANC.chiave = null;
+  MANC.dati = r;
+  card.classList.toggle('hidden', !r?.ultimo);
+  if (!r?.ultimo) return;
+  if (!r.giorni.some(x => x.data === MANC.giorno)) MANC.giorno = r.giorni.length ? r.giorni[r.giorni.length - 1].data : null;
+  disegnaMancanti();
+  caricaMancGiorno();
+}
+function disegnaMancanti(){
+  const r = MANC.dati, box = $('a-manc-grafico'), sel = $('a-manc-mese'), g = r.giorni, copie = MANC.u === 'c';
+  document.querySelectorAll('[data-manc-u]').forEach(b => { const si = b.dataset.mancU === MANC.u; b.classList.toggle('attivo', si); b.setAttribute('aria-pressed', si); });
+  document.querySelectorAll('[data-manc-s]').forEach(b => { const si = (b.dataset.mancS === '1') === MANC.senza; b.classList.toggle('attivo', si); b.setAttribute('aria-pressed', si); });
+  const mesi = []; for (let m = r.ultimo.slice(0, 7); r.primo && m >= r.primo.slice(0, 7); m = piuGiorni(m + '-01', -1).slice(0, 7)) mesi.push(m);
+  sel.innerHTML = '<option value="">Ultimi 31 giorni</option>' + mesi.map(m => `<option value="${m}">${esc(nomeMese(m))}</option>`).join('');
+  sel.value = MANC.periodo;
+  const conNuove = g.find(x => x.nuove != null);
+  $('a-manc-sub').textContent = `${MANC.senza ? 'Copie ordinate di titoli in vendita ma senza giacenza' : 'Tutte le copie prenotate, anche dei titoli non ancora usciti o in ristampa'}, viste ogni mattina presto. `
+    + `Nuove = ordini entrati dalla fotografia del giorno prima. ${r.primo ? `Lo storico parte dal ${fmtGiorno(r.primo)}` : ''}${conNuove && conNuove.data > r.primo && g[0]?.data === r.primo ? `, le copie nuove dal ${fmtGiorno(conNuove.data)}` : ''}. Clic su un giorno per vedere i suoi titoli.`;
+  box.innerHTML = '';
+  if (!g.length) { box.innerHTML = '<p class="nota" style="padding:20px 0;">Nessuna fotografia in questo periodo.</p>'; return; }
+  const W = box.clientWidth || 600, H = box.clientHeight || 320, m = { s: 76, d: 8, a: 10, b: 26 }, w = W - m.s - m.d, h1 = Math.round((H - m.a - m.b) * .62), y0 = m.a + h1, z1 = y0 + 22, h2 = H - m.b - z1;
+  const T = x => Number(copie ? x.copie : x.valore), N = x => Number((copie ? x.nuove : x.nuove_v) || 0), U = x => Number((copie ? x.uscite : x.uscite_v) || 0);
+  const scala = max => { const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, max)))), t = [1, 2, 2.5, 5, 10].map(q => q * p).find(q => max / q <= 4) || p * 10; return [t, Math.max(t, Math.ceil(max / t) * t)]; };
+  const [tac, top] = scala(Math.max(...g.map(T))), asse = v => copie ? fmtN(v) : fmtAsseEuro(v);
+  const su = Math.max(...g.map(N)), giu = Math.max(...g.map(U)), tot2 = su + giu || 1, zero = z1 + h2 * su / tot2;   // scala propria per nuove e uscite
+  const y = v => y0 - v / top * h1, banda = w / g.length, larg = Math.max(3, Math.min(30, banda - 8)), cx = i => m.s + banda * i + banda / 2;
+  let html = '';
+  for (let v = 0; v <= top + 1e-9; v += tac) html += `<line x1="${m.s}" x2="${W - m.d}" y1="${y(v)}" y2="${y(v)}" stroke="var(--griglia)" /><text class="asse" x="${m.s - 8}" y="${y(v) + 4}" text-anchor="end">${asse(v)}</text>`;
+  html += `<line x1="${m.s}" x2="${W - m.d}" y1="${zero}" y2="${zero}" stroke="var(--muted)" stroke-opacity=".5" />`
+    + (su ? `<text class="asse" x="${m.s - 8}" y="${z1 + 8}" text-anchor="end">+${asse(Math.round(su))}</text>` : '') + (giu ? `<text class="asse" x="${m.s - 8}" y="${z1 + h2}" text-anchor="end">−${asse(Math.round(giu))}</text>` : '');
+  const ogni = Math.max(1, Math.ceil(g.length / Math.floor(w / 48)));
+  g.forEach((x, i) => { const sc = x.data === MANC.giorno, op = sc ? 1 : .4, rett = (yy, alt, c) => alt > 0 ? `<rect x="${cx(i) - larg / 2}" y="${yy}" width="${larg}" height="${Math.max(1, alt)}" rx="${Math.min(3, larg / 2)}" fill="${c}" fill-opacity="${op}" />` : '';
+    html += (sc ? `<rect x="${cx(i) - banda / 2}" y="${m.a}" width="${banda}" height="${H - m.a - m.b + 4}" rx="6" fill="var(--serie-1)" fill-opacity=".08" />` : '')
+      + rett(y(T(x)), y0 - y(T(x)), 'var(--serie-1)') + rett(zero - h2 * N(x) / tot2, h2 * N(x) / tot2, 'var(--serie-2)') + rett(zero, h2 * U(x) / tot2, 'var(--tipo-classico)')
+      + (i % ogni && !sc ? '' : `<text class="asse" x="${cx(i)}" y="${H - 8}" text-anchor="middle"${sc ? ' style="font-weight:700;fill:var(--text)"' : ''}>${fmtGiorno(x.data).slice(0, 5)}</text>`); });
+  g.forEach((x, i) => html += `<rect data-i="${i}" x="${m.s + banda * i}" y="${m.a}" width="${banda}" height="${H - m.a - m.b}" fill="transparent" />`);
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Copie mancanti in magazzino per giorno, con copie nuove e uscite">${html}</svg><div class="tooltip hidden"></div>`;
+  const tip = box.querySelector('.tooltip'), riga = (c, v, t) => `<div class="tt-riga"><i style="background:${c}"></i><b>${v}</b> ${t}</div>`;
+  box.querySelectorAll('rect[data-i]').forEach(q => { const x = g[Number(q.dataset.i)];
+    q.onpointermove = ev => {
+      tip.innerHTML = `<div style="margin-bottom:4px">${esc(giornoLungo(x.data))}</div>` + riga('var(--serie-1)', fmtManc(x.copie, x.valore), 'mancavano' + (x.titoli != null ? ` · ${fmtN(x.titoli)} titoli` : ''))
+        + (x.ordini == null ? '' : `<div class="muto">${pesoManc(x.copie, x.ordini) ?? '—'} degli ordini a copie, ${pesoManc(x.valore, x.ordini_v) ?? '—'} a valore</div>`)
+        + (x.nuove == null ? '<div class="muto">copie nuove non rilevate</div>' : riga('var(--serie-2)', '+' + fmtManc(x.nuove, x.nuove_v), 'nuove') + riga('var(--tipo-classico)', '−' + fmtManc(x.uscite, x.uscite_v), 'uscite'));
+      tip.classList.remove('hidden');
+      const bb = box.getBoundingClientRect(); tip.style.left = Math.min(Math.max(0, ev.clientX - bb.left + 12), bb.width - tip.offsetWidth) + 'px'; tip.style.top = '8px';
+    };
+    q.onpointerleave = () => tip.classList.add('hidden');
+    q.onclick = () => { MANC.giorno = x.data; MANC.aperto = null; disegnaMancanti(); caricaMancGiorno(); };
+  });
+  disegnaMancKpi();
+}
+// Peso di ciò che manca sul totale degli ordini aperti quel giorno (impegnato + prenotato); null con i filtri EAN e clienti
+const pesoManc = (n, d) => d == null || !Number(d) ? null : (Number(n) / Number(d) * 100).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+function disegnaMancKpi(){
+  const g = MANC.dati.giorni, i = g.findIndex(x => x.data === MANC.giorno), x = g[i], box = $('a-manc-kpi');
+  if (!x) { box.innerHTML = ''; return; }
+  const p = g.find(y => y.data === x.prec), kpi = (l, n, s) => `<div class="kpi"><div class="kpi-l">${l}</div><div class="kpi-n">${n}</div><div class="kpi-s">${s}</div></div>`;
+  // Quello che non è né ordine nuovo né uscita: titoli passati da uno stato all'altro (per esempio da ristampa a disponibile)
+  const c = MANC.u === 'c', cambio = p && x.nuove != null ? c ? x.copie - p.copie - x.nuove + x.uscite : x.valore - p.valore - x.nuove_v + x.uscite_v : 0;
+  const pc = pesoManc(x.copie, x.ordini), pv = pesoManc(x.valore, x.ordini_v);
+  const peso = pc == null ? kpi('Peso sugli ordini del giorno', '—', 'Non disponibile con i filtri EAN e clienti o senza ordini.')
+    : `<div class="kpi"><div class="kpi-l">Peso sugli ordini del giorno</div><div class="manc-peso"><div><div class="kpi-n">${pc}</div><div class="kpi-s">a copie, su ${fmtN(Math.round(x.ordini))}</div></div>
+        <div><div class="kpi-n">${pv ?? '—'}</div><div class="kpi-s">a valore, su ${fmtEuro0(x.ordini_v)}</div></div></div><div class="kpi-s">Ordini aperti quel mattino: impegnato più prenotato</div></div>`;
+  box.innerHTML = kpi(`Mancavano ${esc(giornoLungo(x.data))}`, fmtManc(x.copie, x.valore), [x.titoli != null ? fmtN(x.titoli) + ' titoli' : '', c ? fmtEuro0(x.valore) : fmtN(x.copie) + ' copie'].filter(Boolean).join(' · ')) + peso
+    + (x.nuove == null ? kpi('Copie nuove', '—', 'Non rilevate: manca il dettaglio per cliente del giorno prima.')
+      : kpi('Nuove, entrate nel giorno', '+' + fmtManc(x.nuove, x.nuove_v), `${fmtN(x.nuove_titoli)} titoli · ${fmtN(x.nuove_clienti)} clienti · dopo la fotografia del ${fmtGiorno(x.prec)}`)
+        + kpi('Uscite nel giorno', '−' + fmtManc(x.uscite, x.uscite_v), 'Arrivate e assegnate, oppure annullate' + (Math.abs(cambio) >= 1 ? ` · ${cambio > 0 ? '+' : '−'}${fmtManc(Math.abs(cambio), Math.abs(cambio))} per titoli che hanno cambiato stato` : '')));
+}
+async function caricaMancGiorno(){
+  const g = MANC.giorno, box = $('a-manc-elenco');
+  if (!g) { box.innerHTML = ''; return; }
+  const args = { ...filtriManc(), p_data: g }, chiave = JSON.stringify(args);
+  if (MANC.gChiave === chiave && MANC.titoli) return disegnaMancElenco();
+  MANC.gChiave = chiave; MANC.titoli = null;
+  box.innerHTML = '<p class="nota">Carico i titoli…</p>';
+  let t, n;
+  try { [t, n] = await Promise.all([rpc('msg_mancanti_titoli_giorno', args), rpc('msg_mancanti_clienti_giorno', { ...args, p_solo_nuove: true })]); } catch (e) { console.warn(e); t = null; }
+  if (MANC.gChiave !== chiave) return;
+  if (!t) { MANC.gChiave = null; box.innerHTML = TROPPO; return; }
+  MANC.titoli = t; MANC.nuovi = n || [];
+  disegnaMancElenco();
+}
+const clienteManc = c => { if (!MANC.cli || MANC.cliN !== an.tuttiClienti.length) { MANC.cli = new Map(an.tuttiClienti.map(k => [k.codice_cliente, k])); MANC.cliN = an.tuttiClienti.length; } return MANC.cli.get(c) || {}; };
+// I nuovi ordini del giorno sommati per cliente: [ean, cliente, copie, valore, nuove]
+function mancPerCliente(){
+  const m = new Map();
+  MANC.nuovi.forEach(([ean, c, copie, valore, nuove]) => { const y = m.get(c) || { chiave: c, nuove: 0, valore: 0, titoli: 0, righe: [] };
+    y.nuove += Number(nuove); y.valore += Number(valore) * nuove / copie; y.titoli++; y.righe.push([ean, nuove]); m.set(c, y); });
+  return [...m.values()].map(y => { const k = clienteManc(y.chiave); return { ...y, nome: k.ragione_sociale || 'Cliente ' + y.chiave, sotto: [y.chiave, k.citta, k.gruppo, k.canale_gruppo].filter(Boolean).join(' · ') }; });
+}
+// I titoli del giorno sommati per editore
+function mancPerEditore(){
+  const m = new Map();
+  MANC.titoli.forEach(x => { const k = x.editore_cod || '', y = m.get(k) || { chiave: k, nome: x.editore_des || k || 'Senza editore', account: accountPren(x), copie: 0, valore: 0, nuove: 0, titoli: 0, righe: [] };
+    y.copie += Number(x.copie); y.valore += Number(x.valore); y.nuove += Number(x.nuove); y.titoli++; y.righe.push(x); m.set(k, y); });
+  return [...m.values()].map(y => ({ ...y, sotto: [y.chiave, y.account].filter(Boolean).join(' · ') }));
+}
+const RIGHE_MANC = 300;
+function disegnaMancElenco(){
+  const box = $('a-manc-elenco'), v = MANC.vista, [col, dir] = MANC.ord[v];
+  const tutti = v === 'titoli' ? MANC.titoli.map(x => ({ ...x, chiave: x.ean, nome: x.titolo || x.ean })) : v === 'editori' ? mancPerEditore() : mancPerCliente();
+  const val = x => col === 'nome' ? x.nome.toLowerCase() : col === 'manca_dal' ? x.manca_dal || '9999' : Number(x[col] || 0);
+  tutti.sort((a, b) => { const p = val(a), q = val(b); return (p < q ? -1 : p > q ? 1 : 0) * dir || Number(b.copie || b.nuove) - Number(a.copie || a.nuove); });
+  const th = (c, t, num = true) => `<th class="ord${num ? ' num' : ''}" data-col="${c}" title="Clic per ordinare, di nuovo per invertire">${t}${col === c ? (dir < 0 ? ' ↓' : ' ↑') : ''}</th>`;
+  const nuove = MANC.dati.giorni.find(x => x.data === MANC.giorno)?.nuove != null;
+  const riga = x => v === 'titoli' ? `<td><div class="nm">${esc(x.nome)}</div><div class="kpi-s">${esc([x.ean, x.autore, x.editore_des].filter(Boolean).join(' · '))}</div></td>
+      <td class="num"><b>${fmtN(Number(x.copie))}</b></td><td class="num">${fmtEuro0(x.valore)}</td><td class="num">${Number(x.nuove) ? `<b class="manc-nuove">+${fmtN(Number(x.nuove))}</b>` : nuove ? '' : '—'}</td>
+      <td class="num">${fmtN(Number(x.clienti))}</td><td>${x.manca_dal ? fmtGiorno(x.manca_dal) : '—'}</td>`
+    : v === 'editori' ? `<td><div class="nm">${esc(x.nome)}</div><div class="kpi-s">${esc(x.sotto)}</div></td><td class="num"><b>${fmtN(x.copie)}</b></td><td class="num">${fmtEuro0(x.valore)}</td>
+      <td class="num">${x.nuove ? `<b class="manc-nuove">+${fmtN(x.nuove)}</b>` : nuove ? '' : '—'}</td><td class="num">${fmtN(x.titoli)}</td>`
+    : `<td><div class="nm">${esc(x.nome)}</div><div class="kpi-s">${esc(x.sotto)}</div></td><td class="num"><b class="manc-nuove">+${fmtN(x.nuove)}</b></td><td class="num">${fmtEuro0(x.valore)}</td><td class="num">${fmtN(x.titoli)}</td>`;
+  const b = (k, t) => `<button type="button" class="btn btn-sec btn-sm${v === k ? ' attivo' : ''}" data-vista="${k}" aria-pressed="${v === k}">${t}</button>`;
+  box.innerHTML = `<div class="viz-testa" style="margin-top:14px"><h3 class="rese-h" style="margin:0">${{ titoli: 'Titoli che mancavano', editori: 'Copie mancanti per editore', clienti: 'Nuovi ordini per cliente' }[v]}, ${esc(giornoLungo(MANC.giorno))}</h3>
+      <span class="avv-azioni" style="margin:0">${b('titoli', 'Titoli')}${b('editori', 'Per editore')}${b('clienti', 'Nuovi ordini per cliente')}<button type="button" class="btn btn-sec btn-sm" id="a-manc-xls">⬇ Scarica Excel</button></span></div>
+    <p class="sub">${fmtN(tutti.length)} ${v}${tutti.length > RIGHE_MANC ? `, qui i primi ${RIGHE_MANC}: tutti in Excel` : ''}. ${v === 'titoli' ? 'Clic su un titolo per vedere chi lo aspetta.' : v === 'editori' ? 'Clic su un editore per vedere i suoi titoli.' : 'Clic su un cliente per vedere i titoli che ha ordinato.'}</p>`
+    + (!tutti.length ? `<p class="nota">${v === 'clienti' ? nuove ? 'Nessun ordine nuovo in questo giorno.' : 'Ordini nuovi non rilevati in questo giorno.' : 'Nessun titolo con questi filtri.'}</p>`
+      : `<div class="tbl-wrap" style="max-height:520px;"><table class="classifica tab-gest"><thead><tr>${v === 'titoli' ? th('nome', 'Titolo', false) + th('copie', 'Copie mancanti') + th('valore', 'Valore') + th('nuove', 'Nuove nel giorno') + th('clienti', 'Clienti') + th('manca_dal', 'Manca dal', false)
+        : v === 'editori' ? th('nome', 'Editore', false) + th('copie', 'Copie mancanti') + th('valore', 'Valore') + th('nuove', 'Nuove nel giorno') + th('titoli', 'Titoli')
+        : th('nome', 'Cliente', false) + th('nuove', 'Copie nuove') + th('valore', 'Valore') + th('titoli', 'Titoli')}</tr></thead><tbody>`
+        + tutti.slice(0, RIGHE_MANC).map(x => `<tr class="cliccabile${MANC.aperto === x.chiave ? ' sel' : ''}" data-k="${esc(x.chiave)}" aria-expanded="${MANC.aperto === x.chiave}">${riga(x)}</tr>`).join('') + '</tbody></table></div>');
+  box.querySelectorAll('[data-vista]').forEach(q => q.onclick = () => { MANC.vista = q.dataset.vista; MANC.aperto = null; disegnaMancElenco(); });
+  box.querySelectorAll('th.ord').forEach(q => q.onclick = () => { const c = q.dataset.col; MANC.ord[v] = [c, col === c ? -dir : c === 'nome' || c === 'manca_dal' ? 1 : -1]; disegnaMancElenco(); });
+  box.querySelectorAll('tr[data-k]').forEach(tr => tr.onclick = () => apriMancRiga(tr, tutti.find(x => x.chiave === tr.dataset.k)));
+  $('a-manc-xls').onclick = excelMancanti;
+}
+// Dettaglio sotto la riga: i clienti che aspettano il titolo, i titoli dell'editore oppure i titoli ordinati dal cliente
+async function apriMancRiga(tr, x){
+  const corpo = tr.parentElement, stessa = MANC.aperto === x.chiave;
+  corpo.querySelector('.manc-dett')?.remove();
+  corpo.querySelectorAll('tr.sel').forEach(q => { q.classList.remove('sel'); q.setAttribute('aria-expanded', 'false'); });
+  MANC.aperto = stessa ? null : x.chiave;
+  if (stessa) return;
+  tr.classList.add('sel'); tr.setAttribute('aria-expanded', 'true');
+  const d = document.createElement('tr'); d.className = 'manc-dett';
+  const mostra = h => { d.innerHTML = `<td colspan="${tr.children.length}">${h}</td>`; };
+  mostra('<p class="nota">Carico…</p>'); tr.after(d);
+  if (MANC.vista === 'editori') return mostra(`<ul>${x.righe.slice(0, 200).map(y => `<li><b>${fmtN(Number(y.copie))}</b> ${esc(y.titolo || y.ean)} <span class="muto">${esc(y.ean)}</span>${Number(y.nuove) ? ` <b class="manc-nuove">+${fmtN(Number(y.nuove))} nuove</b>` : ''}</li>`).join('')}${x.righe.length > 200 ? `<li>e altri ${fmtN(x.righe.length - 200)} titoli, tutti in Excel</li>` : ''}</ul>`);
+  if (MANC.vista === 'clienti') { const t = new Map(MANC.titoli.map(y => [y.ean, y]));
+    return mostra(`<ul>${x.righe.sort((a, b) => b[1] - a[1]).map(([e, n]) => `<li><b class="manc-nuove">+${fmtN(Number(n))}</b> ${esc(t.get(e)?.titolo || e)} <span class="muto">${esc([e, t.get(e)?.editore_des].filter(Boolean).join(' · '))}</span></li>`).join('')}</ul>`); }
+  let r;
+  try { r = await rpc('msg_mancanti_clienti_giorno', { ...filtriManc(), p_data: MANC.giorno, p_ean: x.ean, p_solo_nuove: false }); } catch (e) { console.warn(e); return mostra(TROPPO); }
+  mostra(!r?.length ? '<p class="nota">Dettaglio per cliente non disponibile per questo giorno.</p>'
+    : `<ul>${r.slice(0, 200).map(([, c, n, , nu]) => { const k = clienteManc(c); return `<li><b>${fmtN(Number(n))}</b> ${esc(k.ragione_sociale || 'Cliente ' + c)} <span class="muto">${esc([k.citta, k.gruppo].filter(Boolean).join(' · '))}</span>${Number(nu) ? ` <b class="manc-nuove">+${fmtN(Number(nu))} nuove</b>` : ''}</li>`; }).join('')}${r.length > 200 ? `<li>e altri ${fmtN(r.length - 200)} clienti</li>` : ''}</ul>`);
+}
+async function excelMancanti(){
+  const b = $('a-manc-xls'), g = MANC.giorno, d8 = dataExcel(g), t = new Map(MANC.titoli.map(x => [x.ean, x])), cent = v => Math.round(Number(v) * 100) / 100; b.disabled = true;
+  await scaricaExcel(`mancanti_${MANC.senza ? 'senza_giacenza' : 'prenotato'}_${g}`, 'Titoli', ['Giorno', 'Account', 'Editore', 'Cod. editore', 'EAN', 'Titolo', 'Autore', 'Pubblicazione', 'Stato', 'Manca dal', 'Copie mancanti', 'Valore', 'Copie nuove nel giorno', 'Clienti'],
+    MANC.titoli.map(x => [d8, accountPren(x), x.editore_des, x.editore_cod, x.ean, x.titolo, x.autore, dataExcel(x.data_pubblicazione), x.stato, dataExcel(x.manca_dal), Number(x.copie), cent(x.valore), Number(x.nuove), Number(x.clienti)]),
+    [['Per editore', ['Giorno', 'Account', 'Editore', 'Cod. editore', 'Titoli', 'Copie mancanti', 'Valore', 'Copie nuove nel giorno'],
+      mancPerEditore().sort((a, b) => b.copie - a.copie).map(y => [d8, y.account, y.nome, y.chiave, y.titoli, y.copie, cent(y.valore), y.nuove])],
+    ['Nuovi ordini per cliente', ['Giorno', 'EAN', 'Titolo', 'Editore', 'Canale', 'Gruppo cliente', 'Cod. cliente', 'Cliente', 'Città', 'Copie nuove', 'Copie totali in attesa'],
+      MANC.nuovi.map(([e, c, n, , nu]) => { const k = clienteManc(c), x = t.get(e) || {}; return [d8, e, x.titolo, x.editore_des, k.canale_gruppo, k.gruppo, c, k.ragione_sociale, k.citta, Number(nu), Number(n)]; })],
+    ['Giorno per giorno', ['Giorno', 'Titoli', 'Copie mancanti', 'Valore', 'Copie nuove', 'Copie uscite', 'Ordini aperti, copie', 'Ordini aperti, valore', 'Peso % a copie', 'Peso % a valore'],
+      MANC.dati.giorni.map(x => { const q = (n, d) => Number(d) ? Math.round(n / d * 1000) / 10 : null; return [dataExcel(x.data), x.titoli, Number(x.copie), cent(x.valore), x.nuove, x.uscite, x.ordini, x.ordini == null ? null : cent(x.ordini_v), q(x.copie, x.ordini), q(x.valore, x.ordini_v)]; })]]);
+  b.disabled = false;
 }
 
 /* Avviso agli account: titoli disponibili ma senza copie in magazzino, con ordini in attesa oltre la soglia e non ancora

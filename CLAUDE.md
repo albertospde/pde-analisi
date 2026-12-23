@@ -45,6 +45,13 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   (`scaricaPren`, con Annulla; non tocca quelli con la data passata). L'Excel compilato (In arrivo il, Escludi, Nota) si ricarica con
   `msg_prenotato_carica` (prima prova, poi conferma; casella vuota = non cambia). Elenchi: nuovi in alto, già segnalati in basso
   (`gruppoPren`). Data di arrivo passata e titolo ancora senza copie: finestra una volta al giorno (`avvisaRitardi`) e riquadro rosso.
+- Cosa manca in magazzino, giorno per giorno (dal 23/12/2026, `docs/sql/2026-12-23-mancanti-giornaliero.sql`, `caricaMancanti` / `MANC` in
+  `index.html`, foglio Avanzamento evasioni): storico del prenotato dal 16/12, per cliente dal 22/12 (ordini nuovi dal 23/12). Il job
+  `mancanti-storico` (`_msg_mancanti_aggiorna`) dopo il giro del mattino salva solo i cambiamenti, righe valide da `dal` ad `al`:
+  `msg_mancanti_titoli`, `msg_mancanti_clienti`, `msg_mancanti_impegnato` (per editore), `msg_mancanti_foto` (giorni letti). Nuove e uscite = differenza
+  cliente per cliente con la fotografia prima (dentro anche chi passa da impegnato a prenotato e chi esce dai 100 giorni del portafoglio).
+  Peso = mancanti / (impegnato senza spediti + tutto il prenotato): non c'è con i filtri EAN e clienti. Si apre su "Senza giacenza"
+  (stato vendita 1 o 2, risposta 1); fuori i titoli esclusi oggi, anche nei giorni passati. Il portafoglio dei giorni prima non si può rileggere.
 - Avanzamento giornata (dal 10/12/2026, `docs/sql/2026-12-10-fornito-oggi.sql`): `impegnato-sync` con `{foto: true}`
   fotografa ogni 15 minuti (job pg_cron `portafoglio-foto`, 5-20 UTC) i totali del portafoglio ordini in
   `msg_portafoglio_foto`. Il portale non dà la data di evasione: fornito di oggi = ultima foto − prima foto del giorno
