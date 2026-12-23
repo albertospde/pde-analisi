@@ -2923,12 +2923,16 @@ const oltreSoglia = r => { const so = sogliaAvviso(); return Number(r.copie) >= 
 const dataMail = () => oggiIso().split('-').reverse().join('/');
 const firmaMail = () => { try { const f = localStorage.getItem('pde-analisi-firma'); if (f) return f; } catch (e) {}
   return (an.utente || '').split('@')[0].split(/[._-]/).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)).join(' ') + '\nPDE\n' + (an.utente || ''); };
+// Nomi da scrivere agli editori, per codice, dove quello dell'app è "EDITORE COD. …" o il nome di una collana (dal portale
+// Messaggerie, B14 da Alberto). Solo nelle mail: nel resto della pagina i nomi non cambiano
+const NOMI_MAIL = { '456': 'CORTINA MED.', '515': 'NET', '710': 'LA NUOVA FRONTIERA', '747': 'CENTO AUTORI EDIZIONI', '753': 'BECCO GIALLO',
+  '853': 'BEAT MINIMUM FAX', '952': 'DONZELLI EDITORE', 'B14': 'CAIRO (B14)', 'C45': 'TRECCANI DEFINIZIONE', 'C94': 'SAVE YOUR BOOK SRL' };
 // Tutti i titoli senza giacenza dell'account per editore, dal più ordinato; non seguono i filtri EAN e clienti (serve il totale)
 async function editoriMail(account){
   const args = { p_codici: codiciEvasioni(), p_ean: null, p_clienti: null };
   const righe = (await Promise.all(['1', '2'].map(sv => rpc('msg_prenotato_gestione', { ...args, p_sv: sv, p_re: '1' })))).flatMap(x => x || []);
   const di = new Map(an.tuttiEditori.flatMap(e => codiciPortale((e.codici || '').split(', ').filter(Boolean)).map(c => [c, e.editore]))), m = new Map();
-  righe.filter(r => !r.escluso && accountPren(r) === account).forEach(r => { const n = di.get(r.editore_cod) || r.editore_des || r.editore_cod; m.set(n, [...(m.get(n) || []), r]); });
+  righe.filter(r => !r.escluso && accountPren(r) === account).forEach(r => { const n = NOMI_MAIL[r.editore_cod] || di.get(r.editore_cod) || r.editore_des || r.editore_cod; m.set(n, [...(m.get(n) || []), r]); });
   return [...m].map(([nome, l]) => ({ nome, righe: l.sort((a, b) => b.copie - a.copie) })).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
 }
 async function excelMail(ExcelJS, logo, { nome, righe }){

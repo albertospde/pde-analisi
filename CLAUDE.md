@@ -49,6 +49,7 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   rosso); nell'elenco per stato si leggono (`fermo` in `tabellaPrenotati`). Gli altri stati si modificano ancora lì.
   Mail agli editori (`apriMail`, `excelMail`, `creaEml`): con un account scelto, un .eml per editore (bozza di Outlook, `X-Unsent`) con Excel
   da compilare; tutti i titoli senza giacenza o solo oltre la soglia, mai clienti, valori o note interne. Scaricarle segna i titoli come segnalati.
+  Nomi corretti solo per le mail in `NOMI_MAIL`, per codice.
   Destinatari non ancora dati da Alberto: vanno in una tabella del database, mai nel codice (repo pubblico).
   BookUp, Consultazione titoli, mostra la data ("Data prevista arrivo copie in magazzino") con `msg_arrivi_previsti(p_eans)`
   (`docs/sql/2026-12-23-arrivi-per-bookup.sql`): solo EAN e data, solo finché il titolo manca; la vedono tutti gli utenti di BookUp, agenti compresi (scelta di Alberto, 23/12/2026).
