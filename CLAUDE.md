@@ -45,6 +45,11 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   (`scaricaPren`, con Annulla; non tocca quelli con la data passata). L'Excel compilato (In arrivo il, Escludi, Nota) si ricarica con
   `msg_prenotato_carica` (prima prova, poi conferma; casella vuota = non cambia). Elenchi: nuovi in alto, già segnalati in basso
   (`gruppoPren`). Data di arrivo passata e titolo ancora senza copie: finestra una volta al giorno (`avvisaRitardi`) e riquadro rosso.
+  Dal 23/12/2026 le date dei titoli senza giacenza si cambiano solo in "Titoli da segnalare agli editori" (i non arrivati solo nel riquadro
+  rosso); nell'elenco per stato si leggono (`fermo` in `tabellaPrenotati`). Gli altri stati si modificano ancora lì.
+  Mail agli editori (`apriMail`, `excelMail`, `creaEml`): con un account scelto, un .eml per editore (bozza di Outlook, `X-Unsent`) con Excel
+  da compilare; tutti i titoli senza giacenza o solo oltre la soglia, mai clienti, valori o note interne. Scaricarle segna i titoli come segnalati.
+  Destinatari non ancora dati da Alberto: vanno in una tabella del database, mai nel codice (repo pubblico).
 - Cosa manca in magazzino, giorno per giorno (dal 23/12/2026, `docs/sql/2026-12-23-mancanti-giornaliero.sql`, `caricaMancanti` / `MANC` in
   `index.html`, foglio Avanzamento evasioni, solo per i tre gestori): storico del prenotato dal 16/12, per cliente dal 22/12 (ordini nuovi dal 23/12). Il job
   `mancanti-storico` (`_msg_mancanti_aggiorna`) dopo il giro del mattino salva solo i cambiamenti, righe valide da `dal` ad `al`:

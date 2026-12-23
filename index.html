@@ -373,6 +373,9 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .avv-azioni{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px;}
 .avv-ritardo{border:1px solid var(--giu);border-radius:12px;padding:12px 14px;margin:0 0 14px;} .avv-ritardo h3{margin:0;color:var(--giu);}
 #pren-dlg{width:620px;} #pren-dlg .corpo{max-height:50vh;overflow:auto;font-size:13px;margin-bottom:14px;} #pren-dlg .corpo p{margin:0 0 8px;} #pren-dlg ul{margin:0 0 10px;padding-left:18px;} #pren-dlg li{margin:4px 0;}
+#mail-dlg{width:620px;font-size:13px;} #mail-dlg .riga{display:flex;align-items:center;gap:8px;margin:10px 0 6px;font-weight:600;} #mail-dlg select{width:auto;flex:1;min-width:0;}
+#mail-dlg [data-elenco]{max-height:32vh;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:6px 10px;} #mail-dlg [data-elenco] label{display:flex;gap:8px;align-items:center;padding:4px 0;cursor:pointer;} #mail-dlg [data-elenco] input{width:auto;} #mail-dlg [data-elenco] small{margin-left:auto;color:var(--muted);white-space:nowrap;}
+#mail-dlg .firma{display:block;margin:12px 0;font-weight:600;} #mail-dlg textarea{display:block;width:100%;margin-top:6px;font:inherit;font-weight:400;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px;resize:vertical;}
 .avviso-fatto{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:80;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 32px);background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:10px 14px;box-shadow:var(--shadow);font-size:13px;}
 .avv-soglia{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;color:var(--muted);} .avv-soglia select{width:auto;padding:4px 8px;font-size:12px;}
 body.non-gestore [data-view=sftp],body.solo-account [data-view=sftp],body.non-gestore .solo-gestori,body.solo-account .solo-gestori,body.solo-account .foglio-btn:not([data-foglio=evasioni]),body.solo-account .f-box:has(#f-account),body.senza-service #f-box-promo{display:none;}
@@ -601,6 +604,13 @@ td.muto{color:var(--muted);}
 <!-- Cambio password (stesso account del PDE Hub) -->
 <!-- Titoli a giacenza zero: avviso dei non arrivati e conferma del caricamento -->
 <dialog class="pwd-dlg" id="pren-dlg"><h2></h2><div class="corpo"></div><div class="azioni"><button type="button" class="btn btn-sec" data-no></button><button type="button" class="btn btn-primary" data-si></button></div></dialog>
+<dialog class="pwd-dlg" id="mail-dlg"><h2></h2>
+  <p class="nota">Una mail per editore, con il suo Excel già allegato. Apri i file scaricati: si aprono in Outlook come bozze, aggiungi il destinatario e invia.</p>
+  <label class="riga">Titoli nell'Excel <select data-quali></select></label>
+  <div class="riga">Editori <button type="button" class="btn btn-sec btn-sm" data-tutti>Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno>Nessuno</button></div>
+  <div data-elenco></div>
+  <label class="firma">Firma (resta salvata su questo computer)<textarea rows="4" maxlength="1000"></textarea></label>
+  <div class="azioni"><button type="button" class="btn btn-sec" data-no>Annulla</button><button type="button" class="btn btn-primary" data-si></button></div></dialog>
 <input type="file" id="pren-file" accept=".xlsx,.xls,.csv" class="hidden" aria-label="Excel con date ed esclusioni">
 <dialog class="pwd-dlg" id="pwd-dlg">
   <form method="dialog" id="pwd-form">
@@ -749,7 +759,7 @@ td.muto{color:var(--muted);}
      </div>
      <!-- Foglio Avanzamento evasioni: segue solo il filtro editori -->
      <div id="foglio-evasioni" data-foglio="evasioni" class="hidden">
-      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Cosa parte e cosa manca?</b> È la fotografia degli ordini di stamattina presto, fissa per la giornata.</li><li><b>Impegnato</b>: ordini in lavorazione, con le copie assegnate. <b>Prenotato</b>: ordini che aspettano le copie.</li><li>Nel prenotato clicca un motivo per vedere i titoli; più in basso clicca un account per i titoli da segnalare agli editori.</li><li>Quando scarichi l’Excel dei titoli senza giacenza, i titoli diventano <b>Segnalati</b>. Nel file compila <b>In arrivo il</b>, <b>Escludi</b> (SI/NO) e <b>Nota</b>, poi usa <b>Carica Excel</b>.</li><li class="solo-gestori"><b>Cosa manca in magazzino, giorno per giorno</b>: clicca un giorno del grafico per vedere i titoli che mancavano, le copie nuove e chi le ha ordinate.</li><li><b>Attenzione:</b> Escludi, Segnalato, In arrivo il e Nota si salvano subito e li vedono tutti.</li></ul>
+      <details class="guida-foglio"><summary>Come si usa questo foglio</summary><div><ul><li><b>Cosa parte e cosa manca?</b> È la fotografia degli ordini di stamattina presto, fissa per la giornata.</li><li><b>Impegnato</b>: ordini in lavorazione, con le copie assegnate. <b>Prenotato</b>: ordini che aspettano le copie.</li><li>Nel prenotato clicca un motivo per vedere i titoli; più in basso clicca un account per i titoli da segnalare agli editori.</li><li>Quando scarichi l’Excel dei titoli senza giacenza, i titoli diventano <b>Segnalati</b>. Nel file compila <b>In arrivo il</b>, <b>Escludi</b> (SI/NO) e <b>Nota</b>, poi usa <b>Carica Excel</b>.</li><li><b>Mail agli editori</b>: filtra o clicca un account e premi <b>Crea e scarica mail</b>. Una bozza per editore, con il suo Excel da compilare già allegato.</li><li class="solo-gestori"><b>Cosa manca in magazzino, giorno per giorno</b>: clicca un giorno del grafico per vedere i titoli che mancavano, le copie nuove e chi le ha ordinate.</li><li><b>Attenzione:</b> Escludi, Segnalato, In arrivo il e Nota si salvano subito e li vedono tutti.</li></ul>
         <p><a href="guida/#evasioni" target="_blank" rel="noopener">Guida completa con le immagini</a> · <a href="guida/PDE-Analisi-guida.pdf" target="_blank" rel="noopener">PDF</a></p></div></details>
       <p class="nota hidden" id="a-imp-vuoto" style="padding:30px 0;">Nessun dato sull'impegnato per gli editori scelti.</p>
       <!-- Impegnato: fotografia del portafoglio ordini Messaggerie presa ogni mattina presto (edge function impegnato-sync) -->
@@ -779,7 +789,9 @@ td.muto{color:var(--muted);}
         <div class="viz-testa"><h2>⚠ Titoli da segnalare agli editori</h2><div class="avv-soglia" id="a-avv-soglia"></div></div>
         <p class="sub" id="a-avv-sub"></p>
         <div class="avv-ritardo hidden" id="a-avv-ritardo"></div>
-        <div class="avv-azioni"><button type="button" class="btn btn-sec btn-sm" id="a-avv-tutti">⬇ Excel di tutti, anche già segnalati</button>
+        <p class="nota" id="a-avv-invito">Per creare le mail agli editori, filtra un account o cliccalo nella tabella.</p>
+        <div class="avv-azioni"><button type="button" class="btn btn-primary btn-sm hidden" id="a-avv-mail"></button>
+          <button type="button" class="btn btn-sec btn-sm" id="a-avv-tutti">⬇ Excel di tutti, anche già segnalati</button>
           <button type="button" class="btn btn-sec btn-sm" data-pren-carica>⬆ Carica Excel con date ed esclusioni</button></div>
         <div id="a-avv"></div>
         <div id="a-avv-titoli"></div>
@@ -2743,14 +2755,17 @@ async function caricaTitoliPrenotati(codici, stato){
 }
 function disegnaTitoliPrenotati(el, sigla, titolo, sotto){
   const box = $('a-prenotato-titoli');
+  // Titoli senza giacenza: segnalazione, date e note si cambiano solo in "Titoli da segnalare agli editori"; qui si leggono
+  const fermo = !!an.prenEsclusi && prenDaRifornire(...sigla.split('-'));
   box.innerHTML = `<div class="viz-testa" style="margin-top:14px"><h3 class="rese-h" style="margin:0">${esc(titolo)}</h3>
       <span class="avv-azioni" style="margin:0"><button type="button" class="btn btn-sec btn-sm" id="a-pren-csv">⬇ Scarica Excel</button>
-      ${an.prenEsclusi ? '<button type="button" class="btn btn-sec btn-sm" data-pren-carica>⬆ Carica Excel con date ed esclusioni</button>' : ''}</span></div>
-    <p class="sub">${esc(sotto)}</p><div id="a-pren-tab"></div>`;
+      ${fermo ? '<button type="button" class="btn btn-sec btn-sm" id="a-pren-vai">✎ Aggiorna le date</button>' : an.prenEsclusi ? '<button type="button" class="btn btn-sec btn-sm" data-pren-carica>⬆ Carica Excel con date ed esclusioni</button>' : ''}</span></div>
+    <p class="sub">${esc(sotto)}${fermo ? ' Qui le date si leggono: si cambiano più sotto, in «Titoli da segnalare agli editori».' : ''}</p><div id="a-pren-tab"></div>`;
+  if (fermo) $('a-pren-vai').onclick = () => $('a-card-avviso').scrollIntoView({ behavior: 'smooth', block: 'start' });
   // La segnalazione all'editore serve solo per i titoli senza copie: non per quelli non ancora usciti
   const segnala = !!an.prenEsclusi && !sigla.startsWith('0-');
   if (segnala) el = ordinaPren(el);
-  tabellaPrenotati($('a-pren-tab'), el, { escludi: !!an.prenEsclusi, segnala });
+  tabellaPrenotati($('a-pren-tab'), el, { escludi: !!an.prenEsclusi, segnala, fermo });
   // La segnalazione automatica vale solo per i titoli senza giacenza: gli altri stati (ristampa, esauriti…) non si chiedono all'editore
   $('a-pren-csv').onclick = () => scaricaPren(`prenotato_${sigla}`, el, segnala && prenDaRifornire(...sigla.split('-')));
 }
@@ -2774,7 +2789,7 @@ const GRUPPI_PREN = ['Nuovi da segnalare', 'Non ancora arrivati: aggiorna la dat
 const gruppoPren = r => r.escluso ? 4 : !r.segnalato_il ? 0 : r.valida ? 3 : r.arrivo ? 1 : 2;
 const ordinaPren = l => [...l].sort((a, b) => gruppoPren(a) - gruppoPren(b));   // dentro il gruppo resta l'ordine per copie
 const RIGHE_PREN = 1000;   // oltre, la tabella si apre a richiesta: con migliaia di campi il browser rallenta
-function tabellaPrenotati(box, righe, { escludi, segnala, gruppi = segnala, tutte = false }){
+function tabellaPrenotati(box, righe, { escludi, segnala, fermo = false, gruppi = segnala, tutte = false }){
   if (!righe.length) { box.innerHTML = '<p class="nota">Nessun titolo.</p>'; return; }
   const dt = d => d ? fmtGiorno(String(d).slice(0, 10)) : '—';
   const chiHa = r => r.segnalato_il ? `il ${dt(r.segnalato_il)}${r.segnalato_da ? ' da ' + esc(r.segnalato_da.split('@')[0]) : ''}` : '';
@@ -2788,14 +2803,16 @@ function tabellaPrenotati(box, righe, { escludi, segnala, gruppi = segnala, tutt
         <td><div class="nm">${esc(r.titolo || '')}</div><div class="kpi-s">${esc([r.ean, r.autore, r.editore_des, r.data_pubblicazione && 'uscita ' + dt(r.data_pubblicazione)].filter(Boolean).join(' · '))}</div></td>
         <td class="num"><b>${fmtN(Number(r.copie))}</b></td><td class="num">${fmtEuro0(r.valore)}</td><td class="num">${fmtN(Number(r.clienti))}</td>
         <td><div>${dt(dal)}</div>${g == null ? '' : `<div class="gg${g >= 14 ? ' vecchio' : ''}">${g === 1 ? '1 giorno' : g + ' giorni'}</div>`}</td>
-        ${segnala ? `<td><label><input type="checkbox" data-f="segnalato"${r.valida ? ' checked' : ''}${no}> <span class="${cls}">${st}</span></label><div class="kpi-s" data-chi>${chiHa(r)}</div></td>
+        ${segnala && fermo ? `<td><span class="${cls}">${st}</span><div class="kpi-s">${chiHa(r)}</div></td><td>${dt(r.arrivo)}</td><td>${esc(r.nota || '')}</td>`
+        : segnala ? `<td><label><input type="checkbox" data-f="segnalato"${r.valida ? ' checked' : ''}${no}> <span class="${cls}">${st}</span></label><div class="kpi-s" data-chi>${chiHa(r)}</div></td>
         <td><input type="date" data-f="arrivo" aria-label="In arrivo il" value="${esc(r.arrivo || '')}"${no}></td>
         <td><input type="text" data-f="nota" aria-label="Nota" maxlength="300" value="${esc(r.nota || '')}"${no}></td>` : ''}</tr>`; }).join('') + '</tbody></table></div>'
     + (!tutte && righe.length > RIGHE_PREN ? `<p class="nota">Le prime ${fmtN(RIGHE_PREN)} righe su ${fmtN(righe.length)}; l'Excel le ha tutte. <button type="button" class="btn btn-sec btn-sm" data-tutte>Mostra tutte</button></p>` : '');
   const altre = box.querySelector('[data-tutte]');
-  if (altre) altre.onclick = () => tabellaPrenotati(box, righe, { escludi, segnala, gruppi, tutte: true });
-  // Lo stesso titolo può stare in più tabelle (non arrivati, account, elenco per stato): si aggiorna in tutte
+  if (altre) altre.onclick = () => tabellaPrenotati(box, righe, { escludi, segnala, fermo, gruppi, tutte: true });
+  // Lo stesso titolo può stare anche nell'elenco per stato, dove si legge soltanto (fermo): si aggiorna in tutte le tabelle
   box.querySelectorAll('tr[data-ean]').forEach(tr => { const r = righe[Number(tr.dataset.i)]; tr.pren = { r, mostra: segnala && (() => {
+    if (fermo) { const [st, cls] = statoSegnalazione(r), td = tr.children; td[6].innerHTML = `<span class="${cls}">${st}</span><div class="kpi-s">${chiHa(r)}</div>`; td[7].textContent = dt(r.arrivo); td[8].textContent = r.nota || ''; return; }
     const v = f => tr.querySelector(`[data-f="${f}"]`), [st, cls] = statoSegnalazione(r), sp = tr.querySelector('[data-f="segnalato"] + span');
     v('segnalato').checked = !!r.valida; v('arrivo').value = r.arrivo || ''; v('nota').value = r.nota || '';
     sp.textContent = st; sp.className = cls; tr.querySelector('[data-chi]').innerHTML = chiHa(r); }) }; });
@@ -2858,13 +2875,15 @@ async function excelPrenotati(nome, righe){
 /* Scarico dei titoli senza giacenza: a file scaricato i titoli risultano segnalati (con Annulla). Restano fuori quelli
    già segnalati, gli esclusi e quelli non arrivati alla data: lì serve una data nuova, non un'altra spunta. */
 async function scaricaPren(nome, righe, segna){
-  if (!await excelPrenotati(nome, righe) || !segna || !an.prenEsclusi) return;
+  if (await excelPrenotati(nome, righe) && segna && an.prenEsclusi) await segnaScaricati(righe, 'File scaricato');
+}
+async function segnaScaricati(righe, fatto){
   const eans = righe.filter(r => !r.escluso && !r.valida && !inRitardo(r)).map(r => r.ean);
-  if (!eans.length) return;
+  if (!eans.length) return avvisoFatto(fatto + '.');
   const spunta = si => ATTESA.segui(rpc('msg_prenotato_segnala', { p_eans: eans, p_segnalato: si, p_solo_spunta: true }).then(ricaricaPrenotato))
     .then(() => true, e => { console.warn(e); alert('Non salvato: ' + e.message); return false; });
   const quanti = eans.length === 1 ? '1 titolo risulta segnalato' : fmtN(eans.length) + ' titoli risultano segnalati';
-  if (await spunta(true)) avvisoFatto(`File scaricato: ${quanti} all'editore.`, async () => { if (await spunta(false)) avvisoFatto('Segnalazioni annullate.'); });
+  if (await spunta(true)) avvisoFatto(`${fatto}: ${quanti} all'editore.`, async () => { if (await spunta(false)) avvisoFatto('Segnalazioni annullate.'); });
 }
 // Messaggio in basso, con Annulla se serve; senza Annulla sparisce da solo
 function avvisoFatto(testo, annulla){
@@ -2883,6 +2902,118 @@ function chiediPren(titolo, corpo, si, no){
   d.querySelector('h2').textContent = titolo; d.querySelector('.corpo').innerHTML = corpo;
   bs.textContent = si || ''; bs.classList.toggle('hidden', !si); bn.textContent = no;
   return new Promise(ok => { let r = false; bs.onclick = () => { r = true; d.close(); }; bn.onclick = () => d.close(); d.onclose = () => ok(r); d.showModal(); });
+}
+
+/* Mail pronte per gli editori (dal 23/12/2026): una per editore, con l'Excel dei suoi titoli senza giacenza da compilare.
+   Una pagina web non può allegare file a una mail: si scarica un .eml che Outlook apre come bozza (X-Unsent: 1). Non parte nulla
+   finché non si preme Invia. L'Excel va fuori da PDE: niente clienti, valori o note interne. Quello che torna compilato si
+   ricarica con "Carica Excel con date ed esclusioni" (caricaFilePren). Mancano ancora i destinatari: gli indirizzi vanno nel
+   database, non qui (repo pubblico). */
+let excelJs = null;
+const caricaExcelJs = () => excelJs || (excelJs = new Promise((ok, ko) => {
+  const s = document.createElement('script');
+  s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+  s.integrity = 'sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz'; s.crossOrigin = 'anonymous';
+  s.onload = () => ok(window.ExcelJS); s.onerror = () => { excelJs = null; s.remove(); ko(new Error('Libreria Excel non caricata')); };
+  document.head.appendChild(s);
+}));
+// Account a cui si riferisce il tasto: quello dell'utente, l'unico scelto nel filtro o quello aperto nella tabella
+const accountMail = () => an.soloAccount || (an.f.account?.size === 1 ? nomeAccount([...an.f.account][0]) : an.avvAccount);
+const oltreSoglia = r => { const so = sogliaAvviso(); return Number(r.copie) >= so.copie && (giorniDa(r.dal || r.primo_ordine) || 0) >= so.giorni; };
+const dataMail = () => oggiIso().split('-').reverse().join('/');
+const firmaMail = () => { try { const f = localStorage.getItem('pde-analisi-firma'); if (f) return f; } catch (e) {}
+  return (an.utente || '').split('@')[0].split(/[._-]/).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)).join(' ') + '\nPDE\n' + (an.utente || ''); };
+// Tutti i titoli senza giacenza dell'account per editore, dal più ordinato; non seguono i filtri EAN e clienti (serve il totale)
+async function editoriMail(account){
+  const args = { p_codici: codiciEvasioni(), p_ean: null, p_clienti: null };
+  const righe = (await Promise.all(['1', '2'].map(sv => rpc('msg_prenotato_gestione', { ...args, p_sv: sv, p_re: '1' })))).flatMap(x => x || []);
+  const di = new Map(an.tuttiEditori.flatMap(e => codiciPortale((e.codici || '').split(', ').filter(Boolean)).map(c => [c, e.editore]))), m = new Map();
+  righe.filter(r => !r.escluso && accountPren(r) === account).forEach(r => { const n = di.get(r.editore_cod) || r.editore_des || r.editore_cod; m.set(n, [...(m.get(n) || []), r]); });
+  return [...m].map(([nome, l]) => ({ nome, righe: l.sort((a, b) => b.copie - a.copie) })).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
+}
+async function excelMail(ExcelJS, logo, { nome, righe }){
+  const wb = new ExcelJS.Workbook(); wb.creator = 'PDE Analisi'; wb.created = new Date();
+  const T = 6, d = iso => iso ? new Date(String(iso).slice(0, 10) + 'T00:00:00Z') : null, copie = righe.reduce((t, r) => t + Number(r.copie), 0);
+  const ws = wb.addWorksheet('Rotture di stock', { views: [{ state: 'frozen', ySplit: T, showGridLines: false }],
+    pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: `${T}:${T}` } });
+  ws.columns = [17, 50, 28, 13, 12, 14, 20, 34].map(width => ({ width }));
+  ws.getRow(1).height = 58;
+  ws.addImage(wb.addImage({ buffer: logo, extension: 'png' }), { tl: { col: 0.1, row: 0.1 }, ext: { width: 240, height: 65 } });
+  [[2, `Rotture di stock · ${nome}`, { size: 16, bold: true, color: { argb: 'FF0B2352' } }, 26],
+    [3, `Situazione al ${dataMail()} · ${righe.length === 1 ? '1 titolo' : fmtN(righe.length) + ' titoli'} · ${copie === 1 ? '1 copia' : fmtN(copie) + ' copie'} in ordine`, { size: 11, color: { argb: 'FF475569' } }, 18],
+    [4, 'Da compilare: la colonna gialla «Data prevista di arrivo» (gg/mm/aaaa). Se serve, aggiungete una nota.', { size: 11, bold: true, color: { argb: 'FF8A5300' } }, 18]]
+    .forEach(([n, testo, font, h]) => { ws.mergeCells(n, 1, n, 8); const c = ws.getCell(n, 1); c.value = testo; c.font = { name: 'Calibri', ...font }; c.alignment = { vertical: 'middle' }; ws.getRow(n).height = h; });
+  ws.addTable({ name: 'RottureDiStock', ref: 'A' + T, headerRow: true, style: { theme: 'TableStyleMedium2', showRowStripes: true },
+    columns: ['EAN', 'Titolo', 'Autore', 'Uscita', 'Copie in ordine', 'In ordine dal', 'Data prevista di arrivo', 'Note'].map(name => ({ name, filterButton: true })),
+    // Una data di arrivo già passata non si ripropone: va scritta quella nuova
+    rows: righe.map(r => [/^\d+$/.test(r.ean) ? Number(r.ean) : r.ean, r.titolo || '', r.autore || '', d(r.data_pubblicazione), Number(r.copie), d(r.dal || r.primo_ordine),
+      r.arrivo && r.arrivo >= oggiIso() ? d(r.arrivo) : null, null]) });
+  const testa = ws.getRow(T); testa.height = 32;
+  testa.eachCell(c => { c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } }; });
+  const lato = { style: 'thin', color: { argb: 'FFCBD5E1' } };
+  for (let n = T + 1; n <= T + righe.length; n++) for (let i = 1; i <= 8; i++) {
+    const c = ws.getCell(n, i);
+    c.border = { top: lato, left: lato, bottom: lato, right: lato };
+    c.alignment = { vertical: 'middle', wrapText: i === 2 || i === 3 || i === 8, horizontal: [1, 4, 5, 6, 7].includes(i) ? 'center' : 'left' };
+    if (i === 1) c.numFmt = '0';
+    if (i === 5) { c.numFmt = '#,##0'; c.font = { name: 'Calibri', size: 11, bold: true }; }
+    if (i === 4 || i === 6 || i === 7) c.numFmt = 'dd/mm/yyyy';
+    if (i === 7) { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF4C2' } };
+      c.dataValidation = { type: 'date', operator: 'greaterThan', allowBlank: true, formulae: [new Date(Date.UTC(2026, 0, 1))], showErrorMessage: true, errorTitle: 'Data non valida', error: 'Scrivere la data come gg/mm/aaaa.' }; }
+  }
+  return new Uint8Array(await wb.xlsx.writeBuffer());
+}
+const base64Di = b => { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
+function creaEml({ oggetto, testo, firma, allegato, nomeFile }){
+  const b64 = x => base64Di(new TextEncoder().encode(x)), righe76 = x => x.replace(/.{1,76}/g, '$&\r\n'), confine = 'pdeanalisi' + Date.now().toString(36);
+  const html = `<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt">${testo.map(x => `<p>${esc(x)}</p>`).join('')}<p>${esc(firma).replace(/\r?\n/g, '<br>')}</p></body></html>`;
+  return [`Subject: ${[...oggetto].join('').match(/.{1,20}/gu).map(x => `=?UTF-8?B?${b64(x)}?=`).join('\r\n ')}`, 'X-Unsent: 1', 'MIME-Version: 1.0',
+    `Content-Type: multipart/mixed; boundary="${confine}"`, '', `--${confine}`, 'Content-Type: text/html; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', righe76(b64(html)),
+    `--${confine}`, `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet; name="${nomeFile}"`, 'Content-Transfer-Encoding: base64',
+    `Content-Disposition: attachment; filename="${nomeFile}"`, '', righe76(base64Di(allegato)), `--${confine}--`, ''].join('\r\n');
+}
+const TESTO_MAIL = ['Buongiorno,',
+  'in allegato trovate il totale delle copie in ordine per ciascun titolo da voi prodotto. Vi chiediamo gentilmente di compilare il file nella colonna della data prevista di arrivo e di restituircelo quanto prima, in modo da allineare i nostri sistemi e da condividere le informazioni con i clienti che attendono l\'arrivo delle copie.',
+  'Grazie della collaborazione'];
+async function apriMail(account){
+  let ed;
+  try { ed = await ATTESA.segui(editoriMail(account)); } catch (e) { console.warn(e); return alert('Titoli non caricati: ' + e.message); }
+  if (!ed.length) return alert(`Nessun titolo senza giacenza per gli editori di ${account}.`);
+  const d = $('mail-dlg'), q = s => d.querySelector(s), via = new Set(), so = sogliaAvviso();
+  const scelti = () => ed.map(e => ({ ...e, righe: q('[data-quali]').value === 'soglia' ? e.righe.filter(oltreSoglia) : e.righe })).filter(e => e.righe.length);
+  q('h2').textContent = `Mail agli editori di ${account}`;
+  q('[data-quali]').innerHTML = `<option value="tutti">Tutti i titoli senza giacenza</option><option value="soglia">Solo da ${fmtN(so.copie)} copie in su e fermi da almeno ${fmtN(so.giorni)} giorni</option>`;
+  q('textarea').value = firmaMail();
+  const conta = () => { const n = scelti().filter(e => !via.has(e.nome)).length, b = q('[data-si]'); b.disabled = !n; b.textContent = n === 1 ? 'Crea e scarica 1 mail' : `Crea e scarica ${fmtN(n)} mail`; };
+  const elenco = () => { const l = scelti();
+    q('[data-elenco]').innerHTML = l.map((e, i) => `<label><input type="checkbox" value="${i}"${via.has(e.nome) ? '' : ' checked'}> <span>${esc(e.nome)}</span><small>${e.righe.length === 1 ? '1 titolo' : fmtN(e.righe.length) + ' titoli'} · ${fmtN(e.righe.reduce((t, r) => t + Number(r.copie), 0))} copie</small></label>`).join('') || '<p class="nota">Nessun titolo oltre la soglia.</p>';
+    q('[data-elenco]').querySelectorAll('input').forEach(x => x.onchange = () => { const n = l[x.value].nome; x.checked ? via.delete(n) : via.add(n); conta(); });
+    conta(); };
+  q('[data-quali]').onchange = elenco; elenco();
+  q('[data-tutti]').onclick = () => { via.clear(); elenco(); };
+  q('[data-nessuno]').onclick = () => { ed.forEach(e => via.add(e.nome)); elenco(); };
+  q('[data-no]').onclick = () => d.close();
+  q('[data-si]').onclick = async () => {
+    const l = scelti().filter(e => !via.has(e.nome)), firma = q('textarea').value.trim();
+    try { firma ? localStorage.setItem('pde-analisi-firma', firma) : localStorage.removeItem('pde-analisi-firma'); } catch (e) {}
+    d.close();
+    const fatti = [];
+    try { await ATTESA.segui((async () => {
+      const ExcelJS = await caricaExcelJs(), risposta = await fetch('logo/pde-analisi-logo-480.png');
+      if (!risposta.ok) throw new Error('logo non trovato');
+      const logo = await risposta.arrayBuffer();
+      for (const e of l) {
+        const nomeFile = `Rotture di stock ${e.nome.normalize('NFD').replace(/[^\w .-]/g, '').replace(/\s+/g, ' ').trim()} ${oggiIso()}`;
+        const eml = creaEml({ oggetto: `Rotture di stock ${e.nome} al ${dataMail()}`, testo: TESTO_MAIL, firma, allegato: await excelMail(ExcelJS, logo, e), nomeFile: nomeFile + '.xlsx' });
+        const a = document.createElement('a'), u = URL.createObjectURL(new Blob([eml], { type: 'message/rfc822' }));
+        a.href = u; a.download = nomeFile + '.eml'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+        fatti.push(e);
+        await new Promise(ok => setTimeout(ok, 300));   // scarichi troppo ravvicinati: il browser ne perde qualcuno
+      }
+    })()); } catch (e) { console.warn(e); alert(`Create ${fatti.length} mail su ${l.length}: ${e.message}`); }
+    if (fatti.length) await segnaScaricati(fatti.flatMap(e => e.righe), fatti.length === 1 ? '1 mail scaricata' : `${fmtN(fatti.length)} mail scaricate`);
+  };
+  d.showModal();
 }
 
 /* Caricamento dell'Excel compilato (lo stesso dello scarico): si leggono EAN, In arrivo il, Escludi e Nota. Una casella vuota
@@ -2910,7 +3041,7 @@ function leggiFilePren(XLSX, dati){
     const t = righe.slice(0, 10).findIndex(r => r.some(x => pulita(x) === 'ean'));
     if (t < 0) continue;
     const col = re => righe[t].findIndex(x => re.test(pulita(x)));
-    const cE = col(/^ean$/), cA = col(/^(in arrivo|data (di |d')?arrivo|arrivo)/), cX = col(/^esclu/), cN = col(/^not[ae]/);
+    const cE = col(/^ean$/), cA = col(/^(in arrivo|data (prevista )?(di |d')?arrivo|arrivo)/), cX = col(/^esclu/), cN = col(/^not[ae]/);
     if (cA < 0 && cX < 0) continue;   // il foglio "Per cliente" ha l'EAN ma non le date
     const out = [], errori = [];
     righe.slice(t + 1).forEach((r, i) => {
@@ -2925,7 +3056,7 @@ function leggiFilePren(XLSX, dati){
     });
     return { righe: out, errori };
   }
-  throw new Error('nel file non trovo le colonne EAN e In arrivo il (o Escludi). Usa l\'Excel scaricato da qui.');
+  throw new Error('nel file non trovo le colonne EAN e In arrivo il (o Escludi). Usa l\'Excel scaricato da qui o quello allegato alla mail.');
 }
 async function caricaFilePren(file){
   try {
@@ -3168,6 +3299,10 @@ function disegnaAvviso(soloConti = false){
   if (bRit.firstElementChild) bRit.firstElementChild.textContent = rit.length === 1 ? '⚠ Un titolo non è ancora arrivato'
     : rit.length ? `⚠ ${fmtN(rit.length)} titoli non sono ancora arrivati` : 'Date di arrivo aggiornate';
   $('a-avv-tutti').onclick = () => scaricaPren('giacenza_zero', ordinaPren(r), true);
+  const perMail = an.prenEsclusi && accountMail(), bMail = $('a-avv-mail');
+  bMail.classList.toggle('hidden', !perMail);
+  if (perMail) { bMail.textContent = `✉ Crea e scarica mail da inviare ${an.soloAccount ? 'ai tuoi editori' : 'agli editori di ' + perMail}`; bMail.onclick = () => apriMail(perMail); }
+  $('a-avv-invito').classList.toggle('hidden', !!perMail);
   const scelta = (id, voci, v, t) => `<label>${t} <select data-so="${id}">${voci.map(x => `<option value="${x}"${x === v ? ' selected' : ''}>${x}</option>`).join('')}</select></label>`;
   $('a-avv-soglia').innerHTML = scelta('giorni', [0, 3, 7, 14, 30], so.giorni, 'Mancano da almeno (giorni)') + scelta('copie', [1, 5, 10, 20, 50], so.copie, 'Copie almeno');
   $('a-avv-soglia').querySelectorAll('select').forEach(x => x.onchange = () => {
@@ -3201,8 +3336,8 @@ function disegnaAvviso(soloConti = false){
   const box = $('a-avv-titoli'), g = gr.get(an.avvAccount);
   if (!g) { box.innerHTML = ''; return; }
   box.innerHTML = `<h3 class="rese-h">${esc(g.a)}: ${fmtN(g.da.filter(x => !inRitardo(x)).length)} da segnalare, ${fmtN(g.da.filter(inRitardo).length)} non arrivati, ${fmtN(g.ok.length)} già segnalati</h3>
-    <p class="sub">Spunta Segnalato e, se la sai, metti la data di arrivo: restano qui e alla prossima apertura scendono in fondo.</p><div id="a-avv-tab"></div>`;
-  tabellaPrenotati($('a-avv-tab'), ordinaPren([...g.da, ...g.ok]), { escludi: true, segnala: true });
+    <p class="sub">Spunta Segnalato e, se la sai, metti la data di arrivo: restano qui e alla prossima apertura scendono in fondo.${g.da.some(inRitardo) ? ' I non arrivati sono nel riquadro rosso in alto.' : ''}</p><div id="a-avv-tab"></div>`;
+  tabellaPrenotati($('a-avv-tab'), ordinaPren([...g.da.filter(x => !inRitardo(x)), ...g.ok]), { escludi: true, segnala: true });
 }
 function disegnaImpegnato(righe, stati){
   disegnaStatiImpegnato(righe && righe.length ? stati : null);
