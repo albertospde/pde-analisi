@@ -50,6 +50,8 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   Mail agli editori (`apriMail`, `excelMail`, `creaEml`): con un account scelto, un .eml per editore (bozza di Outlook, `X-Unsent`) con Excel
   da compilare; tutti i titoli senza giacenza o solo oltre la soglia, mai clienti, valori o note interne. Scaricarle segna i titoli come segnalati.
   Destinatari non ancora dati da Alberto: vanno in una tabella del database, mai nel codice (repo pubblico).
+  BookUp, Consultazione titoli, mostra la data ("Data prevista arrivo copie in magazzino") con `msg_arrivi_previsti(p_eans)`
+  (`docs/sql/2026-12-23-arrivi-per-bookup.sql`): solo EAN e data, solo finché il titolo manca; la vedono tutti gli utenti di BookUp, agenti compresi (scelta di Alberto, 23/12/2026).
 - Cosa manca in magazzino, giorno per giorno (dal 23/12/2026, `docs/sql/2026-12-23-mancanti-giornaliero.sql`, `caricaMancanti` / `MANC` in
   `index.html`, foglio Avanzamento evasioni, solo per i tre gestori): storico del prenotato dal 16/12, per cliente dal 22/12 (ordini nuovi dal 23/12). Il job
   `mancanti-storico` (`_msg_mancanti_aggiorna`) dopo il giro del mattino salva solo i cambiamenti, righe valide da `dal` ad `al`:
