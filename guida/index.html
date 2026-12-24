@@ -34,7 +34,7 @@ details[open]>summary .freccia{transform:rotate(225deg);}
 h3{font-size:23px;line-height:1.3;} .corpo>h3{margin-top:34px;} .corpo>h3:first-child{margin-top:0;}
 ul,ol{padding-left:1.3em;} li+li{margin-top:7px;}
 figure img{width:100%;height:auto;display:block;border:1px solid #cfdaec;border-radius:12px;}
-figure.stretta{max-width:340px;} figure.copertina{margin-bottom:30px;}
+figure.stretta{max-width:340px;} figure.media{max-width:600px;} figure.copertina{margin-bottom:30px;}
 .affianco{display:grid;grid-template-columns:320px 1fr;gap:30px;align-items:start;}
 .affianco>div>*+*{margin-top:16px;}
 table{width:100%;border-collapse:collapse;font-size:18px;} th,td{text-align:left;vertical-align:top;padding:11px 12px 11px 0;border-bottom:1px solid #d9e2f1;}
@@ -161,8 +161,9 @@ th{font-size:16px;color:#4a5576;font-weight:600;} td:first-child{font-weight:700
 <div class="corpo">
 <h3>Impegnato e prenotato</h3>
 <p>In alto trovi due file di riquadri, a valore e a copie. <b>Impegnato</b>: ordini in lavorazione, con le copie assegnate. <b>Prenotato</b>: ordini che aspettano le copie.</p>
+<figure class="bassa"><img src="img/evasioni-numeri.webp" loading="lazy" width="2268" height="816" alt="Due file di riquadri, impegnato e prenotato: novità, rifornimento e totale"></figure>
 <p>È una fotografia scattata ogni mattina presto, che resta uguale per tutta la giornata.</p>
-<figure class="bassa"><img src="img/evasioni-stati.webp" loading="lazy" width="2268" height="892" alt="Tabella degli ordini per stato, da In trasmissione a Pallettizzato"></figure>
+<figure class="bassa"><img src="img/evasioni-stati.webp" loading="lazy" width="2268" height="952" alt="Tabella degli ordini per stato, da In trasmissione a Pallettizzato"></figure>
 <table>
 <tr><th>Stato, in ordine</th><th>A che punto è l’ordine</th></tr>
 <tr><td>0 In trasmissione</td><td>Appena arrivato.</td></tr>
@@ -173,17 +174,22 @@ th{font-size:16px;color:#4a5576;font-weight:600;} td:first-child{font-weight:700
 </table>
 <h3>Ordini che aspettano le copie</h3>
 <p>Ogni riga è un motivo: il titolo deve uscire, è in ristampa, manca in magazzino. Clicca una riga per vedere i titoli, cliccala di nuovo per chiuderli.</p>
+<figure><img src="img/evasioni-motivi.webp" loading="lazy" width="2268" height="921" alt="Tabella dei motivi per cui gli ordini aspettano le copie, con titoli, copie e valore"></figure>
 <p>La riga rossa, <b>Senza giacenza</b>, ti porta alla scheda sotto: lì ci sono i titoli da chiedere agli editori.</p>
 <h3>Titoli senza giacenza, da chiedere agli editori</h3>
 <p>Titoli in vendita ma finiti in magazzino, con clienti che li aspettano. Il numero rosso sulla linguetta dice quanti sono da segnalare. Clicca un account per vedere solo i suoi.</p>
+<figure><img src="img/evasioni-account.webp" loading="lazy" width="2268" height="896" alt="Titoli senza giacenza contati per account, da segnalare e già segnalati"></figure>
 <p>I titoli stanno su due fogli:</p>
 <ul><li><b>Da segnalare</b>: l’editore non lo sa ancora.</li><li><b>Già segnalati</b>: aspettiamo la sua risposta o le copie.</li></ul>
+<figure><img src="img/evasioni-segnala.webp" loading="lazy" width="2268" height="898" alt="Foglio Da segnalare di un account, con i tasti per le mail e per l’Excel"></figure>
 <p>Quando scarichi una mail o l’Excel, i titoli passano da soli in <b>Già segnalati</b>. Se era solo una prova, premi <b>Annulla</b> nel messaggio in basso.</p>
 <h3>Mail pronte per gli editori</h3>
 <p>Clicca un account, oppure filtra un editore o un EAN: compare il tasto <b>Crea e scarica mail</b>. Con un EAN la mail parla solo di quel titolo. Scegli gli editori, controlla la firma e scarica. Ogni editore ha la sua mail, con il suo Excel già allegato. Dentro non ci sono clienti, valori o note interne.</p>
+<figure class="media"><img src="img/evasioni-mail.webp" loading="lazy" width="1280" height="1113" alt="Finestra delle mail: editori con i loro indirizzi, firma e pulsante per scaricare"></figure>
 <p>Apri il file scaricato: in Outlook diventa una bozza. Il destinatario c’è già, se l’indirizzo è in elenco: controllalo e invia. Dove leggi <b>indirizzo mancante</b> aggiungilo a mano. Gli editori <b>usciti</b> non hanno la spunta.</p>
 <h3>Date di arrivo</h3>
 <p>Quando l’editore rimanda l’Excel, premi <b>Carica Excel compilato</b>. Prima di salvare vedi che cosa cambia. Una casella vuota non cambia niente. Puoi anche scrivere la data a mano, titolo per titolo.</p>
+<figure><img src="img/evasioni-segnalati.webp" loading="lazy" width="2268" height="799" alt="Foglio Già segnalati, con la data di arrivo e la nota"></figure>
 <p>Se la data passa e le copie mancano ancora, il titolo va in un riquadro rosso finché non aggiorni la data. Un titolo segnalato senza data torna da segnalare dopo 7 giorni.</p>
 <p class="nota"><b>Attenzione:</b> <b>Escludi</b>, <b>Segnalato</b>, <b>In arrivo il</b> e <b>Nota</b> si salvano subito e li vedono tutti. Usali solo quando serve davvero, non per prova.</p>
 <h3>Cosa manca in magazzino, giorno per giorno</h3>
