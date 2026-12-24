@@ -50,7 +50,10 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   Mail agli editori (`apriMail`, `excelMail`, `creaEml`): con un account scelto, un .eml per editore (bozza di Outlook, `X-Unsent`) con Excel
   da compilare; tutti i titoli senza giacenza o solo oltre la soglia, mai clienti, valori o note interne. Scaricarle segna i titoli come segnalati.
   Nomi corretti solo per le mail in `NOMI_MAIL`, per codice.
-  Destinatari non ancora dati da Alberto: vanno in una tabella del database, mai nel codice (repo pubblico).
+  Destinatari (dal 24/12/2026, `docs/sql/2026-12-24-email-editori.sql`): tabella `msg_editori_email` per codice senza zeri (email, cc, uscita),
+  letta con `msg_editori_email_leggi(p_codici)` in `destinatariMail`. Gli indirizzi mai nel repo (pubblico): lo SQL con i dati sta in `privato/`,
+  esclusa da git. Editori usciti (`uscita` passata, o nessuna riga attiva in `ranking_editori`): in elenco senza spunta. Gli uscenti del
+  31/12/2026 li segna in `ranking_editori` il job `editori-uscita-2026-12-31`, che poi si cancella.
   BookUp, Consultazione titoli, mostra la data ("Data prevista arrivo copie in magazzino") con `msg_arrivi_previsti(p_eans)`
   (`docs/sql/2026-12-23-arrivi-per-bookup.sql`): solo EAN e data, solo finché il titolo manca; la vedono tutti gli utenti di BookUp, agenti compresi (scelta di Alberto, 23/12/2026).
 - Cosa manca in magazzino, giorno per giorno (dal 23/12/2026, `docs/sql/2026-12-23-mancanti-giornaliero.sql`, `caricaMancanti` / `MANC` in

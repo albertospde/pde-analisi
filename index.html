@@ -374,7 +374,7 @@ html[data-theme="light"]{ --lato-bg:#fff3e6; --lato-bordo:#f4d3ad; }
 .avv-ritardo{border:1px solid var(--giu);border-radius:12px;padding:12px 14px;margin:0 0 14px;} .avv-ritardo h3{margin:0;color:var(--giu);}
 #pren-dlg{width:620px;} #pren-dlg .corpo{max-height:50vh;overflow:auto;font-size:13px;margin-bottom:14px;} #pren-dlg .corpo p{margin:0 0 8px;} #pren-dlg ul{margin:0 0 10px;padding-left:18px;} #pren-dlg li{margin:4px 0;}
 #mail-dlg{width:620px;font-size:13px;} #mail-dlg .riga{display:flex;align-items:center;gap:8px;margin:10px 0 6px;font-weight:600;} #mail-dlg select{width:auto;flex:1;min-width:0;}
-#mail-dlg [data-elenco]{max-height:32vh;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:6px 10px;} #mail-dlg [data-elenco] label{display:flex;gap:8px;align-items:center;padding:4px 0;cursor:pointer;} #mail-dlg [data-elenco] input{width:auto;} #mail-dlg [data-elenco] small{margin-left:auto;color:var(--muted);white-space:nowrap;}
+#mail-dlg [data-elenco]{max-height:32vh;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:6px 10px;} #mail-dlg [data-elenco] label{display:flex;gap:8px;align-items:center;padding:4px 0;cursor:pointer;} #mail-dlg [data-elenco] input{width:auto;} #mail-dlg [data-elenco] small{margin-left:auto;color:var(--muted);white-space:nowrap;} #mail-dlg [data-elenco] label{flex-wrap:wrap;} #mail-dlg [data-elenco] .mail-a{flex-basis:100%;margin:0 0 0 24px;white-space:normal;overflow-wrap:anywhere;}
 #mail-dlg .firma{display:block;margin:12px 0;font-weight:600;} #mail-dlg textarea{display:block;width:100%;margin-top:6px;font:inherit;font-weight:400;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px;resize:vertical;}
 .avviso-fatto{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:80;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 32px);background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:10px 14px;box-shadow:var(--shadow);font-size:13px;}
 .avv-soglia{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;color:var(--muted);} .avv-soglia select{width:auto;padding:4px 8px;font-size:12px;}
@@ -605,7 +605,7 @@ td.muto{color:var(--muted);}
 <!-- Titoli a giacenza zero: avviso dei non arrivati e conferma del caricamento -->
 <dialog class="pwd-dlg" id="pren-dlg"><h2></h2><div class="corpo"></div><div class="azioni"><button type="button" class="btn btn-sec" data-no></button><button type="button" class="btn btn-primary" data-si></button></div></dialog>
 <dialog class="pwd-dlg" id="mail-dlg"><h2></h2>
-  <p class="nota">Una mail per editore, con il suo Excel già allegato. Apri i file scaricati: si aprono in Outlook come bozze, aggiungi il destinatario e invia.</p>
+  <p class="nota">Una mail per editore, con il suo Excel già allegato. Apri i file scaricati: si aprono in Outlook come bozze, controlla il destinatario e invia. Gli indirizzi mancanti si aggiungono a mano.</p>
   <label class="riga">Titoli nell'Excel <select data-quali></select></label>
   <div class="riga">Editori <button type="button" class="btn btn-sec btn-sm" data-tutti>Tutti</button><button type="button" class="btn btn-sec btn-sm" data-nessuno>Nessuno</button></div>
   <div data-elenco></div>
@@ -2968,10 +2968,10 @@ async function excelMail(ExcelJS, logo, { nome, righe }){
   return new Uint8Array(await wb.xlsx.writeBuffer());
 }
 const base64Di = b => { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
-function creaEml({ oggetto, testo, firma, allegato, nomeFile }){
+function creaEml({ oggetto, testo, firma, allegato, nomeFile, a = [], cc = [] }){
   const b64 = x => base64Di(new TextEncoder().encode(x)), righe76 = x => x.replace(/.{1,76}/g, '$&\r\n'), confine = 'pdeanalisi' + Date.now().toString(36);
   const html = `<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt">${testo.map(x => `<p>${esc(x)}</p>`).join('')}<p>${esc(firma).replace(/\r?\n/g, '<br>')}</p></body></html>`;
-  return [`Subject: ${[...oggetto].join('').match(/.{1,20}/gu).map(x => `=?UTF-8?B?${b64(x)}?=`).join('\r\n ')}`, 'X-Unsent: 1', 'MIME-Version: 1.0',
+  return [...(a.length ? ['To: ' + a.join(',\r\n ')] : []), ...(cc.length ? ['Cc: ' + cc.join(',\r\n ')] : []), `Subject: ${[...oggetto].join('').match(/.{1,20}/gu).map(x => `=?UTF-8?B?${b64(x)}?=`).join('\r\n ')}`, 'X-Unsent: 1', 'MIME-Version: 1.0',
     `Content-Type: multipart/mixed; boundary="${confine}"`, '', `--${confine}`, 'Content-Type: text/html; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', righe76(b64(html)),
     `--${confine}`, `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet; name="${nomeFile}"`, 'Content-Transfer-Encoding: base64',
     `Content-Disposition: attachment; filename="${nomeFile}"`, '', righe76(base64Di(allegato)), `--${confine}--`, ''].join('\r\n');
@@ -2979,18 +2979,31 @@ function creaEml({ oggetto, testo, firma, allegato, nomeFile }){
 const TESTO_MAIL = ['Buongiorno,',
   'in allegato trovate il totale delle copie in ordine per ciascun titolo da voi prodotto. Vi chiediamo gentilmente di compilare il file nella colonna della data prevista di arrivo e di restituircelo quanto prima, in modo da allineare i nostri sistemi e da condividere le informazioni con i clienti che attendono l\'arrivo delle copie.',
   'Grazie della collaborazione'];
+// Destinatari per codice editore (tabella msg_editori_email: gli indirizzi stanno solo nel database) e data di uscita da PDE.
+// Se la lettura non riesce le mail si creano lo stesso, senza destinatario
+async function destinatariMail(ed){
+  const righe = await rpc('msg_editori_email_leggi', { p_codici: [...new Set(ed.flatMap(e => e.righe.map(r => r.editore_cod)))] }).catch(e => { console.warn('Destinatari:', e); return null; });
+  const di = new Map((righe || []).map(r => [r.codice, r])), lista = x => String(x || '').split(/[;,]/).map(t => t.trim()).filter(t => /^[\w.%+'-]+@[\w-]+(\.[\w-]+)+$/.test(t));
+  ed.forEach(e => {
+    const l = [...new Set(e.righe.map(r => String(r.editore_cod).replace(/^0+/, '')))].map(c => di.get(c));
+    e.a = [...new Set(l.flatMap(r => lista(r?.email)))]; e.cc = [...new Set(l.flatMap(r => lista(r?.cc)))].filter(x => !e.a.includes(x));
+    e.uscita = l.length && l.every(r => r?.uscita && r.uscita <= oggiIso()) ? l[0].uscita : null;
+  });
+  return !!righe;
+}
 async function apriMail(account){
-  let ed;
-  try { ed = await ATTESA.segui(editoriMail(account)); } catch (e) { console.warn(e); return alert('Titoli non caricati: ' + e.message); }
+  let ed, letti;
+  try { [ed, letti] = await ATTESA.segui(editoriMail(account).then(async l => [l, await destinatariMail(l)])); } catch (e) { console.warn(e); return alert('Titoli non caricati: ' + e.message); }
   if (!ed.length) return alert(`Nessun titolo senza giacenza per gli editori di ${account}.`);
   const d = $('mail-dlg'), q = s => d.querySelector(s), via = new Set(), so = sogliaAvviso();
   const scelti = () => ed.map(e => ({ ...e, righe: q('[data-quali]').value === 'soglia' ? e.righe.filter(oltreSoglia) : e.righe })).filter(e => e.righe.length);
+  ed.filter(e => e.uscita).forEach(e => via.add(e.nome));   // usciti: in elenco ma senza spunta
   q('h2').textContent = `Mail agli editori di ${account}`;
   q('[data-quali]').innerHTML = `<option value="tutti">Tutti i titoli senza giacenza</option><option value="soglia">Solo da ${fmtN(so.copie)} copie in su e fermi da almeno ${fmtN(so.giorni)} giorni</option>`;
   q('textarea').value = firmaMail();
   const conta = () => { const n = scelti().filter(e => !via.has(e.nome)).length, b = q('[data-si]'); b.disabled = !n; b.textContent = n === 1 ? 'Crea e scarica 1 mail' : `Crea e scarica ${fmtN(n)} mail`; };
   const elenco = () => { const l = scelti();
-    q('[data-elenco]').innerHTML = l.map((e, i) => `<label><input type="checkbox" value="${i}"${via.has(e.nome) ? '' : ' checked'}> <span>${esc(e.nome)}</span><small>${e.righe.length === 1 ? '1 titolo' : fmtN(e.righe.length) + ' titoli'} · ${fmtN(e.righe.reduce((t, r) => t + Number(r.copie), 0))} copie</small></label>`).join('') || '<p class="nota">Nessun titolo oltre la soglia.</p>';
+    q('[data-elenco]').innerHTML = l.map((e, i) => `<label><input type="checkbox" value="${i}"${via.has(e.nome) ? '' : ' checked'}> <span>${esc(e.nome)}</span><small>${e.righe.length === 1 ? '1 titolo' : fmtN(e.righe.length) + ' titoli'} · ${fmtN(e.righe.reduce((t, r) => t + Number(r.copie), 0))} copie</small><small class="mail-a">${e.uscita ? `<b>Uscito il ${e.uscita.split('-').reverse().join('/')}</b> · ` : ''}${e.a.length ? esc(e.a.join('; ')) + (e.cc.length ? ' · in copia ' + esc(e.cc.join('; ')) : '') : letti ? 'indirizzo mancante' : 'indirizzi non letti'}</small></label>`).join('') || '<p class="nota">Nessun titolo oltre la soglia.</p>';
     q('[data-elenco]').querySelectorAll('input').forEach(x => x.onchange = () => { const n = l[x.value].nome; x.checked ? via.delete(n) : via.add(n); conta(); });
     conta(); };
   q('[data-quali]').onchange = elenco; elenco();
@@ -3008,7 +3021,7 @@ async function apriMail(account){
       const logo = await risposta.arrayBuffer();
       for (const e of l) {
         const nomeFile = `Rotture di stock ${e.nome.normalize('NFD').replace(/[^\w .-]/g, '').replace(/\s+/g, ' ').trim()} ${oggiIso()}`;
-        const eml = creaEml({ oggetto: `Rotture di stock ${e.nome} al ${dataMail()}`, testo: TESTO_MAIL, firma, allegato: await excelMail(ExcelJS, logo, e), nomeFile: nomeFile + '.xlsx' });
+        const eml = creaEml({ oggetto: `Rotture di stock ${e.nome} al ${dataMail()}`, testo: TESTO_MAIL, firma, a: e.a, cc: e.cc, allegato: await excelMail(ExcelJS, logo, e), nomeFile: nomeFile + '.xlsx' });
         const a = document.createElement('a'), u = URL.createObjectURL(new Blob([eml], { type: 'message/rfc822' }));
         a.href = u; a.download = nomeFile + '.eml'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
         fatti.push(e);
