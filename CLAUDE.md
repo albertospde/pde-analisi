@@ -45,9 +45,12 @@ fornito, reso e venduto per giorno, editore, titolo, cliente e canale. Risponder
   (`scaricaPren`, con Annulla; non tocca quelli con la data passata). L'Excel compilato (In arrivo il, Escludi, Nota) si ricarica con
   `msg_prenotato_carica` (prima prova, poi conferma; casella vuota = non cambia). Elenchi: nuovi in alto, già segnalati in basso
   (`gruppoPren`). Data di arrivo passata e titolo ancora senza copie: finestra una volta al giorno (`avvisaRitardi`) e riquadro rosso.
-  Dal 23/12/2026 le date dei titoli senza giacenza si cambiano solo in "Titoli da segnalare agli editori" (i non arrivati solo nel riquadro
-  rosso); nell'elenco per stato si leggono (`fermo` in `tabellaPrenotati`). Gli altri stati si modificano ancora lì.
-  Mail agli editori (`apriMail`, `excelMail`, `creaEml`): con un account scelto, un .eml per editore (bozza di Outlook, `X-Unsent`) con Excel
+  Dal 24/12/2026 il foglio è: riquadri impegnato e prenotato, stati, canali; "Ordini che aspettano le copie" (`caricaPrenotato`, una riga
+  per motivo: gli stati con lo stesso significato si sommano); "Titoli senza giacenza" (`caricaAvviso` / `disegnaAvviso`), unico posto per i
+  titoli 1-1 e 2-1, con i fogli Da segnalare e Già segnalati e i non arrivati nel riquadro rosso. Legge `msg_prenotato_gestione` con tutti i
+  filtri e applica la soglia nella pagina (`msg_prenotato_avviso` non si usa più). Il totale della tabella dei motivi supera il riquadro
+  Prenotato delle copie di ordini 5-Spedito in parte: la pagina lo scrive.
+  Mail agli editori (`apriMail`, `excelMail`, `creaEml`): con un account, un editore o un EAN scelto (`ambitoMail`), un .eml per editore (bozza di Outlook, `X-Unsent`) con Excel
   da compilare; tutti i titoli senza giacenza o solo oltre la soglia, mai clienti, valori o note interne. Scaricarle segna i titoli come segnalati.
   Nomi corretti solo per le mail in `NOMI_MAIL`, per codice.
   Destinatari (dal 24/12/2026, `docs/sql/2026-12-24-email-editori.sql`): tabella `msg_editori_email` per codice senza zeri (email, cc, uscita),

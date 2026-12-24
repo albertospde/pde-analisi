@@ -159,8 +159,8 @@ th{font-size:16px;color:#4a5576;font-weight:600;} td:first-child{font-weight:700
 <details class="sez" id="evasioni">
 <summary><div><h2>Avanzamento evasioni</h2><p>Cosa parte e cosa manca?</p></div><span class="freccia"></span></summary>
 <div class="corpo">
-<h3>Impegnato: gli ordini in lavorazione</h3>
-<figure><img src="img/evasioni-numeri.webp" loading="lazy" width="2268" height="470" alt="Impegnato: novità, rifornimento e totale, con il prenotato in attesa"></figure>
+<h3>Impegnato e prenotato</h3>
+<p>In alto trovi due file di riquadri, a valore e a copie. <b>Impegnato</b>: ordini in lavorazione, con le copie assegnate. <b>Prenotato</b>: ordini che aspettano le copie.</p>
 <p>È una fotografia scattata ogni mattina presto, che resta uguale per tutta la giornata.</p>
 <figure class="bassa"><img src="img/evasioni-stati.webp" loading="lazy" width="2268" height="892" alt="Tabella degli ordini per stato, da In trasmissione a Pallettizzato"></figure>
 <table>
@@ -171,31 +171,26 @@ th{font-size:16px;color:#4a5576;font-weight:600;} td:first-child{font-weight:700
 <tr><td>3 Completo</td><td>Copie preparate.</td></tr>
 <tr><td>4 Pallettizzato</td><td>Sul bancale, pronto a partire.</td></tr>
 </table>
-<h3>Prenotato: perché le copie aspettano</h3>
-<figure><img src="img/evasioni-motivi.webp" loading="lazy" width="2268" height="848" alt="Motivi dell’attesa, per esempio titolo senza giacenza o in attesa di uscita"></figure>
-<p>Ogni riga è un motivo: il titolo deve uscire, è in ristampa, manca in magazzino. Clicca una riga per vedere i titoli.</p>
-<figure><img src="img/evasioni-titoli.webp" loading="lazy" width="2268" height="604" alt="Elenco dei titoli che aspettano, con copie, clienti e giorni di attesa"></figure>
-<p>Per ogni titolo vedi quante copie mancano, quanti clienti le aspettano e da quando.</p>
+<h3>Ordini che aspettano le copie</h3>
+<p>Ogni riga è un motivo: il titolo deve uscire, è in ristampa, manca in magazzino. Clicca una riga per vedere i titoli, cliccala di nuovo per chiuderli.</p>
+<p>La riga rossa, <b>Senza giacenza</b>, ti porta alla scheda sotto: lì ci sono i titoli da chiedere agli editori.</p>
+<h3>Titoli senza giacenza, da chiedere agli editori</h3>
+<p>Titoli in vendita ma finiti in magazzino, con clienti che li aspettano. Il numero rosso sulla linguetta dice quanti sono da segnalare. Clicca un account per vedere solo i suoi.</p>
+<p>I titoli stanno su due fogli:</p>
+<ul><li><b>Da segnalare</b>: l’editore non lo sa ancora.</li><li><b>Già segnalati</b>: aspettiamo la sua risposta o le copie.</li></ul>
+<p>Quando scarichi una mail o l’Excel, i titoli passano da soli in <b>Già segnalati</b>. Se era solo una prova, premi <b>Annulla</b> nel messaggio in basso.</p>
+<h3>Mail pronte per gli editori</h3>
+<p>Clicca un account, oppure filtra un editore o un EAN: compare il tasto <b>Crea e scarica mail</b>. Con un EAN la mail parla solo di quel titolo. Scegli gli editori, controlla la firma e scarica. Ogni editore ha la sua mail, con il suo Excel già allegato. Dentro non ci sono clienti, valori o note interne.</p>
+<p>Apri il file scaricato: in Outlook diventa una bozza. Il destinatario c’è già, se l’indirizzo è in elenco: controllalo e invia. Dove leggi <b>indirizzo mancante</b> aggiungilo a mano. Gli editori <b>usciti</b> non hanno la spunta.</p>
+<h3>Date di arrivo</h3>
+<p>Quando l’editore rimanda l’Excel, premi <b>Carica Excel compilato</b>. Prima di salvare vedi che cosa cambia. Una casella vuota non cambia niente. Puoi anche scrivere la data a mano, titolo per titolo.</p>
+<p>Se la data passa e le copie mancano ancora, il titolo va in un riquadro rosso finché non aggiorni la data. Un titolo segnalato senza data torna da segnalare dopo 7 giorni.</p>
+<p class="nota"><b>Attenzione:</b> <b>Escludi</b>, <b>Segnalato</b>, <b>In arrivo il</b> e <b>Nota</b> si salvano subito e li vedono tutti. Usali solo quando serve davvero, non per prova.</p>
 <h3>Cosa manca in magazzino, giorno per giorno</h3>
 <p>Il grafico dice quante copie mancavano ogni mattina. Sotto, con una scala diversa, le copie nuove entrate dal giorno prima e quelle uscite. Il giorno scelto è in evidenza: si apre sull’ultimo.</p>
 <p>Clicca un giorno per vedere i titoli che mancavano, poi un titolo per vedere chi lo aspetta. <b>Per editore</b> somma le copie mancanti di ogni editore. <b>Nuovi ordini per cliente</b> dice chi ha ordinato quel giorno.</p>
 <p><b>Peso sugli ordini del giorno</b> confronta ciò che manca con tutti gli ordini aperti quel mattino (impegnato più prenotato), a copie e a valore.</p>
 <p>Si parte dai titoli in vendita ma senza giacenza. Con <b>Tutto il prenotato</b> vedi anche i titoli non ancora usciti o in ristampa. Lo storico si aggiorna una volta al giorno.</p>
-<h3>Titoli da segnalare agli editori</h3>
-<figure><img src="img/evasioni-account.webp" loading="lazy" width="2268" height="1106" alt="Titoli da segnalare, contati per account, con il pulsante Excel"></figure>
-<p>Titoli disponibili ma finiti in magazzino, con clienti che li aspettano. Il numero rosso sulla linguetta dice quanti sono. Clicca un account per aprire i suoi titoli, oppure scarica l’Excel.</p>
-<figure><img src="img/evasioni-segnala.webp" loading="lazy" width="2268" height="576" alt="Titoli di un account con i campi Escludi, Segnalato, In arrivo il e Nota"></figure>
-<p>Quando scarichi l’Excel, i titoli diventano <b>Segnalati</b> da soli. Se era solo una prova, premi <b>Annulla</b> nel messaggio in basso.</p>
-<h3>Mail pronte per gli editori</h3>
-<p>Filtra un account, oppure cliccalo nella tabella: compare il tasto <b>Crea e scarica mail</b>. Scegli gli editori, controlla la firma e scarica. Ogni editore ha la sua mail, con un Excel dei suoi titoli già allegato. Dentro non ci sono clienti, valori o note interne.</p>
-<p>Apri il file scaricato: in Outlook diventa una bozza. Il destinatario c’è già, se l’indirizzo è in elenco: controllalo e invia. Dove leggi <b>indirizzo mancante</b> aggiungilo a mano. Gli editori <b>usciti</b> non hanno la spunta. Anche qui i titoli diventano <b>Segnalati</b>, con <b>Annulla</b> nel messaggio in basso.</p>
-<p>Quando l’editore rimanda l’Excel compilato, premi <b>Carica Excel con date ed esclusioni</b>.</p>
-<h3>Date di arrivo</h3>
-<p>Le date dei titoli senza giacenza si cambiano solo qui. Nell’elenco del prenotato, più in alto, si leggono soltanto.</p>
-<p>Il giorno dopo trovi in alto i titoli nuovi e in basso quelli già segnalati.</p>
-<p>Le date si possono mettere anche tutte insieme. Nel file scaricato compila <b>In arrivo il</b>, <b>Escludi (SI/NO)</b> e <b>Nota</b>, poi premi <b>Carica Excel con date ed esclusioni</b>. Prima di salvare vedi che cosa cambia. Una casella vuota non cambia niente.</p>
-<p>Se la data di arrivo passa e le copie mancano ancora, all’apertura un avviso dice che il titolo non è ancora arrivato. Resta in un riquadro rosso finché non aggiorni la data. Un titolo segnalato senza data torna da segnalare dopo 7 giorni.</p>
-<p class="nota"><b>Attenzione:</b> <b>Escludi</b>, <b>Segnalato</b>, <b>In arrivo il</b> e <b>Nota</b> si salvano subito e li vedono tutti. Usali solo quando serve davvero, non per prova.</p>
 <p class="prova"><b>Prova:</b> nell’elenco di un account, qual è il titolo che manca da più giorni?</p>
 </div>
 </details>
